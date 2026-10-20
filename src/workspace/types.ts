@@ -1,0 +1,64 @@
+import type { WorkspaceLeaf, WorkspaceParent } from 'obsidian';
+import type { Direction } from '../geometry';
+
+/**
+ * Canonical description of how tabs, tab groups, and windows are arranged.
+ *
+ * Identity rules (do not weaken):
+ * - A tab group is identified by (window, WorkspaceParent), never by the parent alone.
+ * - Sidebar leaves and detached leaves are never part of the model.
+ * - Every leaf in the model has a live native window.
+ */
+export interface LeafLocation {
+    leaf: WorkspaceLeaf;
+    window: Window;
+    group: WorkspaceParent | null;
+}
+
+export interface TabGroup {
+    group: WorkspaceParent;
+    window: Window;
+    leaves: WorkspaceLeaf[];
+    /** Most recently active leaf of the group. */
+    representative: WorkspaceLeaf;
+    lastActive: number;
+    /** True when this is the group of the active leaf (same window AND same parent). */
+    isCurrent: boolean;
+    /**
+     * Where this group lies relative to the current group, when both are in the
+     * same native window and their rectangles are known. Never set across windows.
+     */
+    direction: Direction | null;
+}
+
+export interface TabEntry {
+    leaf: WorkspaceLeaf;
+    group: TabGroup;
+    lastActive: number;
+}
+
+export interface WindowEntry {
+    window: Window;
+    /** Groups of this window, most recent first. */
+    groups: TabGroup[];
+    representative: WorkspaceLeaf;
+    lastActive: number;
+    isCurrent: boolean;
+    isMain: boolean;
+    /** 1-based number among pop-outs (in model order); null for the main window. */
+    popoutOrdinal: number | null;
+}
+
+export interface NavigationModel {
+    locations: LeafLocation[];
+    windows: WindowEntry[];
+    groups: TabGroup[];
+    tabs: TabEntry[];
+}
+
+/** Source of "how recently was this leaf active" for the model. */
+export interface Recency {
+    get(leaf: WorkspaceLeaf): number;
+    /** Ascending: the more recent leaf compares greater. */
+    compare(a: WorkspaceLeaf, b: WorkspaceLeaf): number;
+}

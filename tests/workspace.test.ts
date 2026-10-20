@@ -1,0 +1,240 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { App, Plugin, WorkspaceLeaf } from 'obsidian';
+import { MockPlugin } from '../src/testing';
+import { createFakeWorkspace, type FakeWorkspace } from '../src/testing';
+import {
+    closePopoutWindowIfEmpty,
+    focusLeafAndWindow,
+    getActiveLeafInFocusedWindow,
+    getLeafFileKey,
+    getMainWindow,
+    getWindowForLeaf,
+    isLeafAttached,
+    isMainLeaf,
+    isSidebarLeaf,
+    neighborInTabStrip,
+} from '../src/workspace';
+import { forEachWindow, setTimeoutIn, ownerWindow } from '../src/windows';
+
+const asApp = (fw: FakeWorkspace) => fw.app as unknown as App;
+const asLeaf = (leaf: unknown) => leaf as WorkspaceLeaf;
+
+describe('window resolution', () => {
+    let fw: FakeWorkspace;
+    beforeEach(() => {
+        fw = createFakeWorkspace();
+    });
+
+    it('resolves the window of main and pop-out leaves', () => {
+        const pop = fw.addPopout();
+        const a = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
+        const b = fw.addLeaf(fw.addGroup(pop), 'b.md');
+        expect(getWindowForLeaf(asLeaf(a))).toBe(fw.main.win);
+        expect(getWindowForLeaf(asLeaf(b))).toBe(pop.win);
+    });
+
+    it('returns undefined for detached leaves and closed windows', () => {
+        const pop = fw.addPopout();
+        const b = fw.addLeaf(fw.addGroup(pop), 'b.md');
+        fw.closeWindow(pop);
+        expect(getWindowForLeaf(asLeaf(b))).toBeUndefined();
+        expect(getWindowForLeaf(null)).toBeUndefined();
+        const c = fw.addLeaf(fw.addGroup(fw.main), 'c.md');
+        c.detached = true;
+        expect(getWindowForLeaf(asLeaf(c))).toBeUndefined();
+    });
+
+    it('falls back to leaf elements when the container is unavailable', () => {
+        const a = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
+        a.getContainer = () => null;
+        a.containerEl = document.createElement('div');
+        expect(getWindowForLeaf(asLeaf(a))).toBe(window);
+    });
+
+    it('survives a throwing container', () => {
+        const a = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
+        a.getContainer = () => {
+            throw new Error('closing');
+        };
+        expect(getWindowForLeaf(asLeaf(a))).toBeUndefined();
+    });
+
+    it('getMainWindow falls back to the own-context window, never a fake object', () => {
+        const app = { workspace: {} } as unknown as App;
+        expect(getMainWindow(app)).toBe(window);
+        expect(getMainWindow(asApp(fw))).toBe(fw.main.win);
+    });
+
+    it('classifies sidebar, main and pop-out leaves', () => {
+        const pop = fw.addPopout();
+        const side = fw.addSidebarLeaf('left');
+        const main = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
+        const popLeaf = fw.addLeaf(fw.addGroup(pop), 'b.md');
+        expect(isSidebarLeaf(asApp(fw), asLeaf(side))).toBe(true);
+        expect(isSidebarLeaf(asApp(fw), asLeaf(main))).toBe(false);
+        expect(isMainLeaf(asApp(fw), asLeaf(main))).toBe(true);
+        expect(isMainLeaf(asApp(fw), asLeaf(popLeaf))).toBe(false);
+    });
+
+    it('a leaf with no root is not a sidebar leaf (undefined === undefined trap)', () => {
+        const app = { workspace: {} } as unknown as App;
+        const leaf = { getRoot: () => undefined } as unknown as WorkspaceLeaf;
+        expect(isSidebarLeaf(app, leaf)).toBe(false);
+    });
+
+    it('isLeafAttached checks parent membership', () => {
+        const g = fw.addGroup(fw.main);
+        const a = fw.addLeaf(g, 'a.md');
+        expect(isLeafAttached(asLeaf(a))).toBe(true);
+        g.children = [];
+        expect(isLeafAttached(asLeaf(a))).toBe(false);
+    });
+
+    it('finds the file of a deferred leaf through view state', () => {
+        const a = fw.addLeaf(fw.addGroup(fw.main), 'notes/a.md');
+        (a as unknown as { view: unknown }).view = {};
+        expect(getLeafFileKey(asLeaf(a))).toBe('notes/a.md');
+    });
+});
+
+describe('actions', () => {
+    let fw: FakeWorkspace;
+    beforeEach(() => {
+        fw = createFakeWorkspace();
+    });
+
+    it('focusLeafAndWindow activates the leaf and focuses a different window, then raises', () => {
+        const pop = fw.addPopout();
+        const b = fw.addLeaf(fw.addGroup(pop), 'b.md');
+        const focus = vi.fn();
+        (pop.win as unknown as { focus: () => void }).focus = focus;
+        const raise = vi.fn();
+        focusLeafAndWindow(asApp(fw), asLeaf(b), { raiseWindow: raise });
+        expect(fw.workspace.activeLeaf).toBe(b);
+        expect(focus).toHaveBeenCalledOnce();
+        expect(raise).toHaveBeenCalledWith(pop.win, b);
+    });
+
+    it('focusLeafAndWindow does not touch the active window or throw on failures', () => {
+        const a = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
+        const raise = vi.fn();
+        focusLeafAndWindow(asApp(fw), asLeaf(a), { raiseWindow: raise });
+        expect(raise).not.toHaveBeenCalled();
+        const pop = fw.addPopout();
+        const b = fw.addLeaf(fw.addGroup(pop), 'b.md');
+        (pop.win as unknown as { focus: () => void }).focus = () => {
+            throw new Error('destroyed');
+        };
+        expect(() =>
+            focusLeafAndWindow(asApp(fw), asLeaf(b), {
+                raiseWindow: () => {
+                    throw new Error('os');
+                },
+            }),
+        ).not.toThrow();
+    });
+
+    it('focusLeafAndWindow ignores a detached leaf', () => {
+        const a = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
+        a.detached = true;
+        focusLeafAndWindow(asApp(fw), asLeaf(a));
+        expect(fw.workspace.activeLeaf).toBeNull();
+    });
+
+    it('getActiveLeafInFocusedWindow prefers the active leaf in the focused window', () => {
+        const a = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
+        fw.setActive(a);
+        expect(getActiveLeafInFocusedWindow(asApp(fw))).toBe(a);
+    });
+
+    it('getActiveLeafInFocusedWindow ignores sidebar focus and picks a leaf in the focused window', () => {
+        const a = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
+        fw.setActive(fw.addSidebarLeaf('left'));
+        expect(getActiveLeafInFocusedWindow(asApp(fw))).toBe(a);
+    });
+
+    it('closePopoutWindowIfEmpty closes an empty pop-out', () => {
+        const pop = fw.addPopout();
+        expect(closePopoutWindowIfEmpty(asApp(fw), pop.win)).toBe(true);
+        expect(pop.win.closed).toBe(true);
+    });
+
+    it('closePopoutWindowIfEmpty never closes the main window, a window with leaves, or a closed window', () => {
+        const pop = fw.addPopout();
+        fw.addLeaf(fw.addGroup(pop), 'b.md');
+        expect(closePopoutWindowIfEmpty(asApp(fw), fw.main.win)).toBe(false);
+        expect(closePopoutWindowIfEmpty(asApp(fw), pop.win)).toBe(false);
+        expect(pop.win.closed).toBe(false);
+        const gone = fw.addPopout();
+        fw.closeWindow(gone);
+        expect(closePopoutWindowIfEmpty(asApp(fw), gone.win)).toBe(false);
+        expect(closePopoutWindowIfEmpty(asApp(fw), undefined)).toBe(false);
+    });
+
+    it('closePopoutWindowIfEmpty skips a window that still shows a modal', () => {
+        const pop = fw.addPopout();
+        const modal = document.createElement('div');
+        modal.className = 'modal-container';
+        document.body.appendChild(modal);
+        try {
+            expect(closePopoutWindowIfEmpty(asApp(fw), pop.win)).toBe(false);
+            expect(pop.win.closed).toBe(false);
+        } finally {
+            modal.remove();
+        }
+    });
+
+    it('neighborInTabStrip walks the strip and wraps', () => {
+        const g = fw.addGroup(fw.main);
+        const [a, b, c] = ['a', 'b', 'c'].map((n) => fw.addLeaf(g, `${n}.md`));
+        const items = [a, b, c];
+        const get = (l: unknown) => l as WorkspaceLeaf;
+        expect(neighborInTabStrip(items, get, b, 1)).toBe(c);
+        expect(neighborInTabStrip(items, get, b, -1)).toBe(a);
+        expect(neighborInTabStrip(items, get, c, 1)).toBe(a);
+        expect(neighborInTabStrip([a, c], get, a, 1)).toBe(c);
+    });
+});
+
+describe('windows', () => {
+    it('ownerWindow reads the window from the element', () => {
+        expect(ownerWindow(document.createElement('div'))).toBe(window);
+    });
+
+    it('setTimeoutIn cancels on the same window', () => {
+        vi.useFakeTimers();
+        try {
+            const fn = vi.fn();
+            const cancel = setTimeoutIn(window, fn, 10);
+            cancel();
+            vi.advanceTimersByTime(20);
+            expect(fn).not.toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('forEachWindow runs once per window, covers late pop-outs, cleans up on close and unload', () => {
+        const fw = createFakeWorkspace();
+        const pre = fw.addPopout();
+        fw.addLeaf(fw.addGroup(pre), 'p.md');
+        const plugin = new MockPlugin(fw.app);
+        const cleanups = new Map<Window, ReturnType<typeof vi.fn>>();
+        const seen: Window[] = [];
+        forEachWindow(plugin as unknown as Plugin, (win) => {
+            seen.push(win);
+            const c = vi.fn();
+            cleanups.set(win, c);
+            return c;
+        });
+        expect(seen).toEqual([fw.main.win, pre.win]);
+
+        const late = fw.addPopout();
+        fw.workspace.emit('window-open', {}, late.win);
+        fw.workspace.emit('window-open', {}, late.win);
+        expect(seen.filter((w) => w === late.win)).toHaveLength(1);
+
+        fw.workspace.emit('window-close', {}, late.win);
+        expect(cleanups.get(late.win)).toHaveBeenCalledOnce();
+    });
+});

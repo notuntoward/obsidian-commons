@@ -1,0 +1,15 @@
+{
+  "_comment": "Plugins that use (or will use) commons. path is relative to this repo. check is the plugin's full verification command. Edit freely; scripts/consumers.mjs reads it.",
+  "consumers": [
+    { "name": "next-tab-group", "path": "../next-tab-group", "check": "npm run build", "phase": 1 },
+    { "name": "obsidian-perplexity-saver", "path": "../obsidian-perplexity-saver", "check": "npm run build", "phase": 2 },
+    { "name": "obsidian-property-porter", "path": "../obsidian-property-porter", "check": "npm run build", "phase": 2 },
+    { "name": "obsidian-file-palette", "path": "../obsidian-file-palette", "check": "npm run build", "phase": 3 },
+    { "name": "obsidian-incremental-search", "path": "../obsidian-incremental-search", "check": "npm run build", "phase": 3 },
+    { "name": "obsidian-visible-cursor", "path": "../obsidian-visible-cursor", "check": "npm run build", "phase": 3 },
+    { "name": "page-color-prop", "path": "../page-color-prop", "check": "npm run build", "phase": 3 },
+    { "name": "obsidian-steady-links", "path": "../obsidian-steady-links", "check": "npm run build", "phase": 3 },
+    { "name": "obsidian-multi-tab", "path": "../obsidian-multi-tab", "check": "npm run build && npm test", "phase": 3 },
+    { "name": "link-hover-highlight", "path": "../link-hover-highlight", "check": "npm run build", "phase": 3 }
+  ]
+}

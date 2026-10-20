@@ -1,0 +1,88 @@
+# Checklist
+
+Tick items as they are done (`[x]`), add items as you discover them, and add a
+dated line under the item when something non-obvious happened. Details and
+rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
+
+## Phase 0 - bootstrap
+
+- [x] Repo `obsidian-commons`, package `commons`, LF policy (`.gitattributes`, `core.autocrlf=input` locally)
+- [x] Tooling: tsconfig (bundler, strict), eslint (bare window/document/navigator banned), vitest 5 + jsdom, prettier, CI workflow (no repo pre-push hook: the global hooks in `~/.config/kilo/hooks` stay active for commit-msg checks, so run `npm run check` before pushing)
+- [x] `src/internals.ts` (single home of undocumented Obsidian access)
+- [x] `commons/workspace`: model, recency, focus, popout closing, neighbor in strip
+- [x] `commons/windows`: `forEachWindow`, `onEachDocument`, owner-window timers/clipboard
+- [x] `commons/modal`, `commons/search`, `commons/geometry` extracted from next-tab-group (CSS prefix is now a parameter)
+- [x] `commons/testing`: `FakeWorkspace` + mock extracted from next-tab-group
+- [x] Guardrail test (internals-only private fields, leaf-only detach, no layout APIs, `setSelectedItem` signature, no bare window globals) - proven to fail on violations
+- [x] Bundle test (every entry bundles with `obsidian` external and no node/electron code)
+- [x] `scripts/consumers.mjs` + `consumers.json`
+- [x] Docs: ARCHITECTURE, PLAN, CHECKLIST, MIGRATING, PLUGIN-FINDINGS, IDE-SETUP, HANDOFF
+- [x] Global rule `Rule: Obsidian shared library (commons)` in chezmoi source, applied to Kilo/Delta/Gemini
+- [x] IDE/harness config files in the repo (see IDE-SETUP.md)
+- [x] GitHub repo created (private) and pushed: https://github.com/notuntoward/obsidian-commons (2026-10-20). Consumers cannot install it by tag from CI until a token is available or it is made public (Phase 5)
+
+## Phase 1 - next-tab-group (reference consumer)
+
+Branch `commons-adoption` in `../next-tab-group`.
+
+- [x] `commons` as `file:` dependency; tsconfig `paths` for `obsidian`
+- [x] `ringOrder`, `cyclicNeighbor`, `windowScreenRect`, `Rect`, `neighborInTabStrip` come from commons (re-exported from `main.ts` so tests are unchanged)
+- [x] `src/utils/modal.ts`, `src/utils/search.ts` are shims over commons (passing the `ntg` CSS prefix)
+- [x] Delegated to commons: `focusLeafAndWindow`, `isLeafAttached`, `getMainWindow`, `isMainLeaf`, `getWindowForLeaf`, `getActiveLeafInFocusedWindow`, `isSidebarLeaf`, `getEditorLeafLocations`, `getOpenWindows`, `getLeafFileKey`, `getLeafId`, `getTabGroupRect`, `closePopoutWindowIfEmpty`
+- [x] NTG guardrails updated (popout close guards and leaf-scan count now live in commons)
+- [x] Full check green: lint + 372 tests + tsc + esbuild (2026-10-20, after the 1.14 pin and shared mock)
+- [x] Vault-linked checkout resolved: `C:\Users\scott\obsidian\Main\.obsidian\plugins\next-tab-group` is a junction to `C:\Users\scott\repos\next-tab-group`; `main.js` rebuilt there 2026-10-20 13:43 (fingerprint `setControlValue` present)
+- [ ] Manual check in Obsidian (user): reload, then popout focus, collect tabs, switch window, change the active-tab color settings (they must re-apply live)
+- [ ] Build `TabGroupInfo`/`TabInfo`/`WindowInfo` from `buildTabGroups`/`buildTabEntries`/`buildWindowEntries` (plugin keeps labels, `describeWindow`, sorting by label)
+- [ ] Replace `leafLastActive` Map and `pruneLeafLastActive` with `LeafRecency` (then NTG has zero `iterateAllLeaves`; set guardrail count to 0)
+- [ ] Replace `getTabGroupRect`/`relativePosition` text with `TabGroup.direction`
+- [ ] `applyActiveTabColors` window loop via `forEachWindow` (covers pop-outs opened later and cleans on close)
+- [x] `tests/mocks/obsidian.ts` is now a re-export of `commons/testing/obsidian-mock`
+- [ ] Drop NTG tests that duplicate commons tests (`canonical-model`/`group-construction` parts) once the model builders are adopted
+- [x] NTG `AGENTS.md`: commons stanza added and moved rules marked (further trimming of moved rules after the model builders are adopted)
+- [x] `manifest.json` `minAppVersion` 1.14.0, `obsidian` `~1.14.4`; adapted settings tab to the 1.14 declarative-settings types and `setControlValue` (1.14 removed per-control `onChange`: the active-tab color settings had stopped re-applying)
+- [ ] `versions.json` entry for the next NTG release (only when releasing)
+- [ ] Commit `commons-adoption` (not yet committed) and merge into `master` (plain git) when the manual check passed
+
+## Phase 2 - perplexity-saver, property-porter, OS module
+
+- [ ] `commons/os`: port `focusObsidianWindow` from perplexity-saver (`src/litNote/litNoteServer.ts:457-696`) as `raiseWindow(win)`; fix: restore window title in `finally`, Win32 `argtypes`/`restype` for 64-bit handles, per-popout raise on macOS/Linux, avoid the Python dependency if a native route exists; desktop-only, own sub-path, tests with stubbed Electron
+- [ ] next-tab-group passes `raiseWindow` to `focusLeafAndWindow`
+- [ ] perplexity-saver: adopt commons (delete the copied `getWindowForLeaf`/`focusLeafAndWindow`), `restorePreviousLeaf` focuses its window, safe `setSelectedItem` in `jump.ts`, owner-window timers/clipboard, then 1.14 settings
+- [ ] property-porter: delete its stripped model copy, use commons model; replace `utils/modal.ts` with `commons/modal` (fixes `setSelectedItem(i, true)`), then 1.14 settings
+
+## Phase 3 - other plugins (see PLUGIN-FINDINGS.md for each)
+
+- [ ] obsidian-visible-cursor
+- [ ] obsidian-incremental-search
+- [ ] obsidian-multi-tab
+- [ ] obsidian-file-palette
+- [ ] obsidian-steady-links
+- [ ] page-color-prop
+- [ ] link-hover-highlight (local folder is not a git checkout: clone first)
+- [ ] `obsidian-plugin-template`: wire commons (dependency, tsconfig `paths`, vitest alias, AGENTS stanza, 1.14 settings); drop the PR-oriented branch-protection step if desired
+
+## Phase 4 - commons/color
+
+- [ ] Inventory the four implementations side by side; write the API (parse, format, contrast, light/dark pair, theme detection, CSS var resolution, native picker)
+- [ ] Tests first (short hex, alpha, rgb with %, hsl, oklab/oklch, malformed input)
+- [ ] Migrate incremental-search, visible-cursor, page-color-prop, next-tab-group active-tab colors
+- [ ] Fix: page-color-prop theme-switch and `showPicker` restore in `finally`
+
+## Phase 5 - release and guard
+
+- [ ] Real-Obsidian smoke test for popouts
+- [x] GitHub repo created (private) and pushed (2026-10-20)
+- [ ] Tag `v0.1.0` once Phase 1 is merged
+- [ ] `consumers.mjs use-tag all v0.1.0`, full check in each, release gate (no `file:` left)
+- [ ] Decide on Renovate/Dependabot for tag bumps
+
+## Candidates for later modules (harvest, do not lose)
+
+- Flight recorder + freeze watchdog (`next-tab-group/src/utils/diagnostics.ts`, global Debugging rule) as `commons/diagnostics`
+- Deferred-leaf handling and temp-tab lifecycle (`perplexity-saver`), modal prompt queue `runExclusive`
+- Collect / rotate / dedupe operations (`next-tab-group` `collectTabs`, `rotateSplit`, `dedupe*`) if a second plugin needs them
+- CodeMirror view -> leaf lookup (`visible-cursor getWorkspaceLeafForEditorView`)
+- `getLeaf(destination)` modifier mapping (`file-palette`), tab-header multi-select (`multi-tab`)
+- Cross-plugin user-event annotation convention (`steady-links` `select.steadyLinks`)
+- Shared eslint config / tsconfig base / `esbuild.config.mjs` for plugins

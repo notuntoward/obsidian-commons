@@ -1,0 +1,245 @@
+/**
+ * The ONLY place in commons that touches undocumented Obsidian structure.
+ *
+ * Every private/undocumented field (`leaf.id`, `leaf.detached`,
+ * `container.win`, `workspace.rootSplit/leftSplit/rightSplit/floatingSplit`,
+ * `leaf.tabHeaderEl`, `parent.children`, `leaf.loadIfDeferred`, ...) is read
+ * here, defensively, with a documented fallback. When Obsidian changes one of
+ * them, this is the file to fix; `tests/guardrails.test.ts` fails if another
+ * file starts reading them.
+ *
+ * Nothing here may throw: a failed lookup yields `undefined`/`false`/`null`.
+ */
+import type { App, WorkspaceLeaf, WorkspaceParent } from 'obsidian';
+
+interface LeafInternal {
+    id?: string;
+    detached?: boolean;
+    containerEl?: { win?: Window; ownerDocument?: Document };
+    view?: { containerEl?: { win?: Window; ownerDocument?: Document } };
+    tabHeaderEl?: HTMLElement;
+    getContainer?: () => ContainerInternal | null | undefined;
+    getRoot?: () => unknown;
+    loadIfDeferred?: () => Promise<void>;
+}
+
+interface ContainerInternal {
+    win?: Window;
+    doc?: Document;
+    winType?: string;
+    containerEl?: { win?: Window; ownerDocument?: Document } & Partial<HTMLElement>;
+    close?: () => void;
+    getContainer?: () => ContainerInternal | null | undefined;
+    children?: ContainerInternal[];
+}
+
+interface WorkspaceInternal {
+    rootSplit?: ContainerInternal;
+    leftSplit?: unknown;
+    rightSplit?: unknown;
+    floatingSplit?: { children?: ContainerInternal[] } | null;
+    containerEl?: { ownerDocument?: Document };
+}
+
+const leafOf = (leaf: unknown): LeafInternal | undefined => (leaf ?? undefined) as LeafInternal | undefined;
+const workspaceOf = (app: App): WorkspaceInternal => app.workspace as unknown as WorkspaceInternal;
+
+// ---------------------------------------------------------------------------
+// Leaf identity and state
+// ---------------------------------------------------------------------------
+
+/** Obsidian's stable per-leaf id, or '' when unavailable. */
+export function getLeafId(leaf: WorkspaceLeaf): string {
+    return leafOf(leaf)?.id ?? '';
+}
+
+/** True for leaves that have been detached (closed) but may still be referenced. */
+export function isLeafDetached(leaf: WorkspaceLeaf | null | undefined): boolean {
+    return !leaf || leafOf(leaf)?.detached === true;
+}
+
+/** The tab header element of a leaf (undocumented; may be missing). */
+export function getTabHeaderEl(leaf: WorkspaceLeaf): HTMLElement | null {
+    return leafOf(leaf)?.tabHeaderEl ?? null;
+}
+
+/** The ordered children (tabs) of a tab group, or null when not exposed. */
+export function getGroupChildren(group: WorkspaceParent | null | undefined): unknown[] | null {
+    const children = (group as unknown as { children?: unknown } | null | undefined)?.children;
+    return Array.isArray(children) ? children : null;
+}
+
+/** Awaits a deferred (not yet loaded) leaf, never throwing. */
+export async function loadLeafIfDeferred(leaf: WorkspaceLeaf): Promise<void> {
+    try {
+        await leafOf(leaf)?.loadIfDeferred?.();
+    } catch {
+        // deferred loading is best-effort
+    }
+}
+
+/**
+ * The vault-relative path of the file shown in a leaf, including leaves whose
+ * view has not loaded yet (deferred views keep the file only in view state).
+ */
+export function getLeafFileKey(leaf: WorkspaceLeaf): string | null {
+    try {
+        const file = (leaf.view as { file?: { path?: unknown } | null } | undefined)?.file;
+        if (file && typeof file.path === 'string') return file.path;
+        const state = leaf.getViewState().state as Record<string, unknown> | undefined;
+        const stateFile = state?.['file'];
+        if (typeof stateFile === 'string' && stateFile.length > 0) return stateFile;
+    } catch {
+        // fall through
+    }
+    return null;
+}
+
+// ---------------------------------------------------------------------------
+// Windows
+// ---------------------------------------------------------------------------
+
+/** The window the user is currently in (Obsidian's `activeWindow` global), or undefined outside Obsidian. */
+export function getActiveWindow(): Window | undefined {
+    return typeof activeWindow === 'undefined' ? undefined : activeWindow;
+}
+function liveWindow(win: Window | undefined | null): Window | undefined {
+    return win && !win.closed ? win : undefined;
+}
+
+/**
+ * Resolves the native window hosting a container (tab root, popout window,
+ * sidedock) across Obsidian versions. Returns undefined when closed/unknown.
+ */
+export function getWindowForContainer(container: unknown): Window | undefined {
+    try {
+        const c = container as ContainerInternal | null | undefined;
+        return liveWindow(
+            c?.win ??
+                c?.doc?.defaultView ??
+                c?.containerEl?.win ??
+                c?.containerEl?.ownerDocument?.defaultView,
+        );
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * Resolves the native window hosting a leaf: leaf -> container -> window, with
+ * fallbacks through the leaf's own elements. Returns undefined for detached
+ * leaves and for windows that are closed or closing.
+ */
+export function getWindowForLeaf(leaf: WorkspaceLeaf | null | undefined): Window | undefined {
+    const l = leafOf(leaf);
+    if (!l || l.detached) return undefined;
+    try {
+        return liveWindow(
+            getWindowForContainer(l.getContainer?.()) ??
+                l.containerEl?.win ??
+                l.containerEl?.ownerDocument?.defaultView ??
+                l.view?.containerEl?.win ??
+                l.view?.containerEl?.ownerDocument?.defaultView,
+        );
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * The main Obsidian window. Resolution order: the workspace root's window, the
+ * workspace element's window, then (last resort) the global `window` of this
+ * script's own context, which for plugin code IS the main window. Returns
+ * undefined only outside a browser context. (The old next-tab-group helper
+ * returned `{} as Window` here, which lied to callers.)
+ */
+export function getMainWindow(app: App): Window | undefined {
+    try {
+        const fromRoot = getWindowForContainer(workspaceOf(app).rootSplit);
+        if (fromRoot) return fromRoot;
+        const fromElement = liveWindow(workspaceOf(app).containerEl?.ownerDocument?.defaultView);
+        if (fromElement) return fromElement;
+    } catch {
+        // fall through to the global
+    }
+    // Plugin code runs in the main window's JS context, so the global IS the main window.
+    // eslint-disable-next-line no-restricted-globals
+    return typeof window === 'undefined' ? undefined : liveWindow(window);
+}
+
+/** True when a leaf lives in the left or right sidebar rather than the editor area. */
+export function isSidebarLeaf(app: App, leaf: WorkspaceLeaf): boolean {
+    try {
+        const root = leafOf(leaf)?.getRoot?.();
+        if (root === undefined || root === null) return false;
+        const ws = workspaceOf(app);
+        return root === ws.leftSplit || root === ws.rightSplit;
+    } catch {
+        return false;
+    }
+}
+
+/** True when a leaf is in the main window's editor area (not a popout, not a sidebar). */
+export function isMainLeaf(app: App, leaf: WorkspaceLeaf | null): boolean {
+    if (isLeafDetached(leaf) || !leaf) return false;
+    try {
+        const l = leafOf(leaf);
+        const root = l?.getRoot?.();
+        if (root && root === workspaceOf(app).rootSplit) return true;
+        if (l?.getContainer?.()?.winType === 'root') return true;
+    } catch {
+        // fall through to the window comparison
+    }
+    const win = getWindowForLeaf(leaf);
+    const main = getMainWindow(app);
+    return !!win && !!main && win === main;
+}
+
+/** True when the leaf is still attached: not detached, in a live window, and listed by its parent. */
+export function isLeafAttached(leaf: WorkspaceLeaf | null | undefined): boolean {
+    if (isLeafDetached(leaf) || !leaf || !leaf.parent) return false;
+    const win = getWindowForLeaf(leaf);
+    if (!win) return false;
+    const children = getGroupChildren(leaf.parent);
+    return !(children && !children.includes(leaf));
+}
+
+/** Containers of every popout window, as reported by Obsidian (undocumented structure). */
+export function getPopoutContainers(app: App): Array<{ window: Window | undefined; close: () => void }> {
+    try {
+        const children = workspaceOf(app).floatingSplit?.children ?? [];
+        return children.map((child) => ({
+            window: getWindowForContainer(child) ?? getWindowForContainer(child.getContainer?.()),
+            close: () => child.close?.(),
+        }));
+    } catch {
+        return [];
+    }
+}
+
+/** True when a window currently shows a modal (Settings, a plugin dialog, ...). */
+export function windowHasOpenModal(win: Window): boolean {
+    try {
+        return !!win.document?.body?.querySelector('.modal-container');
+    } catch {
+        return false;
+    }
+}
+
+/** Screen rectangle of a tab group's container element, or null when unknown/hidden. */
+export function getGroupRect(
+    group: WorkspaceParent | null | undefined,
+): { x: number; y: number; w: number; h: number } | null {
+    try {
+        const el = (group as unknown as { containerEl?: HTMLElement } | null | undefined)?.containerEl;
+        if (el && typeof el.getBoundingClientRect === 'function') {
+            const rect = el.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                return { x: rect.left, y: rect.top, w: rect.width, h: rect.height };
+            }
+        }
+    } catch {
+        // fall through
+    }
+    return null;
+}

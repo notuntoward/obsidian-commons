@@ -1,0 +1,14 @@
+{
+  "folders": [
+    { "name": "commons", "path": "." },
+    { "name": "next-tab-group", "path": "../next-tab-group" },
+    { "name": "obsidian-perplexity-saver", "path": "../obsidian-perplexity-saver" },
+    { "name": "obsidian-property-porter", "path": "../obsidian-property-porter" }
+  ],
+  "settings": {
+    "files.eol": "\n",
+    "editor.formatOnSave": false,
+    "search.exclude": { "**/node_modules": true, "**/main.js": true },
+    "files.watcherExclude": { "**/node_modules/**": true }
+  }
+}

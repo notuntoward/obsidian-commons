@@ -1,0 +1,94 @@
+# Plugin findings
+
+Collected from a static review of every non-fork Obsidian plugin (2026-10-20;
+shallow clones, nothing was run). Each plugin's migration (PLAN phases 2-3)
+fixes the bugs listed here plus any new ones found during the work: add them
+here, mark the fixed ones `[x]` with the commit, and note unexpected findings.
+Line numbers are from that review and will have moved.
+
+Legend: **BUG** wrong behavior, **RISK** fragile but not proven broken, **TRICK**
+worth harvesting into commons, **CONFLICT** behaves differently from another plugin.
+
+## Cross-cutting
+
+- **CONFLICT** main-window test: next-tab-group uses `rootSplit.win` and `winType === 'root'`; others compare to `window`/`activeWindow`. Commons: `isMainLeaf`/`WindowEntry.isMain`.
+- **CONFLICT** recency: next-tab-group `leafLastActive` by leaf id; perplexity-saver `ViewTracker` by file; others `getMostRecentLeaf`. Commons: `LeafRecency`.
+- **CONFLICT** the `obsidianmd/prefer-window-timers` lint rule pushes code to bare `window.setTimeout` (main window). Popout-correct is `win.setTimeout` on the owning window (`setTimeoutIn`). Decide per plugin how to satisfy both (owner-window variable named `win`).
+- **BUG** `minAppVersion` ranges from 0.15 to 1.14 and six plugins pin `obsidian: latest`. Target: 1.14.0 / `~1.14.4` everywhere.
+- **RISK** bare `document`/`window`/`navigator` appear in most plugins; every one is a pop-out bug.
+- **BUG (found in next-tab-group)** Obsidian 1.14's declarative settings (`getSettingDefinitions`) have no per-control `onChange`; use `setControlValue` on the tab. Check every plugin using declarative settings (at least incremental-search and visible-cursor) for `onChange` that now never fires; also type the return as `SettingDefinitionItem[]`.
+- **INFO** vault-linked plugins (junctions in `C:\Users\scott\obsidian\Main\.obsidian\plugins`): next-tab-group, file-palette, incremental-search, perplexity-saver, steady-links, visible-cursor, emacs-text-editor (fork). Not linked (real folders there): property-porter, page-color-prop, multi-tab. Build in the linked checkout; for unlinked ones ask the user which checkout is live.
+
+## next-tab-group (reference; see PLAN phase 1)
+
+- TRICK `(window, parent)` model, sidebar exclusion, 8-way `getWindowForLeaf` fallback, `direction` labels, ring order, rotate/collect/dedupe, active-tab colors per window via `window-open`, diagnostics flight recorder/watchdog, checkbox-picker three-state model, `matchParts` search, emacs motion keys.
+- BUG `getMainWindow` fallback returned `{} as Window` (fixed in commons).
+- RISK `main.ts` is ~3400 lines with the model as private methods; moving it is the main cost.
+- RISK `focusLeafAndWindow` used only `win.focus()`, which Windows' foreground lock can ignore (fix: `raiseWindow` from `commons/os`).
+
+## obsidian-perplexity-saver
+
+- TRICK OS-level window raise (`litNoteServer.ts:457-696`): Electron BrowserWindow lookup by temporary title marker then bounds fallback, native HWND, Win32 via Python `ctypes`, macOS `osascript`, Linux `wmctrl`/`xdotool`.
+- TRICK deferred-leaf handling (`getViewState().state.file`, `loadIfDeferred`), temp-tab lifecycle with `previousLeaf`, serialized modal queue `runExclusive` (`decisionModal.ts`).
+- BUG `getWindowForLeaf`/`focusLeafAndWindow` are verbatim copies of next-tab-group's (replace with commons).
+- BUG window title marker not restored in `finally` (`:518-548`).
+- BUG Win32 `ctypes` calls lack `argtypes`/`restype` (64-bit handle truncation); needs a Python runtime.
+- BUG macOS/Linux raise the whole app, not the target pop-out.
+- BUG `restorePreviousLeaf` does not focus its owning window.
+- BUG `jump.ts:87-91` `chooser.setSelectedItem(i, true)` (boolean second argument; real signature is `(index, event?)`; verify guarded).
+- RISK `loadIfDeferred()` (`:747`) uncontained; bare main-window timers and `navigator.clipboard` in `main.ts:251`, `note-creator.ts:143`, `commands/sync.ts:49`, `replace.ts:42`, `relink.ts`, `relinker.ts`, `writeLitNote.ts`; `InlineInputWidget` uses `activeDocument` but main-window timers.
+
+## obsidian-property-porter
+
+- BUG `src/main.ts:314` `getEditorLeafLocations` is a stripped copy of next-tab-group's: no `detached`/closed guards, window from `leaf.getContainer()?.win` only (leaves with no window bucket under `undefined`), deprecated `activeLeaf`. Replace with commons model.
+- BUG `src/utils/modal.ts:146,163` `chooser.setSelectedItem(i, true)` unguarded (this is the shipped next-tab-group bug, copied before its fix).
+- RISK bare delayed modal focus (`main.ts:695`).
+
+## obsidian-visible-cursor
+
+- BUG `main.ts:124` bare `window.getSelection()`; click-fence listeners and frames only on the main window, no `window-open` hook (`:1186-1392`, `:2884`); `flashScheduler.ts` main-window timers.
+- BUG `utils.ts:47-96` hex parser misses short hex and mishandles decimal/percentage RGB (use `commons/color`).
+- RISK `getActiveLeafInFocusedWindow` fallback (`main.ts:2395-2459`) picks the first leaf in the window, possibly hidden or in a sidebar (use commons `getActiveLeafInFocusedWindow`).
+- TRICK `getWorkspaceLeafForEditorView` (CM view -> leaf), freeze recovery, `colorProvider.ts`.
+
+## obsidian-incremental-search
+
+- TRICK `hookDocument` registry with WeakSet + `window-open` (`main.ts:74-150`) -> became `forEachWindow`; adaptive highlight / WCAG engine (`utils/adaptive-highlight.ts`, `utils/colors.ts`); CSS Highlight API on the owner document (`pdf/highlight-layer.ts:13`).
+- BUG bare `document` in `session.ts:424-766`, `modal.ts:129-169` (popup shortcut capture + timer on main window), `adaptive-highlight.ts`, `colors.ts` root writes; PDF controller timers/listeners on the main window (`pdf-match-controller.ts`).
+- RISK remembered interacted leaf is not checked for detachment or current window (`main.ts:214-299`); cross-window blur can allow an unwanted editor refocus (`widget.ts`).
+- RISK `PdfViewAdapter` bare `window.pdfPlus`, `document.body` fallback.
+
+## obsidian-multi-tab
+
+- BUG drop handler opens one pop-out then calls `openFile` repeatedly on the same leaf without awaiting (`main.ts:206-211`): files overwrite each other; `JSON.parse` of dropped text unguarded (`:204`).
+- BUG selection uses Ctrl only (Mac needs Meta) (`:182`).
+- RISK listeners only on bare `document` (`:175,187,201`); shift-select assumes `leaf.parent.children` (`:248-274`, use `getGroupChildren`); `getLeafFromHeader` depends on `data-leaf-id`; `minAppVersion` 0.15.
+- TRICK tab-header multi-select, dragging selected file paths.
+
+## obsidian-file-palette
+
+- RISK `main.ts:466` first file-explorer leaf may be the wrong window; bare clipboard (`:423-431`) and timer (`:577`).
+- TRICK `getLeaf(destination)` from modifiers (`:103-111`, `:439-446`), suggestion-to-entry `WeakMap`.
+
+## obsidian-steady-links
+
+- BUG `FileSuggest.ts:225-226` searches the whole main document; `EditLinkModal.ts:384,394,493` `document.activeElement` and clipboard.
+- RISK main-window timers/frames (`main.ts:109-111`), clipboard (`:714,1045`), `linkSyntaxHider.ts:501,563,900,1082`; `main.ts:887` own `iterateAllLeaves`.
+- TRICK `select.steadyLinks` user-event annotation so other plugins do not fight cursor correction (a protocol, document it rather than move it).
+
+## page-color-prop
+
+- BUG theme-class switching of the main body without `finally` (`settings.ts:1236-1254`, `link-color-service.ts:135`); `openColorPickerAtElement` (`settings.ts:1261-1307`) skips style restoration if `showPicker()` throws and uses a main-window frame.
+- BUG `ColorMath.hexToRgb` (`color-optimizer.ts:163-168`) does not validate input; `findBackground` fallback may not meet the contrast target (`:473-478`).
+- RISK main-document observers miss pop-outs (`main.ts:330-355,620-627`, `link-decorator.ts:362-401`).
+- TRICK OKLab/OKLCH `ColorOptimizer`, hidden-input native picker, `tabHeaderEl` coloring (use `getTabHeaderEl`).
+
+## link-hover-highlight
+
+- BUG "new split" and "new tab" both call `getLeaf(true)` (`main.ts:133-143`): no real split.
+- RISK bare document stylesheet (`:13-27`) and timers (`:232`).
+- Local folder `../link-hover-highlight` is not a git checkout.
+
+## zotero-obsidian-companion
+
+Out of scope: it is a Zotero extension, not an Obsidian plugin.

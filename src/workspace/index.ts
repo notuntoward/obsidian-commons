@@ -1,0 +1,36 @@
+export type { LeafLocation, NavigationModel, Recency, TabEntry, TabGroup, WindowEntry } from './types';
+export { LeafRecency, NO_RECENCY } from './recency';
+export {
+    buildNavigationModel,
+    buildTabEntries,
+    buildTabGroups,
+    buildWindowEntries,
+    getEditorLeafLocations,
+    getGroupForLeaf,
+    getGroupsInWindow,
+    getOpenWindows,
+    getTabsInWindow,
+    type ModelOptions,
+} from './model';
+export {
+    closePopoutWindowIfEmpty,
+    focusLeafAndWindow,
+    getActiveLeafInFocusedWindow,
+    neighborInTabStrip,
+    type FocusOptions,
+} from './actions';
+export {
+    getGroupChildren,
+    getGroupRect,
+    getLeafFileKey,
+    getLeafId,
+    getMainWindow,
+    getTabHeaderEl,
+    getWindowForContainer,
+    getWindowForLeaf,
+    isLeafAttached,
+    isLeafDetached,
+    isMainLeaf,
+    isSidebarLeaf,
+    loadLeafIfDeferred,
+} from '../internals';

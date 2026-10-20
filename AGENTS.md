@@ -1,0 +1,79 @@
+# AGENTS.md - obsidian-commons
+
+Shared library for the Notuntoward Obsidian plugins (package name `commons`).
+Source-only: each plugin's esbuild links it into its own `main.js`.
+Read this file, then `docs/HANDOFF.md` (newest entry first), then
+`docs/CHECKLIST.md`. The plan is `docs/PLAN.md`; the design is
+`docs/ARCHITECTURE.md`; migrating a plugin is `docs/MIGRATING.md`; known per-plugin
+bugs are `docs/PLUGIN-FINDINGS.md`. The global rule "Obsidian shared library
+(`commons`)" in `~/.config/kilo/AGENTS.md` describes the cross-repo workflow; this
+file adds only what is specific to working inside this repository.
+
+## Your job here
+
+You own this library. You decide when to change it, you run the checks, you adopt
+the change in the consumer plugins, and you tell the user what you did. The user
+should not have to run builds or installs. Do not wait for permission to follow
+`docs/PLAN.md`; do stop and ask when a decision in the plan's decision table
+would have to change in a way the user would care about (for example making the
+GitHub repo public, or dropping a supported Obsidian version).
+
+## Commands
+
+- `npm run check` = eslint + `tsc --noEmit` + vitest. Must be green before you stop.
+- `npm test` / `npm run test:watch`, `npm run lint`, `npm run typecheck`.
+- `node scripts/consumers.mjs status | use-local <name|all> | use-tag <name|all> <tag> | check <name|all>`
+- Use `npm install` (never `npm ci`) locally; `npm ci` can fail with EPERM on Windows
+  when antivirus holds `esbuild.exe`. CI uses `npm ci`.
+- Line endings: LF everywhere (`.gitattributes`, `core.autocrlf=input` set locally).
+  Kilo's file tools may write CRLF on Windows; normalize before committing.
+
+## Hard rules
+
+1. `src/internals.ts` is the only place that reads undocumented Obsidian fields
+   (`leaf.id`, `leaf.detached`, `container.win`, `rootSplit/leftSplit/rightSplit/
+   floatingSplit`, `tabHeaderEl`, `parent.children`, `loadIfDeferred`). Everything
+   else goes through it. Each access is wrapped in `try`/`catch` with a fallback.
+2. Never use bare `document`, `window`, `navigator`, `localStorage` in `src/`
+   (outside `src/testing/`). They are the MAIN window; pop-outs have their own. Derive
+   the window from an element, event, leaf, or parameter. The one exception is the
+   documented last-resort fallback in `getMainWindow`.
+3. Only `.detach()` a `WorkspaceLeaf`; never a container/`WorkspaceParent`. Never call
+   `getLayout`, `setLayout`, `requestSaveLayout`, or touch `workspace.json`.
+4. Before closing a window: it has no editor leaf, it is not already `closed`, and it
+   shows no `.modal-container`. `closePopoutWindowIfEmpty` is the only implementation.
+5. Call an Obsidian internal method only with arguments that match the installed
+   version's real signature (`chooser.setSelectedItem(index, event?)`, not a boolean)
+   and inside `try`/`catch`. When fixing one such call, grep for the same method
+   everywhere; the mistake has been copy-pasted three times.
+6. One registration path per keyboard shortcut. Keep one owned field as ground truth
+   for modal cursor state; never trust `chooser.selectedItem` alone.
+7. A tab group is identified by `(window, WorkspaceParent)`. Derive window/group/tab
+   facts from `buildNavigationModel`; do not add another `iterateAllLeaves` scan.
+8. Commons never imports from a plugin and never knows a plugin's CSS classes (take a
+   prefix parameter). Browser-only code stays out of `commons/os`'s siblings, and
+   `commons/os` stays desktop-only and isolated (`tests/bundle.test.ts`).
+9. Every behavior fix ships with a test that fails without it (`FakeWorkspace`). If
+   you discover a new footgun class, extend `tests/guardrails.test.ts`; never weaken
+   it to make a change pass.
+10. Public API is what `src/<module>/index.ts` exports. Prefer additive changes;
+    a removal or signature change is a major version and needs every consumer adapted
+    in the same sitting.
+
+## Changing the library (the loop)
+
+1. Write or update the test first (it must fail), then the code.
+2. `npm run check`.
+3. In each affected consumer: `node scripts/consumers.mjs check <name>` (consumers
+   in local mode see the change at once through their junction).
+4. Update `docs/CHECKLIST.md` and add a `docs/HANDOFF.md` entry (newest first).
+5. Commit following the global commit-message rule (message file, `git commit -F`,
+   no hook bypass). Tag only per `docs/PLAN.md` "Releasing".
+6. Tell the user in plain words: what changed in the library, which plugins were
+   rebuilt (with artifact path), and what they must do (usually reload Obsidian).
+
+## Adapting
+
+This configuration is meant to change. If a rule or the plan stops fitting reality,
+change it (here, in `docs/PLAN.md`, in the global rule via the chezmoi procedure),
+log it in the plan's decision log, and tell the user.
