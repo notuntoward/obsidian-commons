@@ -8,6 +8,7 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 - [x] Repo `obsidian-commons`, package `commons`, LF policy (`.gitattributes`, `core.autocrlf=input` locally)
 - [x] Tooling: tsconfig (bundler, strict), eslint (bare window/document/navigator banned), vitest 5 + jsdom, prettier, CI workflow (no repo pre-push hook: the global hooks in `~/.config/kilo/hooks` stay active for commit-msg checks, so run `npm run check` before pushing)
+  - 2026-10-20: Vite/Vitest configs made native-loader compatible across the template and local plugin checkouts (`import.meta.dirname`, explicit `.mts` for CommonJS packages); see HANDOFF Session 3 for checks and the template's empty test suite.
 - [x] `src/internals.ts` (single home of undocumented Obsidian access)
 - [x] `commons/workspace`: model, recency, focus, popout closing, neighbor in strip
 - [x] `commons/windows`: `forEachWindow`, `onEachDocument`, owner-window timers/clipboard
@@ -32,18 +33,40 @@ Branch `commons-adoption` in `../next-tab-group`.
 - [x] NTG guardrails updated (popout close guards and leaf-scan count now live in commons)
 - [x] Full check green: lint + 372 tests + tsc + esbuild (2026-10-20, after the 1.14 pin and shared mock)
 - [x] Vault-linked checkout resolved: `C:\Users\scott\obsidian\Main\.obsidian\plugins\next-tab-group` is a junction to `C:\Users\scott\repos\next-tab-group`; `main.js` rebuilt there 2026-10-20 13:43 (fingerprint `setControlValue` present)
-- [ ] Manual check in Obsidian (user): reload, then popout focus, collect tabs, switch window, change the active-tab color settings (they must re-apply live)
-- [ ] Build `TabGroupInfo`/`TabInfo`/`WindowInfo` from `buildTabGroups`/`buildTabEntries`/`buildWindowEntries` (plugin keeps labels, `describeWindow`, sorting by label)
-- [ ] Replace `leafLastActive` Map and `pruneLeafLastActive` with `LeafRecency` (then NTG has zero `iterateAllLeaves`; set guardrail count to 0)
-- [ ] Replace `getTabGroupRect`/`relativePosition` text with `TabGroup.direction`
-- [ ] `applyActiveTabColors` window loop via `forEachWindow` (covers pop-outs opened later and cleans on close)
+- [ ] Manual check in Obsidian (user; also main/popout/later popout/restored popout colors, disable-plugin color cleanup, window labels, dedupe direction text): reload, then popout focus, collect tabs, switch window, change the active-tab color settings (they must re-apply live)
+- [x] Build `TabGroupInfo`/`TabInfo`/`WindowInfo` from `buildTabGroups`/`buildTabEntries`/`buildWindowEntries` (plugin keeps labels, `describeWindow`, sorting by label)
+- [x] Replace `leafLastActive` Map and `pruneLeafLastActive` with `LeafRecency` (NTG `main.ts` now has zero `iterateAllLeaves`)
+- [x] Replace `getTabGroupRect`/`relativePosition` text with `TabGroup.direction`
+- [x] `applyActiveTabColors` window loop via `forEachWindow` (covers pop-outs opened later and cleans on close)
 - [x] `tests/mocks/obsidian.ts` is now a re-export of `commons/testing/obsidian-mock`
-- [ ] Drop NTG tests that duplicate commons tests (`canonical-model`/`group-construction` parts) once the model builders are adopted
+- [x] Drop NTG tests that duplicate commons tests (28 removed after the equivalent commons tests were added; delegation guardrails kept)
 - [x] NTG `AGENTS.md`: commons stanza added and moved rules marked (further trimming of moved rules after the model builders are adopted)
 - [x] `manifest.json` `minAppVersion` 1.14.0, `obsidian` `~1.14.4`; adapted settings tab to the 1.14 declarative-settings types and `setControlValue` (1.14 removed per-control `onChange`: the active-tab color settings had stopped re-applying)
 - [ ] `versions.json` entry for the next NTG release (only when releasing)
-- [ ] Commit `commons-adoption` (not yet committed) and merge into `master` (plain git) when the manual check passed
+- [ ] Commit the remaining `commons-adoption` work (checkpoint `a4ef814` exists; Session 2 work is uncommitted) and merge into `master` (plain git) when the manual check passed
 
+## Phase 1b - residual findings from PLUGIN-FINDINGS (Cross-cutting, next-tab-group)
+
+Source-checked 2026-10-20. Items marked done are verified; open items are the work still owed. Line numbers are approximate.
+
+- [x] Main-window identity via commons `isMain` (commons + NTG model)
+- [x] NTG: replaced remaining bare `window`/`activeWindow` main-window comparisons (`main.ts` ~965, ~1002, ~1935, ~2396; `collect-tabs-modal.ts` ~66, ~916) with the model's `isMainWindow`/passed-in window
+- [x] Recency via `LeafRecency` (NTG)
+- [ ] Recency in the other plugins (perplexity-saver `ViewTracker`, others): phase 2-3
+- [x] Owner-window timer/frame helpers and commons lint ban
+- [x] NTG: bare `window.setTimeout`/frames moved to owner-window helpers (`main.ts` ~202, ~2659; `collect-tabs-modal.ts` ~556-558, ~694-695), plus the commons-style bare-global lint ban and static guardrail test now in NTG
+- [x] NTG on `minAppVersion` 1.14.0 and `obsidian ~1.14.4`
+- [ ] Same pin in every other plugin (`latest` and old `minAppVersion` remain): phase 2-3
+- [x] NTG active-tab colors via `forEachWindow`
+- [x] NTG: remaining bare globals in diagnostics (`main.ts` ~202-281) and collect-tabs modal DOM/focus (~293, ~566, ~626, ~640)
+- [x] NTG declarative settings via `setControlValue` and `SettingDefinitionItem[]`
+- [ ] incremental-search and visible-cursor: check for dead per-control `onChange`
+- [x] NTG vault-linked artifact built and verified
+- [ ] Manual Obsidian smoke test (see Phase 1)
+- [x] `getMainWindow` `{}` fallback fixed in commons
+- [x] NTG `getMainWindow` no longer synthesizes `{} as Window`; callers handle a missing window, with a test
+- [x] NTG: `focusLeafAndWindow` comment no longer claims OS-level focus (still open: pass `raiseWindow` once `commons/os` exists, Phase 2)
+- [ ] NTG `main.ts` size (2,890 lines): extract rotate/collect/dedupe/diagnostics only if a second plugin needs them (see "Candidates for later modules")
 ## Phase 2 - perplexity-saver, property-porter, OS module
 
 - [ ] `commons/os`: port `focusObsidianWindow` from perplexity-saver (`src/litNote/litNoteServer.ts:457-696`) as `raiseWindow(win)`; fix: restore window title in `finally`, Win32 `argtypes`/`restype` for 64-bit handles, per-popout raise on macOS/Linux, avoid the Python dependency if a native route exists; desktop-only, own sub-path, tests with stubbed Electron

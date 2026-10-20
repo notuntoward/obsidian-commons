@@ -26,6 +26,7 @@ export {
     getLeafId,
     getMainWindow,
     getTabHeaderEl,
+    getWindowContainerEl,
     getWindowForContainer,
     getWindowForLeaf,
     isLeafAttached,

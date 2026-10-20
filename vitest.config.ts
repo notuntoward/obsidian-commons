@@ -15,7 +15,7 @@ export default defineConfig({
     },
     resolve: {
         alias: {
-            obsidian: path.resolve(__dirname, 'src/testing/obsidian-mock.ts'),
+            obsidian: path.resolve(import.meta.dirname, 'src/testing/obsidian-mock.ts'),
         },
     },
 });

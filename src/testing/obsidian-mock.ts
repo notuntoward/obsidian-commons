@@ -422,6 +422,14 @@ export class MockPlugin {
         this.cleanup.push(callback);
     }
 
+    onunload(): void {}
+
+    unload(): void {
+        this.onunload();
+        for (const event of this.events.splice(0)) event.unload();
+        for (const callback of this.cleanup.splice(0)) callback();
+    }
+
     loadStyleSheet(): void {
         /* no-op for mock */
     }

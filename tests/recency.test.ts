@@ -17,6 +17,19 @@ describe('LeafRecency', () => {
         expect(r.pickMostRecent([a, b])).toBe(a);
     });
 
+    it('compares a leaf with itself as equal and breaks time ties by id in both directions', () => {
+        const r = new LeafRecency();
+        const a = leaf('a');
+        const b = leaf('b');
+        r.touch(a, 100);
+        r.touch(b, 100);
+        expect(r.compare(a, a)).toBe(0);
+        expect(r.compare(a, b)).toBeLessThan(0);
+        expect(r.compare(b, a)).toBeGreaterThan(0);
+        expect(r.get(a)).toBe(100);
+        expect(r.get(leaf('never'))).toBe(0);
+    });
+
     it('ignores leaves without ids and null', () => {
         const r = new LeafRecency();
         r.touch(null);

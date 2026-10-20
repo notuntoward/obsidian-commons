@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ringOrder, windowScreenRect, cyclicNeighbor, type Rect } from '../src/geometry';
+import { ringOrder, windowScreenRect, cyclicNeighbor, relativeDirection, type Rect } from '../src/geometry';
 
 const byName = (a: string, b: string) => a.localeCompare(b);
 const order = (rects: Record<string, Rect>, names = Object.keys(rects).reverse()) =>
@@ -70,5 +70,28 @@ describe('ringOrder', () => {
         ).toEqual(r(1, 2, 3, 4));
         expect(windowScreenRect({} as Window)).toBeNull();
         expect(windowScreenRect(undefined)).toBeNull();
+    });
+});
+
+describe('relativeDirection', () => {
+    const ref = r(100, 100, 100, 100);
+
+    it('names the side of the reference by the dominant axis between centres', () => {
+        expect(relativeDirection(r(100, 0, 100, 100), ref)).toBe('above');
+        expect(relativeDirection(r(100, 200, 100, 100), ref)).toBe('below');
+        expect(relativeDirection(r(0, 100, 100, 100), ref)).toBe('left');
+        expect(relativeDirection(r(200, 100, 100, 100), ref)).toBe('right');
+    });
+
+    it('prefers the vertical axis on a tie and the dominant axis for diagonals', () => {
+        expect(relativeDirection(r(200, 200, 100, 100), ref)).toBe('below');
+        expect(relativeDirection(r(300, 150, 100, 100), ref)).toBe('right');
+        expect(relativeDirection(r(120, 0, 100, 100), ref)).toBe('above');
+    });
+
+    it('is null when either rectangle is unknown', () => {
+        expect(relativeDirection(null, ref)).toBeNull();
+        expect(relativeDirection(ref, null)).toBeNull();
+        expect(relativeDirection(null, null)).toBeNull();
     });
 });

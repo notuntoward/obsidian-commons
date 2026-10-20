@@ -6,6 +6,46 @@ new session by reading the top entries.
 
 ---
 
+## 2026-10-20 - Session 4: next-tab-group residual cleanup (Phase 1b), awaiting manual check
+
+**Done** (next-tab-group `commons-adoption`, UNCOMMITTED; commons unchanged)
+
+- Main-window comparisons now use the model's `isMainWindow` or a passed-in window; bare timers/frames and DOM/focus globals in `main.ts`, `collect-tabs-modal.ts`, and `diagnostics.ts` use the owning window; `getMainWindow` returns `Window | undefined` with safe callers (no `{} as Window`); the `focusLeafAndWindow` doc no longer claims OS-level focus.
+- NTG `eslint.config.mjs` bans bare `document`/`window`/`navigator`/`localStorage` and bare window timers/frames in `main.ts` and `src/**`; `tests/architecture-guardrails.test.ts` has a static guard (no exceptions) proven to fail on a mutant. Diagnostics heartbeat deliberately uses the explicitly resolved main window and logs `Diagnostics unavailable: main window could not be resolved` when none exists.
+- Verified: NTG `npm run build` (lint, 386 tests, tsc, esbuild) and `npm run test:typecheck`. Artifact `C:\Users\scott\repos\next-tab-group\main.js` (built 15:58, identical SHA-256 through the vault junction, fingerprint present). +8 tests; six failed before the fixes.
+
+**Still open**: manual Obsidian smoke test (also: modal focus and timers with the main window hidden, diagnostics visibility); `raiseWindow` from `commons/os` (Phase 2); other plugins' pins, recency, and settings checks; NTG `main.ts` extraction only if a second plugin needs it. Instructions for the next session: `docs/NEXT-SESSION.md`.
+## 2026-10-20 - Session 3: native-compatible Vite/Vitest configs
+
+**Done**
+
+- Replaced config-level `__dirname` with `import.meta.dirname`. CommonJS-package configs now use explicit `.mts` extensions; already-ESM commons and multi-properties retain `.ts`. Fixed the template, file-palette, incremental-search, multi-properties, perplexity-saver, property-porter, steady-links, visible-cursor (both Vite and Vitest), and page-color-prop. Commons and next-tab-group include the earlier fixes; next-tab-group's tsconfig filename references are now corrected too.
+- Updated direct filename references and retained config typechecking after renames. No dependency, plugin-runtime, vault-link, or production-artifact changes; existing unrelated work remains untouched. All changes remain uncommitted.
+- Verified native config loading and aliases (multi-properties uses native Node import because its installed Vite is older). Lint and typechecks passed in the affected repositories; multi-properties has no lint script, so its edited config was linted directly. Unit tests passed: commons 86, file-palette 73, incremental-search 344, multi-properties 31 (1 skipped), perplexity-saver 617, property-porter 142, steady-links 1222, visible-cursor 139, page-color-prop 76. Next-tab-group's earlier build passed 378 tests; lint and test typecheck passed again after its filename-reference updates. The template's unchanged test glob matches no files, so `test:run` exits 1 for no tests; its native loader, lint, and typecheck pass. No native-loader warnings appeared in those runs.
+
+**Not run**: browser/E2E checks and production builds (test/build-config-only edits do not change the runtime bundle). Phase 1's real-Obsidian smoke test remains pending; this config fix does not satisfy it.
+
+**Next step**: review/commit only when requested; continue the Phase 1 manual gate below. No Obsidian reload is required for these config changes.
+
+## 2026-10-20 - Session 2: next-tab-group Phase 1 code complete, awaiting manual check (Kilo, kilo-auto/frontier)
+
+**Done** (next-tab-group `commons-adoption`, after checkpoint `a4ef814`; UNCOMMITTED)
+
+- `TabGroupInfo`/`TabInfo`/`WindowInfo` built from `buildTabGroups`/`buildTabEntries`/`buildWindowEntries` (plugin keeps labels and recency-then-label sorting); `LeafRecency` replaces `leafLastActive`/`pruneLeafLastActive`/`compareRecency`; `TabGroup.direction` replaces `relativePosition`/`getTabGroupRect`; active-tab colors use `forEachWindow` (main, existing and later pop-outs, close, unload).
+- `main.ts` has no `iterateAllLeaves`/`iterateRootLeaves`/`getContainer()`/`.detached` code (two doc comments mention the names). 28 NTG tests that duplicated commons coverage were removed after equivalent commons tests were added; delegation guardrails kept. Plugin AGENTS rule 12 rewritten.
+- Commons additions (record): `getWindowContainerEl(leaf)` in `internals.ts`; type-only generics `TabEntry<G>`/`WindowEntry<G>`/`NavigationModel<G>` and builder return types preserving a decorated group type; `MockPlugin.onunload()`/`unload()` in the test kit; guardrail now forbids `.getContainer` outside `internals.ts`; +15 commons tests.
+- Verified: commons `npm run check` (86 tests), NTG `npm run build` (lint, 378 tests, tsc, esbuild). Artifact `C:\Users\scott\repos\next-tab-group\main.js` (built 15:00, identical SHA-256 through the vault junction, fingerprint `commons/forEachWindow: setup failed` present).
+
+**Decisions / surprises**
+
+- commons marks every window holding a main-area leaf as main, where NTG marked only the first; one dedupe test fixture needed `rootSplit` set.
+- Red/green: against the old code the new tests failed 56; some characterization tests were green before.
+
+**Not yet routed to commons (outside the Phase 1 exit; candidates for follow-up)**: bare `window`/`document` in NTG `main.ts` (`startDiagnostics`, `getMainWindow` fallback, `getWindowLabel`, `renderGridRow`, `buildWindowLabels`, dedupe `winInfo.window === window`), the same in `collect-tabs-modal.ts`, `window.setTimeout` and `(this as any).chooser` in `NavigationSuggestModal`, `rotateTabGroups` split-tree walk, `group.containerEl` highlight reads. The doc comment above `relativeDirection` in `src/geometry/geometry.ts` has corrupted `\t`/`\r` characters.
+
+**Next step**: user manual check, then commit commons and NTG changes and merge `commons-adoption` into `master` (plain git) only when asked.
+
+**User must do**: reload Obsidian and check: active-tab color on the main window, a pop-out opened later, and a pop-out restored at startup; close a pop-out; disable the plugin and confirm colors clear everywhere; popout focus; collect tabs; switch window (labels and pop-out numbering); dedupe confirmation direction text in a real split layout. Commons and NTG changes are uncommitted.
 ## 2026-10-20 - Session 1: bootstrap + next-tab-group adoption started (Kilo, kilo-auto/frontier)
 
 **Done**

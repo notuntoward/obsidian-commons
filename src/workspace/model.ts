@@ -91,7 +91,10 @@ export function buildTabGroups(
     );
 }
 
-export function buildTabEntries(groups: TabGroup[], recency: Recency = NO_RECENCY): TabEntry[] {
+export function buildTabEntries<G extends TabGroup>(
+    groups: G[],
+    recency: Recency = NO_RECENCY,
+): Array<TabEntry<G>> {
     return groups
         .flatMap((group) => group.leaves.map((leaf) => ({ leaf, group, lastActive: recency.get(leaf) })))
         .sort((a, b) => b.lastActive - a.lastActive || compareById(a.leaf, b.leaf));
@@ -102,13 +105,13 @@ export function buildTabEntries(groups: TabGroup[], recency: Recency = NO_RECENC
  * is main when it holds a main-area leaf or is the main window itself. Pop-outs
  * are numbered in the order their most recent group appears.
  */
-export function buildWindowEntries(
+export function buildWindowEntries<G extends TabGroup>(
     app: App,
-    groups: TabGroup[],
+    groups: G[],
     activeLeaf: WorkspaceLeaf | null,
     recency: Recency = NO_RECENCY,
-): WindowEntry[] {
-    const byWindow = new Map<Window, TabGroup[]>();
+): Array<WindowEntry<G>> {
+    const byWindow = new Map<Window, G[]>();
     for (const group of groups) {
         const list = byWindow.get(group.window);
         if (list) list.push(group);
@@ -117,7 +120,7 @@ export function buildWindowEntries(
 
     const currentWin = getWindowForLeaf(activeLeaf);
     const mainWin = getMainWindow(app);
-    const entries: WindowEntry[] = [];
+    const entries: Array<WindowEntry<G>> = [];
     let popouts = 0;
 
     for (const [win, windowGroups] of byWindow) {
@@ -165,16 +168,22 @@ export function buildNavigationModel(
     return { locations, windows, groups, tabs };
 }
 
-export function getGroupsInWindow(model: NavigationModel, win: Window | undefined): TabGroup[] {
+export function getGroupsInWindow<G extends TabGroup>(model: { groups: G[] }, win: Window | undefined): G[] {
     return model.groups.filter((g) => g.window === win);
 }
 
-export function getTabsInWindow(model: NavigationModel, win: Window | undefined): TabEntry[] {
+export function getTabsInWindow<G extends TabGroup>(
+    model: { tabs: Array<TabEntry<G>> },
+    win: Window | undefined,
+): Array<TabEntry<G>> {
     return model.tabs.filter((t) => t.group.window === win);
 }
 
 /** The model's group for a leaf (matched on window AND parent), or null. */
-export function getGroupForLeaf(model: NavigationModel, leaf: WorkspaceLeaf | null): TabGroup | null {
+export function getGroupForLeaf<G extends TabGroup>(
+    model: { groups: G[] },
+    leaf: WorkspaceLeaf | null,
+): G | null {
     if (!leaf) return null;
     const win = getWindowForLeaf(leaf);
     return model.groups.find((g) => g.window === win && g.group === leaf.parent) ?? null;

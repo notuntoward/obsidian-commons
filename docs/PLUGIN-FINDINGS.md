@@ -11,6 +11,8 @@ worth harvesting into commons, **CONFLICT** behaves differently from another plu
 
 ## Cross-cutting
 
+Status of the Cross-cutting and next-tab-group items is tracked in CHECKLIST.md under Phase 1b.
+
 - **CONFLICT** main-window test: next-tab-group uses `rootSplit.win` and `winType === 'root'`; others compare to `window`/`activeWindow`. Commons: `isMainLeaf`/`WindowEntry.isMain`.
 - **CONFLICT** recency: next-tab-group `leafLastActive` by leaf id; perplexity-saver `ViewTracker` by file; others `getMostRecentLeaf`. Commons: `LeafRecency`.
 - **CONFLICT** the `obsidianmd/prefer-window-timers` lint rule pushes code to bare `window.setTimeout` (main window). Popout-correct is `win.setTimeout` on the owning window (`setTimeoutIn`). Decide per plugin how to satisfy both (owner-window variable named `win`).

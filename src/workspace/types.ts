@@ -31,16 +31,16 @@ export interface TabGroup {
     direction: Direction | null;
 }
 
-export interface TabEntry {
+export interface TabEntry<G extends TabGroup = TabGroup> {
     leaf: WorkspaceLeaf;
-    group: TabGroup;
+    group: G;
     lastActive: number;
 }
 
-export interface WindowEntry {
+export interface WindowEntry<G extends TabGroup = TabGroup> {
     window: Window;
     /** Groups of this window, most recent first. */
-    groups: TabGroup[];
+    groups: G[];
     representative: WorkspaceLeaf;
     lastActive: number;
     isCurrent: boolean;
@@ -49,11 +49,11 @@ export interface WindowEntry {
     popoutOrdinal: number | null;
 }
 
-export interface NavigationModel {
+export interface NavigationModel<G extends TabGroup = TabGroup> {
     locations: LeafLocation[];
-    windows: WindowEntry[];
-    groups: TabGroup[];
-    tabs: TabEntry[];
+    windows: Array<WindowEntry<G>>;
+    groups: G[];
+    tabs: Array<TabEntry<G>>;
 }
 
 /** Source of "how recently was this leaf active" for the model. */

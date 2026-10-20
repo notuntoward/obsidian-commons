@@ -8,6 +8,7 @@ import {
     getActiveLeafInFocusedWindow,
     getLeafFileKey,
     getMainWindow,
+    getWindowContainerEl,
     getWindowForLeaf,
     isLeafAttached,
     isMainLeaf,
@@ -59,6 +60,23 @@ describe('window resolution', () => {
         expect(getWindowForLeaf(asLeaf(a))).toBeUndefined();
     });
 
+    it('getWindowContainerEl returns the element of the container hosting a leaf, never throwing', () => {
+        const pop = fw.addPopout();
+        const frame = document.createElement('div');
+        (pop.container as unknown as { containerEl: HTMLElement }).containerEl = frame;
+        const a = fw.addLeaf(fw.addGroup(pop), 'a.md');
+        expect(getWindowContainerEl(asLeaf(a))).toBe(frame);
+
+        const b = fw.addLeaf(fw.addGroup(fw.main), 'b.md');
+        expect(getWindowContainerEl(asLeaf(b))).toBeUndefined();
+        b.getContainer = () => null;
+        expect(getWindowContainerEl(asLeaf(b))).toBeUndefined();
+        b.getContainer = () => {
+            throw new Error('closing');
+        };
+        expect(getWindowContainerEl(asLeaf(b))).toBeUndefined();
+        expect(getWindowContainerEl(null)).toBeUndefined();
+    });
     it('getMainWindow falls back to the own-context window, never a fake object', () => {
         const app = { workspace: {} } as unknown as App;
         expect(getMainWindow(app)).toBe(window);
@@ -236,5 +254,26 @@ describe('windows', () => {
 
         fw.workspace.emit('window-close', {}, late.win);
         expect(cleanups.get(late.win)).toHaveBeenCalledOnce();
+    });
+
+    it('forEachWindow cleans up every window exactly once when the plugin unloads', () => {
+        const fw = createFakeWorkspace();
+        const pre = fw.addPopout();
+        fw.addLeaf(fw.addGroup(pre), 'p.md');
+        const plugin = new MockPlugin(fw.app);
+        const cleanups = new Map<Window, ReturnType<typeof vi.fn>>();
+        forEachWindow(plugin as unknown as Plugin, (win) => {
+            const c = vi.fn();
+            cleanups.set(win, c);
+            return c;
+        });
+        const closed = fw.addPopout();
+        fw.workspace.emit('window-open', {}, closed.win);
+        fw.workspace.emit('window-close', {}, closed.win);
+
+        plugin.unload();
+
+        expect([...cleanups.keys()]).toEqual([fw.main.win, pre.win, closed.win]);
+        for (const c of cleanups.values()) expect(c).toHaveBeenCalledOnce();
     });
 });

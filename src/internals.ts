@@ -146,6 +146,14 @@ export function getWindowForLeaf(leaf: WorkspaceLeaf | null | undefined): Window
     }
 }
 
+export function getWindowContainerEl(leaf: WorkspaceLeaf | null | undefined): HTMLElement | undefined {
+    try {
+        return (leafOf(leaf)?.getContainer?.()?.containerEl as HTMLElement | undefined) ?? undefined;
+    } catch {
+        return undefined;
+    }
+}
+
 /**
  * The main Obsidian window. Resolution order: the workspace root's window, the
  * workspace element's window, then (last resort) the global `window` of this
