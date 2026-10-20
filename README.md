@@ -1,5 +1,7 @@
 # obsidian-commons (`commons`)
 
+[![Check](https://github.com/notuntoward/obsidian-commons/actions/workflows/check.yml/badge.svg)](https://github.com/notuntoward/obsidian-commons/actions/workflows/check.yml)
+
 Shared code for Scott Otterson's Obsidian plugins: windows, tab groups, tabs,
 window focus/OS helpers, modal chooser helpers, a test kit, and (planned) color
 handling. Source-only; each plugin's esbuild links what it imports into its own
