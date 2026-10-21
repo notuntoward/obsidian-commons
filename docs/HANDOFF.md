@@ -6,6 +6,24 @@ new session by reading the top entries.
 
 ---
 
+## 2026-10-20 - Session 5: Phase 2 – commons/os raiseWindow + NTG wired (frontier)
+
+**Done** (commons `main` UNCOMMITTED; next-tab-group `commons-adoption` UNCOMMITTED)
+
+- `commons/os`: new module `src/os/raise-window.ts` + `index.ts`. Exports `raiseWindow(win)`. Bugs from the original fixed: window title restored in `finally`; Python/ctypes dependency eliminated (BrowserWindow.focus() via @electron/remote goes to the Electron main process, which holds the Windows foreground token — no OS shell-out needed); per-window BrowserWindow lookup raises the correct pop-out; `Buffer` type not used. `package.json` exports `./os`; `typesVersions` updated. `tests/bundle.test.ts` gets a desktop-only bundle assertion.
+- Fix (same session): minimized-window raise was broken. Title-marker probe fails for throttled Chromium renderers; bounds fail at (-32000,-32000). Primary strategy is now `win.__electronRemote.getCurrentWindow()` / `win.require('@electron/remote').getCurrentWindow()` on the target window's own properties — returns that window's BrowserWindow regardless of minimized state. Title-marker scan kept as fallback for windows with no own require. 15 tests, all green. Commons `npm run check` green: 102 tests.
+- NTG `main.ts`: imports `raiseWindow` from `commons/os`; `focusLeafAndWindow` wrapper passes `{ raiseWindow }`. NTG full build green: lint, 386 tests, tsc, esbuild. Artifact `C:\Users\scott\repos\next-tab-group\main.js` rebuilt (fingerprints `getBrowserWindowViaOwnContext` and `__commons_foc_` present).
+
+**Decisions**
+- No Python / no shell-out: `BrowserWindow.focus()` from the main process is the cross-platform equivalent of the Win32 foreground-lock bypass.
+- `Buffer` type replaced with an inline structural type so `commons/os` stays compatible with tsconfig configs that don't include `@types/node`.
+- Own-context lookup (`win.require`) is the primary strategy because it works for minimized windows; the title-marker scan is a fallback.
+
+**Manually verified**: minimized main window surfaces on Collect tabs. No further manual check needed for this item.
+
+**Next step**: Phase 2 item 3 — perplexity-saver adoption (branch `commons-adoption` in that repo; check the vault junction first per PLUGIN-FINDINGS). One plugin per sitting.
+
+
 ## 2026-10-20 - Session 4: next-tab-group residual cleanup (Phase 1b), awaiting manual check
 
 **Done** (next-tab-group `commons-adoption`, UNCOMMITTED; commons unchanged)

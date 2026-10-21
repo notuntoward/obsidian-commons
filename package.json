@@ -12,6 +12,7 @@
 		"./modal": "./src/modal/index.ts",
 		"./geometry": "./src/geometry/index.ts",
 		"./search": "./src/search/index.ts",
+		"./os": "./src/os/index.ts",
 		"./testing": "./src/testing/index.ts",
 		"./testing/obsidian-mock": "./src/testing/obsidian-mock.ts",
 		"./package.json": "./package.json"
@@ -23,6 +24,7 @@
 			"modal": ["src/modal/index.ts"],
 			"geometry": ["src/geometry/index.ts"],
 			"search": ["src/search/index.ts"],
+			"os": ["src/os/index.ts"],
 			"testing": ["src/testing/index.ts"],
 			"testing/obsidian-mock": ["src/testing/obsidian-mock.ts"]
 		}

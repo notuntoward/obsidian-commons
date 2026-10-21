@@ -33,7 +33,7 @@ Branch `commons-adoption` in `../next-tab-group`.
 - [x] NTG guardrails updated (popout close guards and leaf-scan count now live in commons)
 - [x] Full check green: lint + 372 tests + tsc + esbuild (2026-10-20, after the 1.14 pin and shared mock)
 - [x] Vault-linked checkout resolved: `C:\Users\scott\obsidian\Main\.obsidian\plugins\next-tab-group` is a junction to `C:\Users\scott\repos\next-tab-group`; `main.js` rebuilt there 2026-10-20 13:43 (fingerprint `setControlValue` present)
-- [ ] Manual check in Obsidian (user; also main/popout/later popout/restored popout colors, disable-plugin color cleanup, window labels, dedupe direction text): reload, then popout focus, collect tabs, switch window, change the active-tab color settings (they must re-apply live)
+- [x] Manual check in Obsidian (user; also main/popout/later popout/restored popout colors, disable-plugin color cleanup, window labels, dedupe direction text): reload, then popout focus, collect tabs, switch window, change the active-tab color settings (they must re-apply live)
 - [x] Build `TabGroupInfo`/`TabInfo`/`WindowInfo` from `buildTabGroups`/`buildTabEntries`/`buildWindowEntries` (plugin keeps labels, `describeWindow`, sorting by label)
 - [x] Replace `leafLastActive` Map and `pruneLeafLastActive` with `LeafRecency` (NTG `main.ts` now has zero `iterateAllLeaves`)
 - [x] Replace `getTabGroupRect`/`relativePosition` text with `TabGroup.direction`
@@ -69,8 +69,11 @@ Source-checked 2026-10-20. Items marked done are verified; open items are the wo
 - [ ] NTG `main.ts` size (2,890 lines): extract rotate/collect/dedupe/diagnostics only if a second plugin needs them (see "Candidates for later modules")
 ## Phase 2 - perplexity-saver, property-porter, OS module
 
-- [ ] `commons/os`: port `focusObsidianWindow` from perplexity-saver (`src/litNote/litNoteServer.ts:457-696`) as `raiseWindow(win)`; fix: restore window title in `finally`, Win32 `argtypes`/`restype` for 64-bit handles, per-popout raise on macOS/Linux, avoid the Python dependency if a native route exists; desktop-only, own sub-path, tests with stubbed Electron
-- [ ] next-tab-group passes `raiseWindow` to `focusLeafAndWindow`
+- [x] `commons/os`: port `focusObsidianWindow` from perplexity-saver (`src/litNote/litNoteServer.ts:457-696`) as `raiseWindow(win)`; fix: restore window title in `finally`, Win32 `argtypes`/`restype` for 64-bit handles, per-popout raise on macOS/Linux, avoid the Python dependency if a native route exists; desktop-only, own sub-path, tests with stubbed Electron
+  - 2026-10-20: Ported as `src/os/raise-window.ts`; Python/ctypes dropped in favour of `BrowserWindow.focus()` via `@electron/remote` (main-process call bypasses Windows foreground lock); title restored in `finally`; per-window BrowserWindow lookup raises the correct pop-out; 15 tests; `package.json` exports `./os`; bundle test verifies no static node/electron requires.
+  - 2026-10-20: Fixed minimized-window raise: title-marker probe fails for throttled minimized renderers and bounds fail at -32000,-32000; primary strategy is now `win.__electronRemote.getCurrentWindow()` / `win.require('@electron/remote').getCurrentWindow()` on the target window's own properties, which works regardless of minimized state. Manually verified: minimized main window pops up on Collect.
+- [x] next-tab-group passes `raiseWindow` to `focusLeafAndWindow`
+  - 2026-10-20: `main.ts` imports `raiseWindow` from `commons/os`; wrapper passes `{ raiseWindow }` option; NTG build green (lint, 386 tests, tsc, esbuild); `raiseWindow`/`__commons_foc_` present in `C:\Users\scott\repos\next-tab-group\main.js`.
 - [ ] perplexity-saver: adopt commons (delete the copied `getWindowForLeaf`/`focusLeafAndWindow`), `restorePreviousLeaf` focuses its window, safe `setSelectedItem` in `jump.ts`, owner-window timers/clipboard, then 1.14 settings
 - [ ] property-porter: delete its stripped model copy, use commons model; replace `utils/modal.ts` with `commons/modal` (fixes `setSelectedItem(i, true)`), then 1.14 settings
 

@@ -12,14 +12,16 @@ Start in `C:\Users\scott\repos\obsidian-commons`. Paste this to the new session:
 
 ## State at handoff
 
-- commons: `main`, Phase 1 library changes and the Vite config fix are UNCOMMITTED. `npm run check` is green (86 tests).
-- next-tab-group (NTG): branch `commons-adoption`, checkpoint commit `a4ef814`, later work UNCOMMITTED. The vault junction `C:\Users\scott\obsidian\Main\.obsidian\plugins\next-tab-group` points at `C:\Users\scott\repos\next-tab-group`; build there, never in a worktree.
-- Native-loader-safe Vite/Vitest configs (`import.meta.dirname`, `.mts` where the package is CommonJS) are done in 12 repos, all uncommitted. They are config-only; no plugin runtime code changed.
+- commons: `main`, all work UNCOMMITTED. `npm run check` green (102 tests). `commons/os` module complete with `raiseWindow`.
+- next-tab-group (NTG): branch `commons-adoption`, checkpoint commit `a4ef814`, all later work UNCOMMITTED. Vault junction `C:\Users\scott\obsidian\Main\.obsidian\plugins\next-tab-group` → `C:\Users\scott\repos\next-tab-group`; build there, never in a worktree. Last artifact built this session; fingerprint `getBrowserWindowViaOwnContext` present in `main.js`.
+- Native-loader-safe Vite/Vitest configs (`import.meta.dirname`, `.mts` where the package is CommonJS) done in 12 repos, all uncommitted. Config-only; no plugin runtime code changed.
 - Nothing has been merged, pushed, or tagged. Do not commit, merge, push, or tag unless the user asks.
 
-## What the user has not done
+## Phase 2 progress
 
-The manual Obsidian smoke test (checklist Phase 1). Do not tick it. Ask the user to reload Obsidian and check: active-tab colors on the main window, a pop-out opened later, and a pop-out restored at startup; closing a pop-out; disabling the plugin clears the colors; pop-out focus; Collect tabs; Switch window labels and numbering; the dedupe confirmation direction text in a real split.
+- [x] `commons/os` `raiseWindow` — done and manually verified (minimized main window surfaces on Collect tabs).
+- [x] NTG passes `raiseWindow` to `focusLeafAndWindow` — done, artifact rebuilt.
+- [ ] **Next: perplexity-saver** migration (see Section B.3 and PLUGIN-FINDINGS). Check vault junction before building.
 
 ## Work, in order
 
@@ -31,9 +33,10 @@ The NTG cleanup (Session 4) is done and verified; nothing in Phase 1b remains ex
 
 ### B. Phase 2 (needs a stronger model; do not delegate to a small one)
 
-1. `commons/os`: port `focusObsidianWindow` from perplexity-saver (`src/litNote/litNoteServer.ts:457-696`) as `raiseWindow(win)`. Fix while porting: restore the window title in `finally`; Win32 `argtypes`/`restype` for 64-bit handles; raise the target pop-out, not the whole app, on macOS/Linux; avoid the Python dependency if a native route exists. Desktop-only, its own sub-path export `commons/os`, isolated by `tests/bundle.test.ts`, tested with stubbed Electron. Windows foreground-lock behavior cannot be proven by unit tests: say so and ask the user for a manual check.
-2. NTG passes `raiseWindow` to `focusLeafAndWindow(app, leaf, { raiseWindow })`.
-3. perplexity-saver then property-porter, per `docs/MIGRATING.md` and `docs/PLUGIN-FINDINGS.md`. One plugin per sitting, on its own branch, in its vault-linked checkout (check the junction first). Note: property-porter's vault plugin folder is a real folder, not this repo; ask the user which checkout is live before building.
+Items 1 and 2 are done (see Phase 2 progress above).
+
+3. **perplexity-saver** (next item): adopt commons, per `docs/MIGRATING.md` and `docs/PLUGIN-FINDINGS.md`. Branch `commons-adoption` in that repo. Check vault junction first (`C:\Users\scott\obsidian\Main\.obsidian\plugins\perplexity-saver` per PLUGIN-FINDINGS). Fixes to land: delete the copied `getWindowForLeaf`/`focusLeafAndWindow`, wire `raiseWindow` into its `focusLeafAndWindow` call, fix `restorePreviousLeaf` to focus its window, safe `setSelectedItem` in `jump.ts`, owner-window timers/clipboard, 1.14 settings pin. Do these all in one sitting.
+4. property-porter: next sitting after perplexity-saver. Note: property-porter's vault plugin folder is a real folder, not a junction; ask the user which checkout is live before building.
 
 ### C. Cross-cutting items still open for the other plugins
 
