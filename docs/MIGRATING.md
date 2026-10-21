@@ -72,3 +72,4 @@ Do ONE plugin per sitting, as its own branch, in small verified steps. next-tab-
   and `activeWindow`/`activeDocument` (see `tests/setup.ts`, `FakeWorkspace`).
 - Deleting a plugin's guardrail test is never the fix; move or restate it.
 - A plugin whose dependency is `file:` must not be released (`consumers.mjs status`).
+

@@ -13,6 +13,9 @@
  * main process); a manual check is required after deployment.
  */
 
+import type { App } from 'obsidian';
+import { getMainWindow } from '../internals';
+
 // ---------------------------------------------------------------------------
 // Internal types for the undocumented Electron surface we probe at runtime
 // ---------------------------------------------------------------------------
@@ -200,6 +203,29 @@ function findBrowserWindow(win: Window, remote: RemoteLike): BrowserWindowLike |
     return null;
 }
 
+type ExecFn = (cmd: string, cb?: (err: Error | null, stdout?: string, stderr?: string) => void) => void;
+
+function getExec(win: ElectronWindow): ExecFn | null {
+    if (typeof win.require === 'function') {
+        try {
+            const cp = win.require('child_process') as { exec?: ExecFn } | null;
+            if (cp?.exec) return cp.exec;
+        } catch {
+            // ignore
+        }
+    }
+    const g = globalThis as unknown as { require?: (mod: string) => unknown };
+    if (typeof g.require === 'function') {
+        try {
+            const cp = g.require('child_process') as { exec?: ExecFn } | null;
+            if (cp?.exec) return cp.exec;
+        } catch {
+            // ignore
+        }
+    }
+    return null;
+}
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
@@ -207,45 +233,28 @@ function findBrowserWindow(win: Window, remote: RemoteLike): BrowserWindowLike |
 /**
  * Bring `win` to the foreground, restoring it from minimized if necessary.
  *
- * Uses Electron's `BrowserWindow` API (via `@electron/remote`) when available:
- * this is the only renderer-accessible path that bypasses the Windows
- * foreground-lock. Falls back to `win.focus()` when Electron is unavailable
- * (mobile or unusual desktop build).
- *
- * **Design decisions vs the original `focusObsidianWindow`:**
- * - Window title is restored in a `finally` block (was not in the original).
- * - No Python/`ctypes` dependency: `BrowserWindow.focus()` from the main
- *   process is equivalent and cross-platform.
- * - The target BrowserWindow is the one hosting `win` (which may be a pop-out),
- *   not the whole-app main window, so a pop-out is raised correctly on every OS.
- * - No `osascript` / `wmctrl` / `xdotool` shell-out: Electron covers all three
- *   platforms. Shell fallback is omitted intentionally to avoid a subprocess
- *   dependency; callers can add one if they need it.
- *
- * **Cannot be unit-tested end-to-end**: the Windows foreground-lock bypass
- * relies on the Electron main process receiving the focus request, which
- * requires a live Electron environment. Run a manual smoke test after
- * deploying to confirm the window surfaces when Obsidian is behind another app.
+ * Uses Electron's `BrowserWindow` API (via `@electron/remote`) to restore
+ * and focus the window, and supplements with OS-level focus/unminimize
+ * (Win32 Alt-key bypass / desktop attachment / ShowWindow, macOS osascript,
+ * Linux wmctrl/xdotool) to reliably bypass the Windows Foreground Lock when
+ * requests arrive while Obsidian is in the background (e.g. from Zotero).
  *
  * @param win - The native `Window` to raise (typically from `getWindowForLeaf`).
+ * @param app - Optional Obsidian `App` instance used for protocol fallback URI.
  */
-export function raiseWindow(win: Window | null | undefined): void {
+export function raiseWindow(win: Window | null | undefined, app?: App): void {
     if (!win || (win as Window).closed) return;
 
     const ew = win as ElectronWindow;
+    let nativeHwnd = '';
+    const mainWin = app ? getMainWindow(app) : undefined;
+    const isTargetPopout = Boolean(mainWin && win !== mainWin);
 
-    // --- Electron path: BrowserWindow.focus() bypasses the foreground lock ---
+    // --- Electron path ---
     try {
-        // Strategy 1: use win's own require/remote context. This is the only
-        // reliable approach for minimized windows: the title-marker technique
-        // fails (Chromium throttles the renderer, so document.title writes may
-        // not propagate before getTitle() is polled), and bounds fail (Windows
-        // moves minimized windows to -32000,-32000 in screen coords).
         let bw = getBrowserWindowViaOwnContext(ew);
 
         if (!bw) {
-            // Strategy 2: scan getAllWindows() via caller's remote context.
-            // Reliable for non-minimized windows when win has no own require.
             const remote = getRemote(ew);
             if (remote) {
                 bw = findBrowserWindow(win, remote);
@@ -265,16 +274,134 @@ export function raiseWindow(win: Window | null | undefined): void {
             }
             bw.show?.();
             bw.focus?.();
-            return;
+
+            try {
+                const buf = bw.getNativeWindowHandle?.();
+                if (buf && buf.length >= 8 && typeof buf.readBigUInt64LE === 'function') {
+                    nativeHwnd = buf.readBigUInt64LE(0).toString();
+                } else if (buf && buf.length >= 4 && typeof buf.readUInt32LE === 'function') {
+                    nativeHwnd = buf.readUInt32LE(0).toString();
+                }
+            } catch {
+                // ignore
+            }
+        } else if (typeof win.focus === 'function') {
+            win.focus();
         }
     } catch {
-        // Electron path failed; fall through to DOM focus
+        // fall through to DOM focus / OS level
+        try {
+            if (typeof win.focus === 'function') win.focus();
+        } catch {
+            // window is gone
+        }
     }
 
-    // --- DOM fallback ---
+    // --- OS-level Foreground Lock bypass ---
     try {
-        if (typeof win.focus === 'function') win.focus();
+        if (typeof process !== 'undefined' && process.platform) {
+            const platform = process.platform;
+            const exec = getExec(ew);
+            if (exec) {
+                const resolvedApp =
+                    app ??
+                    (win as { app?: App } | undefined)?.app;
+                const vaultName = resolvedApp?.vault?.getName?.();
+                const uri = vaultName
+                    ? `obsidian://open?vault=${encodeURIComponent(vaultName)}`
+                    : 'obsidian://';
+
+                if (platform === 'win32') {
+                    const pyScript = [
+                        'import ctypes, sys',
+                        'u = ctypes.windll.user32',
+                        'k = ctypes.windll.kernel32',
+                        'u.IsWindow.argtypes = [ctypes.c_void_p]',
+                        'u.IsIconic.argtypes = [ctypes.c_void_p]',
+                        'u.ShowWindow.argtypes = [ctypes.c_void_p, ctypes.c_int]',
+                        'u.SetWindowPos.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint]',
+                        'u.SetForegroundWindow.argtypes = [ctypes.c_void_p]',
+                        'u.BringWindowToTop.argtypes = [ctypes.c_void_p]',
+                        'u.SwitchToThisWindow.argtypes = [ctypes.c_void_p, ctypes.c_bool]',
+                        'u.GetForegroundWindow.restype = ctypes.c_void_p',
+                        'd = u.OpenDesktopW("Default", 0, False, 0x01FF)',
+                        'if d: u.SetThreadDesktop(d)',
+                        'obs_hwnd = None',
+                        'if len(sys.argv) > 1 and sys.argv[1].isdigit() and int(sys.argv[1]) != 0:',
+                        ' h = int(sys.argv[1])',
+                        ' if u.IsWindow(h): obs_hwnd = h',
+                        'is_popout = len(sys.argv) > 2 and sys.argv[2] == "1"',
+                        'if not obs_hwnd and not is_popout:',
+                        ' def cb(h, l):',
+                        '  global obs_hwnd',
+                        '  if not u.IsWindowVisible(h) and not u.IsIconic(h): return True',
+                        '  pid = ctypes.c_ulong()',
+                        '  u.GetWindowThreadProcessId(h, ctypes.byref(pid))',
+                        '  hp = k.OpenProcess(0x1000, False, pid.value)',
+                        '  if hp:',
+                        '   n = ctypes.create_unicode_buffer(512)',
+                        '   k.QueryFullProcessImageNameW(hp, 0, n, ctypes.byref(ctypes.c_ulong(512)))',
+                        '   k.CloseHandle(hp)',
+                        '   if n.value.lower().endswith("obsidian.exe"):',
+                        '    c = ctypes.create_unicode_buffer(256)',
+                        '    u.GetClassNameW(h, c, 256)',
+                        '    if c.value == "Chrome_WidgetWin_1":',
+                        '     obs_hwnd = h',
+                        '     return False',
+                        '  return True',
+                        ' u.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(cb), 0)',
+                        'if not obs_hwnd: sys.exit(1)',
+                        'if u.IsIconic(obs_hwnd):',
+                        ' u.ShowWindow(obs_hwnd, 9)',
+                        'else:',
+                        ' u.ShowWindow(obs_hwnd, 5)',
+                        'u.SetWindowPos(obs_hwnd, -1, 0, 0, 0, 0, 3)',
+                        'u.SetWindowPos(obs_hwnd, -2, 0, 0, 0, 0, 3)',
+                        'u.keybd_event(0x12, 0, 0, 0)',
+                        'u.keybd_event(0x12, 0, 2, 0)',
+                        'ret = u.SetForegroundWindow(obs_hwnd)',
+                        'u.BringWindowToTop(obs_hwnd)',
+                        'if not ret: u.SwitchToThisWindow(obs_hwnd, True)',
+                        'sys.exit(0 if u.GetForegroundWindow() == obs_hwnd else 1)',
+                    ].join('\n');
+
+                    const b64 =
+                        typeof Buffer !== 'undefined'
+                            ? Buffer.from(pyScript).toString('base64')
+                            : typeof btoa === 'function'
+                            ? btoa(pyScript)
+                            : '';
+                    const hwndArg =
+                        /^\d+$/.test(nativeHwnd) && nativeHwnd !== '0' ? nativeHwnd : '0';
+                    const popoutArg = isTargetPopout ? '1' : '0';
+
+                    exec(
+                        `python -c "import base64; exec(base64.b64decode('${b64}').decode('utf-8'))" ${hwndArg} ${popoutArg}`,
+                        (err) => {
+                            if (err && !isTargetPopout) {
+                                exec(`start "" "${uri}"`);
+                            }
+                        },
+                    );
+                } else if (platform === 'darwin') {
+                    exec('osascript -e \'tell application "Obsidian" to activate\'', (err) => {
+                        if (err && !isTargetPopout) {
+                            exec(`open "${uri}"`);
+                        }
+                    });
+                } else if (platform === 'linux') {
+                    exec(
+                        'wmctrl -x -a "obsidian" || xdotool search --class "obsidian" windowactivate',
+                        (err) => {
+                            if (err && !isTargetPopout) {
+                                exec(`xdg-open "${uri}"`);
+                            }
+                        },
+                    );
+                }
+            }
+        }
     } catch {
-        // window is gone
+        // OS raising is best-effort
     }
 }

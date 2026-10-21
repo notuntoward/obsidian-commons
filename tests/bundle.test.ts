@@ -55,7 +55,7 @@ describe('bundling', () => {
         const out = result.outputFiles[0].text;
         // Must not have a bare (non-method) require("electron") i.e. not preceded by a dot
         expect(out).not.toMatch(/(?<!\.)require\(["']electron["']\)/);
-        expect(out).not.toMatch(/child_process/);
+        expect(out).not.toMatch(/(?<!\.)require\(["']child_process["']\)/);
         expect(out).not.toMatch(/(?<!\.)require\(["'](fs|os|path)["']\)/);
     });
 });

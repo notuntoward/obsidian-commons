@@ -6,6 +6,69 @@ new session by reading the top entries.
 
 ---
 
+## 2026-10-21 - Session 7: Fix OS-level window raising & unminimizing for background external requests (Zotero)
+
+**Done** (obsidian-perplexity-saver `commons-adoption` COMMITTED & PUSHED; commons `main` COMMITTED & PUSHED; next-tab-group `commons-adoption` clean)
+
+- Root cause investigation of Zotero lit note create/open failing to raise or unminimize Obsidian:
+  1. Windows Foreground Lock: `BrowserWindow.focus()` in Electron renderer/remote process does not bypass Windows OS foreground lock when Obsidian is in the background and an external application (such as Zotero) holds foreground focus. Windows blocks background focus stealing and only flashes the taskbar icon orange, leaving the window minimized or behind other windows. Empirical testing on Scott's running instance confirmed that the Win32 Python ctypes script (`ShowWindow(hwnd, 9/5)` + `SetWindowPos(HWND_TOPMOST -> HWND_NOTOPMOST)` + Alt-key `keybd_event(0x12)` simulation + `SetForegroundWindow`) instantly unminimizes and raises Obsidian to the foreground.
+  2. `focusLeafAndWindow` in `commons/workspace`: contained a short-circuit bug `if (!target || target.closed || target === getActiveWindow()) return;`. When an external HTTP request arrives from Zotero, Obsidian's internal `getActiveWindow()` already points to the main window, causing `target === getActiveWindow()` to evaluate to true and return early without invoking `options.raiseWindow`. Fixed so `options.raiseWindow?.(target, leaf)` is always invoked when provided.
+  3. `raiseWindow` in `commons/os`: supplemented Electron remote `restore()`/`show()`/`focus()` with native OS-level bypasses: Win32 Python ctypes script (using 64-bit handle types `c_void_p`), `osascript` on macOS, and `wmctrl`/`xdotool` on Linux, falling back to shell `obsidian://open?vault=...` URI.
+  4. Extracted tab/file opening into `commons/workspace`: added `findLeafForFile(app, fileOrPath)` and `openFileInLeaf(app, file, options)` to `commons/workspace`. Automatically searches existing editor leaves across all native windows (including deferred views), respects `preferredLeaf`, allocates new tabs via `workspace.getLeaf(newLeaf)`, awaits deferred loading, reveals the leaf, handles initial and final OS window raising, and provides `eState` and an `onReady` hook for editor positioning.
+  5. `litNoteServer.ts` in `obsidian-perplexity-saver`: replaced 90 lines of duplicate tab finding, opening, and deferred leaf checks in `openFile` with a concise call to `openFileInLeaf(app, file, { preferredLeaf, raiseWindow, eState, onReady })`.
+- Added post-migration technical debt task to `CHECKLIST.md` and `PLUGIN-FINDINGS.md`:
+  - Python ctypes in `commons/os` / `perplexity-saver` works on Scott's desktop, but will hinder Obsidian Community Plugin approval (external runtime dependency not installed by default on Windows, heavy reviewer scrutiny on child process execution).
+  - Roadmap to revisit after plugin migrations (Phases 2-4): study Obsidian CLI, inspect other external plugins (`obsidian-advanced-uri`, `obsidian-local-rest-api`), implement Windows-native PowerShell P/Invoke (100% pre-installed on Windows), or pure `obsidian://` shell protocol handlers.
+- All checks and tests green:
+  - `obsidian-commons`: `npm run check` (eslint 0 warnings, tsc noEmit clean, 8 test files / 111 vitest tests passing).
+  - `obsidian-perplexity-saver`: `node scripts/consumers.mjs check obsidian-perplexity-saver` PASS (lint, tsc noEmit, esbuild bundle). Vitest 41 test files / 611 tests passing.
+  - Production bundle verified in `obsidian-perplexity-saver`: fingerprint `__commons_foc_` present at byte offset 87402; SHA-256 matches vault link at `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-perplexity-saver\main.js`.
+  - User confirmed working on desktop ("That does work").
+
+**Decisions**
+- `raiseWindow` in `commons/os` uses a layered approach: first Electron `BrowserWindow.restore()`, `.show()`, `.focus()`, and `.getNativeWindowHandle()`; then OS-level bypass (Win32 Python ctypes / macOS osascript / Linux wmctrl / shell protocol URL) to reliably overcome foreground locks from background external triggers (HTTP API, Zotero, timers).
+- In `focusLeafAndWindow`, `target !== getActiveWindow()` gates only internal DOM `.focus()`, while `options.raiseWindow` is always invoked so that background/minimized windows are raised by the OS regardless of whether Obsidian already believed that window was active.
+- `openFileInLeaf` in `commons/workspace` provides reusable, robust tab opening across all plugins with native OS window raising, deferred leaf support, and custom `onReady` editor initialization.
+- Community Plugin submission requirements for Python-free window raising are documented in `CHECKLIST.md` and deferred until the active plugin migrations (property-porter, etc.) are finished.
+
+**Next step**: Phase 2 item 4 — property-porter migration (see `docs/NEXT-SESSION.md` Section B.4 and `docs/PLUGIN-FINDINGS.md`). Note: property-porter's vault plugin folder is a real folder, not a junction; ask the user which checkout is live before building.
+
+**User must do**: Nothing further for perplexity-saver (it is built, tested, committed, pushed, and verified). When starting the next session, point the AI to `docs/NEXT-SESSION.md` to begin migrating `obsidian-property-porter`.
+
+---
+
+## 2026-10-20 - Session 6: Phase 2 – obsidian-perplexity-saver migrated onto commons (frontier)
+
+**Done** (obsidian-perplexity-saver `commons-adoption` UNCOMMITTED; commons `main` UNCOMMITTED; next-tab-group `commons-adoption` UNCOMMITTED)
+
+- `obsidian-perplexity-saver`: adopted `commons/workspace` (`getWindowForLeaf`, `focusLeafAndWindow`, `getMainWindow`), `commons/windows` (`setTimeoutIn`, `readClipboardIn`, `writeClipboardIn`), `commons/os` (`raiseWindow`), and `commons/modal` (`getChooser`, `setSelectedItemSafely`).
+- Deleted local copies of `getWindowForLeaf`, `focusLeafAndWindow`, and the shell-out/python `focusObsidianWindow` from `src/litNote/litNoteServer.ts`. Replaced with `raiseAndFocus` which wires `raiseWindow` from `commons/os` into `focusLeafAndWindow({ raiseWindow })`.
+- Fixed `restorePreviousLeaf` to focus its owning window.
+- Fixed `jump.ts:87-91` `chooser.setSelectedItem(i, true)` bug with `getChooser` and `setSelectedItemSafely`.
+- Eliminated bare `window.setTimeout`/`clearTimeout` and `navigator.clipboard` across all files: `main.ts`, `note-creator.ts`, `commands/sync.ts`, `commands/replace.ts`, `commands/getLitNoteLink.ts`, `commands/relink.ts`, `src/litNote/writeLitNote.ts`, `src/zotero/relinker.ts`.
+- `InlineInputWidget` in `main.ts` now derives document and window from the editor view's DOM (`data.editorView.dom.ownerDocument`), eliminating bare `activeDocument` and bare window timers.
+- Pinned `minAppVersion` 1.14.0, `obsidian ~1.14.4` in `manifest.json` and `package.json`. Settings tab uses 1.14 declarative settings with `setControlValue`.
+- Converted vitest config to `.mts` native ESM (`import.meta.dirname`) with `commons/*` path mappings.
+- Replaced deleted `focusObsidianWindow` unit tests in `tests/litNote/litNoteServer.test.ts` with delegation tests for `raiseAndFocus`. Full test suite green: 41 test files, 611 tests passing.
+- Verified build and artifact: `npm run build` (eslint 0 warnings, tsc noEmit clean, esbuild production bundle). Artifact `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` rebuilt (fingerprint `__commons_foc_` verified at byte offset 85619; identical SHA-256 via vault symlink).
+- Plugin `AGENTS.md` updated with `commons` shared library stanza and marked moved rules.
+- Normalized line endings to LF across all edited files.
+- Consumer check (`node scripts/consumers.mjs check obsidian-perplexity-saver`) PASS. Commons `npm run check` green: 102 tests.
+
+**Decisions**
+- `raiseAndFocus` delegates to `focusLeafAndWindow(app, leaf, { raiseWindow })` from `commons`, unifying window raising across platforms without python or external script shell-outs.
+- Direct window-raising before user prompts (`handleCreateBatch`, `handleOpenBatch`) uses `raiseWindow(getWindowForLeaf(app.workspace.getMostRecentLeaf()) ?? window)`.
+
+**Next step**: Phase 2 item 4 — property-porter migration (see `docs/NEXT-SESSION.md` Section B.4 and `docs/PLUGIN-FINDINGS.md`). Note: property-porter's vault plugin folder is a real folder, not a junction; ask the user which checkout is live before building.
+
+**User must do**: Reload Obsidian and check perplexity-saver:
+1. Zotero HTTP import / lit-note creation/opening raises the Obsidian window.
+2. Jump modal selection (`getChooser`/`setSelectedItemSafely`).
+3. Dialog sync / replace / clipboard commands in main and pop-out windows.
+Changes are UNCOMMITTED on branch `commons-adoption` in `obsidian-perplexity-saver`. Commit only when requested.
+
+---
+
 ## 2026-10-20 - Session 5: Phase 2 – commons/os raiseWindow + NTG wired (frontier)
 
 **Done** (commons `main` UNCOMMITTED; next-tab-group `commons-adoption` UNCOMMITTED)

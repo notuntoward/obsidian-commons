@@ -1,15 +1,19 @@
-import type { App, WorkspaceLeaf } from 'obsidian';
+import type { App, Editor, OpenViewState, PaneType, TFile, WorkspaceLeaf } from 'obsidian';
 import {
     getActiveWindow,
     getGroupChildren,
+    getLeafFileKey,
     getMainWindow,
     getPopoutContainers,
     getWindowForLeaf,
+    isLeafAttached,
     isLeafDetached,
     isSidebarLeaf,
+    loadLeafIfDeferred,
     windowHasOpenModal,
 } from '../internals';
 import { getEditorLeafLocations } from './model';
+import { setTimeoutIn } from '../windows';
 
 export interface FocusOptions {
     /**
@@ -25,17 +29,177 @@ export function focusLeafAndWindow(app: App, leaf: WorkspaceLeaf, options: Focus
     if (isLeafDetached(leaf)) return;
     const target = getWindowForLeaf(leaf);
     app.workspace.setActiveLeaf(leaf, { focus: true });
-    if (!target || target.closed || target === getActiveWindow()) return;
-    try {
-        target.focus();
-    } catch {
-        // window closed or destroyed between the checks and the call
+    if (!target || target.closed) return;
+    if (target !== getActiveWindow()) {
+        try {
+            target.focus();
+        } catch {
+            // window closed or destroyed between the checks and the call
+        }
     }
     try {
         options.raiseWindow?.(target, leaf);
     } catch {
         // OS raising is best effort
     }
+}
+
+/**
+ * Finds an existing editor leaf displaying the specified file across all
+ * native windows (main and pop-out). Checks both rendered views and deferred
+ * leaves whose file is stored in view state.
+ *
+ * @param app - The Obsidian App instance.
+ * @param fileOrPath - A `TFile` or vault-relative path string.
+ * @returns The matching `WorkspaceLeaf`, or null when not found.
+ */
+export function findLeafForFile(app: App, fileOrPath: TFile | string | null | undefined): WorkspaceLeaf | null {
+    if (!fileOrPath) return null;
+    const targetPath = typeof fileOrPath === 'string' ? fileOrPath : fileOrPath.path;
+    if (!targetPath) return null;
+    for (const loc of getEditorLeafLocations(app)) {
+        if (getLeafFileKey(loc.leaf) === targetPath) {
+            return loc.leaf;
+        }
+    }
+    return null;
+}
+
+export interface OpenFileOptions extends FocusOptions {
+    /**
+     * Whether to reuse an existing editor leaf if one is already displaying
+     * this file. Default: true.
+     */
+    reuseExisting?: boolean;
+
+    /**
+     * Preferred leaf to use if specified and attached. Takes precedence over
+     * searching existing leaves.
+     */
+    preferredLeaf?: WorkspaceLeaf | null;
+
+    /**
+     * Where to allocate a new leaf when no reusable leaf is found.
+     * Passed to `app.workspace.getLeaf(newLeaf)`. Default: 'tab'.
+     */
+    newLeaf?: PaneType | boolean;
+
+    /**
+     * Initial view state / ephemeral state (e.g. cursor or scroll position).
+     */
+    eState?: Record<string, unknown>;
+
+    /**
+     * Optional callback invoked once the leaf is opened, loaded, and active.
+     * If the view's editor is not yet attached, waits briefly on the leaf's window.
+     */
+    onReady?: (leaf: WorkspaceLeaf, editor?: Editor | null) => void | Promise<void>;
+}
+
+/**
+ * Opens a file in a workspace leaf, revealing it, activating it, and raising
+ * its native window to the foreground.
+ *
+ * - Reuses an existing leaf displaying the file unless `reuseExisting: false`.
+ * - Respects `preferredLeaf` if attached.
+ * - Allocates a new tab via `app.workspace.getLeaf('tab')` if needed.
+ * - Loads deferred views and reveals the leaf.
+ * - Activates and raises the window (using `options.raiseWindow`).
+ * - Supports `eState` and an `onReady` hook for custom cursor/text operations.
+ *
+ * @returns The opened `WorkspaceLeaf`.
+ */
+export async function openFileInLeaf(
+    app: App,
+    file: TFile,
+    options: OpenFileOptions = {},
+): Promise<WorkspaceLeaf> {
+    if (!file) {
+        throw new Error('Cannot open leaf: no file was provided');
+    }
+
+    const {
+        reuseExisting = true,
+        preferredLeaf = null,
+        newLeaf = 'tab',
+        eState,
+        onReady,
+        raiseWindow,
+    } = options;
+
+    // Initial OS-level window raise to begin unminimizing Obsidian immediately
+    if (raiseWindow) {
+        const initialWin =
+            (preferredLeaf ? getWindowForLeaf(preferredLeaf) : undefined) ??
+            (app.workspace.activeLeaf ? getWindowForLeaf(app.workspace.activeLeaf) : undefined) ??
+            getActiveWindow();
+        if (initialWin) {
+            try {
+                raiseWindow(initialWin, (preferredLeaf ?? app.workspace.activeLeaf) as WorkspaceLeaf);
+            } catch {
+                // best effort
+            }
+        }
+    }
+
+    // Resolve target leaf
+    let targetLeaf: WorkspaceLeaf | null =
+        preferredLeaf && isLeafAttached(preferredLeaf) ? preferredLeaf : null;
+
+    if (!targetLeaf && reuseExisting) {
+        targetLeaf = findLeafForFile(app, file);
+    }
+
+    if (!targetLeaf) {
+        targetLeaf = app.workspace.getLeaf(newLeaf);
+    }
+
+    // Open file in target leaf
+    const openState: OpenViewState = { active: true };
+    if (eState) {
+        openState.eState = eState;
+    }
+    await targetLeaf.openFile(file, openState);
+
+    // Await deferred view loading and reveal leaf
+    await loadLeafIfDeferred(targetLeaf);
+    if (typeof app.workspace.revealLeaf === 'function') {
+        try {
+            await app.workspace.revealLeaf(targetLeaf);
+        } catch {
+            // best effort
+        }
+    }
+
+    // Activate leaf and raise owning window
+    focusLeafAndWindow(app, targetLeaf, { raiseWindow });
+
+    // Apply ephemeral state if supported
+    if (eState && typeof targetLeaf.setEphemeralState === 'function') {
+        try {
+            targetLeaf.setEphemeralState(eState);
+        } catch {
+            // best effort
+        }
+    }
+
+    // If onReady hook requested, wait for editor if needed and invoke
+    if (onReady) {
+        let editor = (targetLeaf.view as { editor?: Editor } | undefined)?.editor ?? null;
+        if (!editor) {
+            const win = getWindowForLeaf(targetLeaf);
+            if (win) {
+                await new Promise<void>((resolve) => setTimeoutIn(win, resolve, 50));
+                editor = (targetLeaf.view as { editor?: Editor } | undefined)?.editor ?? null;
+            }
+        }
+        await onReady(targetLeaf, editor);
+
+        // Re-focus and raise in case onReady callback or DOM edits shifted focus
+        focusLeafAndWindow(app, targetLeaf, { raiseWindow });
+    }
+
+    return targetLeaf;
 }
 
 /**

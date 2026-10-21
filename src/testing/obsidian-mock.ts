@@ -231,6 +231,17 @@ export class MockWorkspaceLeaf {
         return Promise.resolve();
     }
 
+    openFile(file: { path: string }, openState?: { active?: boolean; eState?: unknown }): Promise<void> {
+        this.filePath = file.path;
+        this.view.file = { path: file.path };
+        this.viewState = { type: 'markdown', state: { file: file.path } };
+        if (openState?.eState) {
+            this.ephemeralState = openState.eState as Record<string, unknown>;
+            this.lastSetEphemeralStateArg = openState.eState;
+        }
+        return Promise.resolve();
+    }
+
     detach(): void {
         this.detached = true;
         if (this.parent) {
@@ -330,6 +341,10 @@ export class MockWorkspace {
         leaf.setParent(parent);
         this.allLeaves.push(leaf);
         return leaf;
+    }
+
+    revealLeaf(_leaf: MockWorkspaceLeaf): Promise<void> {
+        return Promise.resolve();
     }
 
     containerEl: { ownerDocument: { defaultView: unknown } } = {

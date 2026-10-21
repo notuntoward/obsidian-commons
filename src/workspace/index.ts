@@ -14,10 +14,13 @@ export {
 } from './model';
 export {
     closePopoutWindowIfEmpty,
+    findLeafForFile,
     focusLeafAndWindow,
     getActiveLeafInFocusedWindow,
     neighborInTabStrip,
+    openFileInLeaf,
     type FocusOptions,
+    type OpenFileOptions,
 } from './actions';
 export {
     getGroupChildren,

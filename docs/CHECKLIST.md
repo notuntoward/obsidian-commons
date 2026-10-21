@@ -10,7 +10,7 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 - [x] Tooling: tsconfig (bundler, strict), eslint (bare window/document/navigator banned), vitest 5 + jsdom, prettier, CI workflow (no repo pre-push hook: the global hooks in `~/.config/kilo/hooks` stay active for commit-msg checks, so run `npm run check` before pushing)
   - 2026-10-20: Vite/Vitest configs made native-loader compatible across the template and local plugin checkouts (`import.meta.dirname`, explicit `.mts` for CommonJS packages); see HANDOFF Session 3 for checks and the template's empty test suite.
 - [x] `src/internals.ts` (single home of undocumented Obsidian access)
-- [x] `commons/workspace`: model, recency, focus, popout closing, neighbor in strip
+- [x] `commons/workspace`: model, recency, focus, popout closing, neighbor in strip, `findLeafForFile`, `openFileInLeaf`
 - [x] `commons/windows`: `forEachWindow`, `onEachDocument`, owner-window timers/clipboard
 - [x] `commons/modal`, `commons/search`, `commons/geometry` extracted from next-tab-group (CSS prefix is now a parameter)
 - [x] `commons/testing`: `FakeWorkspace` + mock extracted from next-tab-group
@@ -72,9 +72,11 @@ Source-checked 2026-10-20. Items marked done are verified; open items are the wo
 - [x] `commons/os`: port `focusObsidianWindow` from perplexity-saver (`src/litNote/litNoteServer.ts:457-696`) as `raiseWindow(win)`; fix: restore window title in `finally`, Win32 `argtypes`/`restype` for 64-bit handles, per-popout raise on macOS/Linux, avoid the Python dependency if a native route exists; desktop-only, own sub-path, tests with stubbed Electron
   - 2026-10-20: Ported as `src/os/raise-window.ts`; Python/ctypes dropped in favour of `BrowserWindow.focus()` via `@electron/remote` (main-process call bypasses Windows foreground lock); title restored in `finally`; per-window BrowserWindow lookup raises the correct pop-out; 15 tests; `package.json` exports `./os`; bundle test verifies no static node/electron requires.
   - 2026-10-20: Fixed minimized-window raise: title-marker probe fails for throttled minimized renderers and bounds fail at -32000,-32000; primary strategy is now `win.__electronRemote.getCurrentWindow()` / `win.require('@electron/remote').getCurrentWindow()` on the target window's own properties, which works regardless of minimized state. Manually verified: minimized main window pops up on Collect.
+  - 2026-10-21: Fixed OS-level focus when Obsidian is in background: `BrowserWindow.focus()` alone does NOT bypass Windows Foreground Lock when invoked while an external app (Zotero) is active. Reinstated the native bypass (Win32 Python ctypes with 64-bit `c_void_p`, macOS osascript, Linux wmctrl, shell open URL fallback). Fixed short-circuit in `focusLeafAndWindow` so `raiseWindow` runs even when `target === getActiveWindow()`.
 - [x] next-tab-group passes `raiseWindow` to `focusLeafAndWindow`
   - 2026-10-20: `main.ts` imports `raiseWindow` from `commons/os`; wrapper passes `{ raiseWindow }` option; NTG build green (lint, 386 tests, tsc, esbuild); `raiseWindow`/`__commons_foc_` present in `C:\Users\scott\repos\next-tab-group\main.js`.
-- [ ] perplexity-saver: adopt commons (delete the copied `getWindowForLeaf`/`focusLeafAndWindow`), `restorePreviousLeaf` focuses its window, safe `setSelectedItem` in `jump.ts`, owner-window timers/clipboard, then 1.14 settings
+- [x] perplexity-saver: adopt commons (delete the copied `getWindowForLeaf`/`focusLeafAndWindow`), `restorePreviousLeaf` focuses its window, safe `setSelectedItem` in `jump.ts`, owner-window timers/clipboard, then 1.14 settings
+  - 2026-10-20: Adopted `commons/workspace` (`getWindowForLeaf`, `focusLeafAndWindow`, `getMainWindow`), `commons/windows` (`setTimeoutIn`, `readClipboardIn`, `writeClipboardIn`), `commons/os` (`raiseWindow`), `commons/modal` (`getChooser`, `setSelectedItemSafely`). Replaced copied `focusObsidianWindow` shell-outs with `raiseAndFocus` / `raiseWindow`. Fixed `restorePreviousLeaf` window focus, `InlineInputWidget` editor document/window, and bare timers in `getLitNoteLink`, `relink`, `writeLitNote`, `relinker`. Pinned `minAppVersion` 1.14.0, `obsidian ~1.14.4`. Build clean (lint, 611 tests, tsc, esbuild). Artifact `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` rebuilt (fingerprint `__commons_foc_` present; identical SHA-256 via vault symlink).
 - [ ] property-porter: delete its stripped model copy, use commons model; replace `utils/modal.ts` with `commons/modal` (fixes `setSelectedItem(i, true)`), then 1.14 settings
 
 ## Phase 3 - other plugins (see PLUGIN-FINDINGS.md for each)
@@ -112,3 +114,22 @@ Source-checked 2026-10-20. Items marked done are verified; open items are the wo
 - `getLeaf(destination)` modifier mapping (`file-palette`), tab-header multi-select (`multi-tab`)
 - Cross-plugin user-event annotation convention (`steady-links` `select.steadyLinks`)
 - Shared eslint config / tsconfig base / `esbuild.config.mjs` for plugins
+
+## Post-migration tasks: eliminate Python runtime from commons/os (Community Plugin approval)
+
+*Revisit when other plugin migrations (Phases 2-4) are complete.*
+
+- [ ] **Problem statement**:
+  `commons/os` (`src/os/raise-window.ts`) currently uses a Win32 Python ctypes script as a fallback bypass to unminimize and raise the Obsidian window when external processes (such as Zotero) invoke Obsidian via background HTTP requests. While functional on Scott's desktop where Python is installed, this presents two severe blockers for Obsidian Community Plugin submission:
+  1. *Missing runtime dependency*: Standard Windows installations do not ship with Python. Users without `python` or `python3` on their PATH experience silent window-raising failures.
+  2. *Reviewer scrutiny*: The Obsidian Community Plugin review team heavily scrutinizes or rejects plugins that spawn child processes (`child_process.exec`/`spawn`) with external interpreters due to security, attack surface, and dependency concerns.
+- [ ] **Proposed solutions & research tasks**:
+  - [ ] **Study the Obsidian CLI**: Investigate the official Obsidian CLI (`obsidian ...`) to see what native capabilities exist for raising, unminimizing, or focusing specific windows, vaults, or tabs from external processes.
+  - [ ] **Study external-interface community plugins**: Examine how popular plugins that interface with external programs handle window foregrounding and unminimizing:
+    - `obsidian-advanced-uri` (handles external `obsidian://advanced-uri?...` protocol calls from browsers, Alfred, Raycast, and shell scripts).
+    - `obsidian-local-rest-api` (runs a local HTTPS webserver inside Obsidian receiving external REST calls).
+    - Determine how these plugins bring Obsidian to the front and whether they use internal Obsidian workspace APIs, URI schemes, or window methods.
+  - [ ] **Windows-native PowerShell P/Invoke**: PowerShell is pre-installed on 100% of modern Windows installations (Windows 10/11) with zero user-install burden. A compact PowerShell snippet using inline C# P/Invoke can call `ShowWindow(hwnd, SW_RESTORE)` and `SetForegroundWindow(hwnd)` with the Alt-key event bypass, removing the Python dependency entirely.
+  - [ ] **Pure shell URI protocol handler (`obsidian://open?vault=...`)**: Invoking the registered `obsidian://` protocol via the OS shell (`start` on Windows, `open` on macOS, `xdg-open` on Linux) natively restores and focuses the main window without any external scripts or child-process binaries. Investigate if this can be combined with internal leaf focusing to eliminate all OS-specific script files.
+  - [ ] **Electron main-process foreground acquisition**: Investigate whether `@electron/remote` can temporarily toggle `win.setAlwaysOnTop(true)` / `false` or call `win.flashFrame(true)` to acquire Windows foreground permissions without OS scripts.
+

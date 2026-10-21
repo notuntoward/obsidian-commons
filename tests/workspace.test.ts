@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { App, Plugin, WorkspaceLeaf } from 'obsidian';
+import type { App, Plugin, TFile, WorkspaceLeaf } from 'obsidian';
 import { MockPlugin } from '../src/testing';
 import { createFakeWorkspace, type FakeWorkspace } from '../src/testing';
 import {
     closePopoutWindowIfEmpty,
+    findLeafForFile,
     focusLeafAndWindow,
     getActiveLeafInFocusedWindow,
     getLeafFileKey,
@@ -14,6 +15,7 @@ import {
     isMainLeaf,
     isSidebarLeaf,
     neighborInTabStrip,
+    openFileInLeaf,
 } from '../src/workspace';
 import { forEachWindow, setTimeoutIn, ownerWindow } from '../src/windows';
 
@@ -133,11 +135,14 @@ describe('actions', () => {
         expect(raise).toHaveBeenCalledWith(pop.win, b);
     });
 
-    it('focusLeafAndWindow does not touch the active window or throw on failures', () => {
+    it('focusLeafAndWindow does not call target.focus on active window, but raises, and survives failures', () => {
         const a = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
+        const mainFocus = vi.fn();
+        (fw.main.win as unknown as { focus: () => void }).focus = mainFocus;
         const raise = vi.fn();
         focusLeafAndWindow(asApp(fw), asLeaf(a), { raiseWindow: raise });
-        expect(raise).not.toHaveBeenCalled();
+        expect(mainFocus).not.toHaveBeenCalled();
+        expect(raise).toHaveBeenCalledWith(fw.main.win, a);
         const pop = fw.addPopout();
         const b = fw.addLeaf(fw.addGroup(pop), 'b.md');
         (pop.win as unknown as { focus: () => void }).focus = () => {
@@ -277,3 +282,81 @@ describe('windows', () => {
         for (const c of cleanups.values()) expect(c).toHaveBeenCalledOnce();
     });
 });
+
+describe('tab opening', () => {
+    let fw: FakeWorkspace;
+    beforeEach(() => {
+        fw = createFakeWorkspace();
+    });
+
+    it('findLeafForFile locates matching leaves across main and popout windows', () => {
+        const pop = fw.addPopout();
+        const a = fw.addLeaf(fw.addGroup(fw.main), 'notes/a.md');
+        const b = fw.addLeaf(fw.addGroup(pop), 'notes/b.md');
+        const mockFileA = { path: 'notes/a.md' } as TFile;
+
+        expect(findLeafForFile(asApp(fw), mockFileA)).toBe(a);
+        expect(findLeafForFile(asApp(fw), 'notes/b.md')).toBe(b);
+        expect(findLeafForFile(asApp(fw), 'notes/missing.md')).toBeNull();
+        expect(findLeafForFile(asApp(fw), null)).toBeNull();
+    });
+
+    it('openFileInLeaf reuses existing leaf and focuses it', async () => {
+        const a = fw.addLeaf(fw.addGroup(fw.main), 'notes/a.md');
+        const mockFile = { path: 'notes/a.md' } as TFile;
+        const raise = vi.fn();
+
+        const result = await openFileInLeaf(asApp(fw), mockFile, { raiseWindow: raise });
+        expect(result).toBe(a);
+        expect(fw.workspace.activeLeaf).toBe(a);
+        expect(raise).toHaveBeenCalledWith(fw.main.win, a);
+    });
+
+    it('openFileInLeaf respects preferredLeaf if attached', async () => {
+        const pop = fw.addPopout();
+        fw.addLeaf(fw.addGroup(fw.main), 'notes/a.md');
+        const p = fw.addLeaf(fw.addGroup(pop), 'notes/other.md');
+        const mockFile = { path: 'notes/a.md' } as TFile;
+
+        const result = await openFileInLeaf(asApp(fw), mockFile, { preferredLeaf: asLeaf(p) });
+        expect(result).toBe(p);
+        expect(p.filePath).toBe('notes/a.md');
+        expect(fw.workspace.activeLeaf).toBe(p);
+    });
+
+    it('openFileInLeaf opens in new leaf when not already open', async () => {
+        const g = fw.addGroup(fw.main);
+        const existing = fw.addLeaf(g, 'notes/old.md');
+        fw.setActive(existing);
+
+        const mockFile = { path: 'notes/new.md' } as TFile;
+        const result = await openFileInLeaf(asApp(fw), mockFile, {
+            eState: { line: 42 },
+        });
+
+        expect(result).not.toBe(existing);
+        expect(result.getDisplayText()).toBe('notes/new.md');
+        expect(fw.workspace.activeLeaf).toBe(result);
+        expect(result.getEphemeralState()).toEqual({ line: 42 });
+    });
+
+    it('openFileInLeaf executes onReady callback with leaf and editor', async () => {
+        const mockFile = { path: 'notes/c.md' } as TFile;
+        let readyLeaf: WorkspaceLeaf | null = null;
+
+        await openFileInLeaf(asApp(fw), mockFile, {
+            onReady: (leaf) => {
+                readyLeaf = leaf;
+            },
+        });
+
+        expect(readyLeaf).not.toBeNull();
+    });
+
+    it('openFileInLeaf throws when no file is provided', async () => {
+        await expect(openFileInLeaf(asApp(fw), null as unknown as TFile)).rejects.toThrow(
+            'Cannot open leaf: no file was provided',
+        );
+    });
+});
+

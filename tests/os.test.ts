@@ -9,6 +9,7 @@
  * A manual check is needed for that path (noted in each relevant test).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { App } from 'obsidian';
 import { raiseWindow } from '../src/os';
 
 // ---------------------------------------------------------------------------
@@ -312,6 +313,95 @@ describe('raiseWindow', () => {
         raiseWindow(win);
 
         expect(bw.focus).toHaveBeenCalled();
+    });
+
+    // -----------------------------------------------------------------------
+    // OS-level Foreground Lock bypass via child_process
+    // -----------------------------------------------------------------------
+
+    it('on win32 executes python ctypes script with native HWND and falls back to start URI', () => {
+        const mockExec = vi.fn((_cmd: string, cb?: any) => {
+            if (cb) cb(new Error('python failed'));
+        });
+        const bw = makeBrowserWin({
+            getNativeWindowHandle: vi.fn(() => {
+                const b = Buffer.alloc(8);
+                b.writeBigUInt64LE(BigInt(0x12345), 0);
+                return b;
+            }),
+        });
+        const remote = { getCurrentWindow: vi.fn(() => bw) };
+        const win = makeWin({
+            require: vi.fn((mod: string) => {
+                if (mod === '@electron/remote') return remote;
+                if (mod === 'child_process') return { exec: mockExec };
+                throw new Error('not found');
+            }),
+        });
+
+        const origPlatform = process.platform;
+        Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+        try {
+            const mockApp = { vault: { getName: () => 'TestVault' } };
+            raiseWindow(win, mockApp as unknown as App);
+
+            expect(mockExec).toHaveBeenCalledTimes(2);
+            expect(mockExec.mock.calls[0][0]).toContain('python -c');
+            expect(mockExec.mock.calls[0][0]).toContain('74565'); // 0x12345 in decimal
+            expect(mockExec.mock.calls[1][0]).toContain('start "" "obsidian://open?vault=TestVault"');
+        } finally {
+            Object.defineProperty(process, 'platform', { value: origPlatform, configurable: true });
+        }
+    });
+
+    it('on darwin calls osascript and falls back to open URI', () => {
+        const mockExec = vi.fn((_cmd: string, cb?: any) => {
+            if (cb) cb(new Error('osascript failed'));
+        });
+        const win = makeWin({
+            require: vi.fn((mod: string) => {
+                if (mod === 'child_process') return { exec: mockExec };
+                throw new Error('not found');
+            }),
+        });
+
+        const origPlatform = process.platform;
+        Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
+        try {
+            const mockApp = { vault: { getName: () => 'MacVault' } };
+            raiseWindow(win, mockApp as unknown as App);
+
+            expect(mockExec).toHaveBeenCalledTimes(2);
+            expect(mockExec.mock.calls[0][0]).toContain('tell application "Obsidian" to activate');
+            expect(mockExec.mock.calls[1][0]).toBe('open "obsidian://open?vault=MacVault"');
+        } finally {
+            Object.defineProperty(process, 'platform', { value: origPlatform, configurable: true });
+        }
+    });
+
+    it('on linux calls wmctrl and falls back to xdg-open URI', () => {
+        const mockExec = vi.fn((_cmd: string, cb?: any) => {
+            if (cb) cb(new Error('wmctrl failed'));
+        });
+        const win = makeWin({
+            require: vi.fn((mod: string) => {
+                if (mod === 'child_process') return { exec: mockExec };
+                throw new Error('not found');
+            }),
+        });
+
+        const origPlatform = process.platform;
+        Object.defineProperty(process, 'platform', { value: 'linux', configurable: true });
+        try {
+            const mockApp = { vault: { getName: () => 'LinuxVault' } };
+            raiseWindow(win, mockApp as unknown as App);
+
+            expect(mockExec).toHaveBeenCalledTimes(2);
+            expect(mockExec.mock.calls[0][0]).toContain('wmctrl -x -a "obsidian"');
+            expect(mockExec.mock.calls[1][0]).toBe('xdg-open "obsidian://open?vault=LinuxVault"');
+        } finally {
+            Object.defineProperty(process, 'platform', { value: origPlatform, configurable: true });
+        }
     });
 });
 
