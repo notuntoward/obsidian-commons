@@ -389,6 +389,21 @@ export class MockTFile {
     }
 }
 
+export class MockTFolder {
+    children: unknown[] = [];
+    parent: { path: string } | null = null;
+    name: string;
+    constructor(public path: string = '') {
+        this.name = path ? path.split('/').pop() ?? '' : '';
+        if (path) {
+            const parts = path.split('/');
+            if (parts.length > 1) {
+                this.parent = { path: parts.slice(0, -1).join('/') };
+            }
+        }
+    }
+}
+
 export class MockApp {
     workspace = new MockWorkspace();
     vault = {
@@ -419,8 +434,9 @@ export class MockPlugin {
     private events: Array<{ unload: () => void }> = [];
     private cleanup: Array<() => void> = [];
 
-    constructor(app: MockApp = new MockApp()) {
+    constructor(app: MockApp = new MockApp(), manifest: Record<string, unknown> = { dir: '' }) {
         this.app = app;
+        this.manifest = { dir: '', ...manifest };
     }
     async loadData(): Promise<Record<string, unknown>> {
         return this.settings;
@@ -484,6 +500,10 @@ export class MockPluginSettingTab {
     ) {}
     display(): void {
         /* no-op */
+    }
+    /** Obsidian 1.14+: declarative settings definition items. */
+    getSettingDefinitions(): any[] {
+        return [];
     }
     /** Obsidian 1.13+: reads from plugin.settings. */
     getControlValue(key: string): unknown {
@@ -702,6 +722,7 @@ export const Notice = MockNotice;
 export class MockFuzzySuggestModal<T> extends MockSuggestModal<T> {}
 
 // Export aliases so that `import { Plugin, Modal, ... } from 'obsidian'` works.
+export const App = MockApp;
 export const Plugin = MockPlugin;
 export const Modal = MockModal;
 export const PluginSettingTab = MockPluginSettingTab;
@@ -710,10 +731,12 @@ export const WorkspaceLeaf = MockWorkspaceLeaf;
 export const SuggestModal = MockSuggestModal;
 export const FuzzySuggestModal = MockFuzzySuggestModal;
 export const TFile = MockTFile;
+export const TFolder = MockTFolder;
 
 // Type aliases for type-only imports.
 export type App = MockApp;
 export type TFile = MockTFile;
+export type TFolder = MockTFolder;
 export type WorkspaceParent = MockWorkspaceParent;
 export type WorkspaceContainer = MockWorkspaceContainer;
 

@@ -4,6 +4,38 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-22 - Session 18: Phase 3 – obsidian-plugin-template wiring onto commons
+
+**Done** (obsidian-plugin-template `main`; commons `main`)
+
+- Wired `obsidian-plugin-template` onto `commons`:
+  1. Added `obsidian-plugin-template` to `scripts/consumers.json` with check command `npm run build && npm test`.
+  2. Wired `commons` locally via `node scripts/consumers.mjs use-local obsidian-plugin-template` (added `"commons": "file:../obsidian-commons"` to `devDependencies` and ran `npm install`).
+  3. Pinned `minAppVersion: 1.14.0` in `manifest.json` and `obsidian: ~1.14.4` in `package.json`. Updated test scripts to `"test": "vitest run"` and `"test:watch": "vitest"`.
+  4. Configured `tsconfig.json` with `moduleResolution: "bundler"` and `paths: { "obsidian": ["./node_modules/obsidian"] }`.
+  5. Converted Vitest config to `.mts` native ESM (`vitest.config.mts`) with `environment: 'jsdom'`, aliasing `obsidian` to `tests/__mocks__/obsidian.ts` which re-exports `commons/testing/obsidian-mock`.
+  6. Hardened `commons/testing/obsidian-mock`:
+     - Added constructible `App` class export alias (`export const App = MockApp`).
+     - Added `MockTFolder` class and export aliases (`export const TFolder = MockTFolder`, `export type TFolder = MockTFolder`).
+     - Added `getSettingDefinitions(): any[] { return []; }` stub to `MockPluginSettingTab` for Obsidian 1.14 declarative settings compatibility.
+     - Added optional `manifest` parameter to `MockPlugin` constructor matching Obsidian Plugin class signature.
+     - Added unit tests in `tests/testing.test.ts` (149 commons tests all passing).
+  7. Implemented Obsidian 1.14 declarative settings example in `obsidian-plugin-template/src/main.ts` (`TemplateSettingTab` subclassing `PluginSettingTab` with `getSettingDefinitions(): SettingDefinitionItem[]` and `setControlValue`).
+  8. Added unit tests in `tests/main.test.ts` verifying template plugin initialization, setting loading, and declarative settings definition items & control values.
+  9. Updated `AGENTS.md` in `obsidian-plugin-template` with the shared library commons instruction stanza and baseline settings.
+  10. Full check clean: `npm run build` PASS (eslint 0 warnings, tsc clean, esbuild production bundle clean with fingerprint `General settings` and `getSettingDefinitions` verified in `main.js`), `npm test` PASS (2 unit tests passing). Verified via `node scripts/consumers.mjs check obsidian-plugin-template` PASS.
+  11. Committed on `obsidian-plugin-template` `main` (`e9043ff`).
+
+**Decisions**
+- Kept `obsidian-plugin-template` tracked in `scripts/consumers.json` so `node scripts/consumers.mjs status` and `check all` include the template and maintain its dependency link automatically.
+- Re-exported `commons/testing/obsidian-mock` from `tests/__mocks__/obsidian.ts` rather than pointing Vitest alias directly at commons internals so new plugins created from the template can easily augment the mock with plugin-specific test stubs if needed.
+
+**Next step**: Phase 4 — `commons/color` (inventory color implementations across `page-color-prop`, `obsidian-visible-cursor`, `obsidian-incremental-search`, and `next-tab-group` active-tab colors; design unified parse/format/contrast API).
+
+**User must do**: Nothing required for `obsidian-plugin-template` (it is the template repo for new plugins; all existing plugins remain green).
+
+---
+
 ## 2026-10-22 - Session 17: Phase 3 – obsidian-multi-tab adoption onto commons
 
 **Done** (obsidian-multi-tab branch `commons-adoption`; commons `main`)

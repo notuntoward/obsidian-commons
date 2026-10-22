@@ -9,6 +9,7 @@
     { "name": "obsidian-visible-cursor", "path": "../obsidian-visible-cursor", "check": "npm run build", "phase": 3 },
     { "name": "page-color-prop", "path": "../page-color-prop", "check": "npm run build", "phase": 3 },
     { "name": "obsidian-steady-links", "path": "../obsidian-steady-links", "check": "npm run build", "phase": 3 },
-    { "name": "obsidian-multi-tab", "path": "../obsidian-multi-tab", "check": "npm run build && npm test", "phase": 3 }
+    { "name": "obsidian-multi-tab", "path": "../obsidian-multi-tab", "check": "npm run build && npm test", "phase": 3 },
+    { "name": "obsidian-plugin-template", "path": "../obsidian-plugin-template", "check": "npm run build && npm test", "phase": 3 }
   ]
 }

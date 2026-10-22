@@ -31,15 +31,18 @@ Start in `C:\Users\scott\repos\obsidian-commons`. Paste this to the new session:
 - [x] obsidian-incremental-search: adoption complete on branch `commons-adoption`. Full build green (lint, 357 tests across 15 test files, tsc, esbuild). Runtime artifact verified at `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-incremental-search\main.js`.
 - [x] obsidian-multi-tab: adoption complete on branch `commons-adoption`. Full build green (24 tests across 6 test files, tsc clean, esbuild production bundle clean). Runtime artifact verified at `C:\Users\scott\obsidian\Test\.obsidian\plugins\obsidian-multi-tab\main.js`.
 - [x] ~~link-hover-highlight~~: folder deleted; no longer a consumer of commons. All Phase 3 consumer plugin migrations are complete!
+- [x] obsidian-plugin-template: wired commons via `node scripts/consumers.mjs use-local obsidian-plugin-template`. Pinned `minAppVersion: 1.14.0`, `obsidian: ~1.14.4`. Configured tsconfig `moduleResolution: bundler` with `paths: { "obsidian": ["./node_modules/obsidian"] }`. Converted Vitest config to `.mts` native ESM with `environment: 'jsdom'`, aliasing `obsidian` to `tests/__mocks__/obsidian.ts` which re-exports `commons/testing/obsidian-mock`. Added constructible `App`, `TFolder`, and `getSettingDefinitions` stubs to commons mock. Implemented Obsidian 1.14 declarative settings example in `src/main.ts` (`TemplateSettingTab` with `getSettingDefinitions` and `setControlValue`). Added regression unit tests in `tests/main.test.ts`. Full check green (`node scripts/consumers.mjs check obsidian-plugin-template` PASS). Committed on `main` (`e9043ff`).
 
 ## Work, in order
 
 Take one item per sitting unless told otherwise. Tests first (they must fail), then the code. Normalize edited files to the repo's line-ending policy (commons and NTG: LF).
 
-### 1. ACTIVE IMMEDIATE TARGET: Phase 3 – obsidian-plugin-template wiring & Phase 4
+### 1. ACTIVE IMMEDIATE TARGET: Phase 4 – commons/color
 
-- Wire commons in `obsidian-plugin-template` (dependency, tsconfig `paths`, vitest alias, AGENTS stanza, 1.14 settings).
-- Next: Phase 4 `commons/color` (unify parse/format/contrast across plugins).
+- Inventory the color implementations side by side (page-color-prop, obsidian-visible-cursor, obsidian-incremental-search, next-tab-group active-tab colors).
+- Design and implement unified `commons/color` API (parse, format, contrast, light/dark pair, theme detection, CSS var resolution, native picker).
+- Tests first (short hex, alpha, rgb with %, hsl, oklab/oklch, malformed input).
+- Migrate consumer plugins to use unified `commons/color`.
 
 
 ### C. Cross-cutting items still open for the other plugins
