@@ -88,7 +88,8 @@ Source-checked 2026-10-20. Items marked done are verified; open items are the wo
 - [ ] obsidian-multi-tab
 - [ ] obsidian-file-palette
 - [ ] obsidian-steady-links
-- [ ] page-color-prop
+- [x] page-color-prop
+  - 2026-10-21: Adopted commons on branch `commons-adoption`. Fixed theme-class switching on `<body>` in `computeColorFromThemeVarsForTheme` and `readThemeCssVar` with `try...finally`. Fixed `openColorPickerAtElement` with style restoration in `finally` and owner-window animation frames via `requestFrameIn(ownerWindow(input) ?? window)`. Expanded `ColorMath.hexToRgb` to validate hex strings (3/4/6/8-digit and functional rgb) and reject invalid inputs. Replaced undocumented tab-header access with `commons/internals` `getTabHeaderEl(leaf)`. Replaced single-document styling/observers in `main.ts` and `link-decorator.ts` with `forEachWindow` and `getOpenWindows` so pop-out windows and floating overlays are styled and cleaned up properly. Implemented declarative settings `getControlValue` and `setControlValue` on `PageColorPropSettingTab` for `notifyOnMultipleMatches`. Pinned `minAppVersion: 1.14.0`, `obsidian: ~1.14.4`. 84 tests passing across 4 test files. Built production bundle and copied distribution artifacts (`main.js`, `manifest.json`, `styles.css`) to vault folder `C:\Users\scott\obsidian\Main\.obsidian\plugins\page-color-prop` (matching SHA-256).
 - [ ] link-hover-highlight (local folder is not a git checkout: clone first)
 - [ ] `obsidian-plugin-template`: wire commons (dependency, tsconfig `paths`, vitest alias, AGENTS stanza, 1.14 settings); drop the PR-oriented branch-protection step if desired
 

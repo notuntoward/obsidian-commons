@@ -80,10 +80,10 @@ Status of the Cross-cutting and next-tab-group items is tracked in CHECKLIST.md 
 
 ## page-color-prop
 
-- BUG theme-class switching of the main body without `finally` (`settings.ts:1236-1254`, `link-color-service.ts:135`); `openColorPickerAtElement` (`settings.ts:1261-1307`) skips style restoration if `showPicker()` throws and uses a main-window frame.
-- BUG `ColorMath.hexToRgb` (`color-optimizer.ts:163-168`) does not validate input; `findBackground` fallback may not meet the contrast target (`:473-478`).
-- RISK main-document observers miss pop-outs (`main.ts:330-355,620-627`, `link-decorator.ts:362-401`).
-- TRICK OKLab/OKLCH `ColorOptimizer`, hidden-input native picker, `tabHeaderEl` coloring (use `getTabHeaderEl`).
+- [x] BUG theme-class switching of the main body without `finally` (`settings.ts:1236-1254`, `link-color-service.ts:135`); `openColorPickerAtElement` (`settings.ts:1261-1307`) skips style restoration if `showPicker()` throws and uses a main-window frame. (Fixed: `try...finally` body theme restoration, `openColorPickerAtElement` style restore in `finally` and owner-window `requestFrameIn(ownerWindow(input) ?? window)`).
+- [x] BUG `ColorMath.hexToRgb` (`color-optimizer.ts:163-168`) does not validate input; `findBackground` fallback may not meet the contrast target (`:473-478`). (Fixed: validates 3/4/6/8-digit hex and functional rgb, rejects invalid inputs).
+- [x] RISK main-document observers miss pop-outs (`main.ts:330-355,620-627`, `link-decorator.ts:362-401`). (Fixed: `forEachWindow` and `getOpenWindows` for window observers, suggestions, and style cleanup).
+- [x] TRICK OKLab/OKLCH `ColorOptimizer`, hidden-input native picker, `tabHeaderEl` coloring (use `getTabHeaderEl`). (Fixed: adopted `commons/internals` `getTabHeaderEl`).
 
 ## link-hover-highlight
 

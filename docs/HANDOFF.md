@@ -6,6 +6,41 @@ new session by reading the top entries.
 
 ---
 
+## 2026-10-21 - Session 11: Phase 3 – page-color-prop adoption onto commons
+
+**Done** (page-color-prop `commons-adoption` UNCOMMITTED; commons `main` clean)
+
+- Migrated `page-color-prop` onto `commons`:
+  1. Switched `page-color-prop` to branch `commons-adoption` (fast-forwarded from upstream CI updates).
+  2. Wired `commons` via `node scripts/consumers.mjs use-local page-color-prop` (local mode, `file:../obsidian-commons`).
+  3. Pinned `minAppVersion: 1.14.0` in `manifest.json` and `obsidian: ~1.14.4` in `package.json`. Configured `tsconfig.json` (`moduleResolution: bundler`, `paths: { "obsidian": [...], "commons/*": [...] }`) and `vitest.config.mts` (added aliases for `commons/*` and fixed `./main` / `../main` regex). Created `.gitattributes` (`* text=auto eol=lf`).
+  4. Wrote 8 unit tests in `tests/commonsAdoption.test.ts` covering 3/4/6/8-digit and functional rgb parsing, rejection of invalid color inputs, theme class restoration in `finally` on throw, `openColorPickerAtElement` error style restoration, `getTabHeaderEl` safe extraction, declarative settings `getControlValue`/`setControlValue`, and multi-window style cleanup. Confirmed red phase (5 tests failed against unmigrated code).
+  5. Hardened `ColorMath.hexToRgb` in `color-optimizer.ts`: supports 3/4-digit, 6/8-digit, and decimal/percentage functional rgb notation (`rgb(...)`, `rgba(...)`), and throws informative error on invalid input instead of returning bitwise NaN garbage.
+  6. Fixed `computeColorFromThemeVarsForTheme` in `settings.ts` to wrap `readThemeCssVar` in `try...finally`, guaranteeing `document.body` theme class is restored even if CSS measurement throws.
+  7. Hardened `readThemeCssVar` in `link-color-service.ts`: removes measurement element in a `finally` block.
+  8. Fixed `openColorPickerAtElement` in `settings.ts`: element style overrides are restored immediately in `finally` if `showPicker()` or `click()` throws, and next-frame restoration is dispatched through owner-window `requestFrameIn(ownerWindow(input) ?? window)` instead of `window.requestAnimationFrame`.
+  9. Replaced undocumented `(leaf as any).tabHeaderEl` in `main.ts` (`getLeafTabEl` and `updateAllTabHeaderColors`) with `commons/internals` `getTabHeaderEl(leaf)`.
+  10. Replaced single-window queries in `removeStaleStyles`, `installViewObservers`, and `link-decorator.ts` (`refreshAllVisible`, `dispose`) with `getOpenWindows(this.app)` and `forEachWindow(this, (win) => ...)` so pop-out windows get styled, observed, and cleaned up properly.
+  11. Updated declarative settings: imported standard `SettingDefinitionItem` from `obsidian`, removed broken custom duplicate interfaces, and implemented `getControlValue` and `setControlValue` on `PageColorPropSettingTab` to persist `notifyOnMultipleMatches`.
+  12. Added `AGENTS.md` with the shared library stanza and hard rules.
+  13. Verified line endings are LF across all modified and new files.
+  14. Full checks passed: `node scripts/consumers.mjs check page-color-prop` PASS (eslint 0 errors/0 warnings, tsc clean, esbuild clean), `npm test` PASS (84 tests passing across 4 test files with coverage meeting thresholds).
+  15. Verified and copied runtime artifacts (`main.js`, `manifest.json`, `styles.css`) to vault folder `C:\Users\scott\obsidian\Main\.obsidian\plugins\page-color-prop` (matching SHA-256 `03d5b863966232a991dc11a335f32835a04130e11132225d4420ca7d9caa4a85`, verified fingerprints `commons/forEachWindow: setup failed`, `getTabHeaderEl`, `setControlValue`).
+  16. Regression check: all migrated consumers green (`next-tab-group`, `obsidian-perplexity-saver`, `obsidian-property-porter`, `obsidian-visible-cursor`, `obsidian-steady-links`, `obsidian-commons`).
+  17. Updated `docs/PLUGIN-FINDINGS.md` and `docs/CHECKLIST.md`.
+
+**Decisions**
+- `PageColorPropSettingTab` overrides `getControlValue(key)` and `setControlValue(key, value)` to read/write `this.plugin.settings` and persist via `saveSettings()`, which is required for Obsidian 1.14 declarative settings.
+- Used `getOpenWindows(this.app)` to iterate all currently open windows during `removeStaleStyles` and `refreshAllVisible`, and `forEachWindow` for dynamic window attachment and teardown.
+
+**Next step**: Phase 3 Plugin 3 — `obsidian-steady-links` (see `docs/NEXT-SESSION.md` and `docs/PLUGIN-FINDINGS.md`).
+- Work in `C:\Users\scott\repos\obsidian-steady-links` on branch `commons-adoption`.
+- Wire `commons`, pin 1.14, fix `FileSuggest.ts` main-doc querying by adopting `commons/search`/`commons/modal`, fix `EditLinkModal.ts` bare activeElement/clipboard, and eliminate bare timers.
+
+**User must do**: Reload Obsidian to load the updated `page-color-prop` plugin with popout window support. Start the next session with: `Read docs/NEXT-SESSION.md and follow it.`
+
+---
+
 ## 2026-10-21 - Session 10: Phase 3 – obsidian-visible-cursor adoption onto commons
 
 **Done** (obsidian-visible-cursor `commons-adoption` UNCOMMITTED; commons `main` clean)
