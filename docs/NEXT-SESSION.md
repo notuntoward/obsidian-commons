@@ -40,7 +40,7 @@ Take one item per sitting unless told otherwise. Tests first (they must fail), t
 
 Adopt commons per `docs/MIGRATING.md` and `docs/PLUGIN-FINDINGS.md`.
 - Work in `C:\Users\scott\repos\obsidian-multi-tab` on branch `commons-adoption`.
-- Vault link: check if `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-multi-tab` (or `multi-tab`) is a junction/symlink or folder. If real folder, ask user or copy distribution artifacts after build.
+- Vault link: linked to the `Test` vault (`C:\Users\scott\obsidian\Test\.obsidian\plugins\obsidian-multi-tab` is a symlink to `C:\Users\scott\repos\obsidian-multi-tab`). Note that `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-multi-tab` is an unlinked folder; the live/testing vault for this plugin is `Test`.
 - Key tasks:
   1. Wire `commons` as `file:` dependency, tsconfig `paths`, vitest aliases (`node scripts/consumers.mjs use-local obsidian-multi-tab`).
   2. Pin `minAppVersion` 1.14.0 and `obsidian ~1.14.4` in `manifest.json` and `package.json`.

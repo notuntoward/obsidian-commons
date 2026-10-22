@@ -33,7 +33,7 @@ new session by reading the top entries.
 - Declarative settings: Verified that `IncrementalSearchSettingTab` already implements Obsidian 1.14 declarative settings (`getSettingDefinitions`, `getControlValue`, `setControlValue`) and has no dead per-control `onChange` handlers.
 - Window listeners: Used `forEachWindow` while retaining a `WeakSet<Document>` guard so test mocks that simulate multiple `window-open` events with distinct wrapper objects for the same document do not register duplicate DOM event handlers.
 
-**Next step**: Phase 3 Plugin 6 — `obsidian-multi-tab` (see `docs/NEXT-SESSION.md` and `docs/PLUGIN-FINDINGS.md`).
+**Next step**: Phase 3 Plugin 6 — `obsidian-multi-tab` (linked via symlink in Test vault `C:\Users\scott\obsidian\Test\.obsidian\plugins\obsidian-multi-tab`; see `docs/NEXT-SESSION.md` and `docs/PLUGIN-FINDINGS.md`).
 
 **User must do**: Reload Obsidian (`Ctrl+R` or restart) to load the updated `obsidian-incremental-search` plugin. The plugin now correctly operates across popout windows and multi-window workspaces.
 

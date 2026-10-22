@@ -19,7 +19,7 @@ Status of the Cross-cutting and next-tab-group items is tracked in CHECKLIST.md 
 - **BUG** `minAppVersion` ranges from 0.15 to 1.14 and six plugins pin `obsidian: latest`. Target: 1.14.0 / `~1.14.4` everywhere.
 - **RISK** bare `document`/`window`/`navigator` appear in most plugins; every one is a pop-out bug.
 - **BUG (found in next-tab-group)** Obsidian 1.14's declarative settings (`getSettingDefinitions`) have no per-control `onChange`; use `setControlValue` on the tab. Check every plugin using declarative settings (at least incremental-search and visible-cursor) for `onChange` that now never fires; also type the return as `SettingDefinitionItem[]`.
-- **INFO** vault-linked plugins (junctions in `C:\Users\scott\obsidian\Main\.obsidian\plugins`): next-tab-group, file-palette, incremental-search, perplexity-saver, steady-links, visible-cursor, emacs-text-editor (fork). Not linked (real folders there): property-porter, page-color-prop, multi-tab. Build in the linked checkout; for unlinked ones ask the user which checkout is live.
+- **INFO** vault-linked plugins: junctions/symlinks in `C:\Users\scott\obsidian\Main\.obsidian\plugins` (next-tab-group, file-palette, incremental-search, perplexity-saver, steady-links, visible-cursor, emacs-text-editor fork); `obsidian-multi-tab` is linked in the `Test` vault (`C:\Users\scott\obsidian\Test\.obsidian\plugins\obsidian-multi-tab` -> `C:\Users\scott\repos\obsidian-multi-tab`). Not linked (real folders in Main): property-porter, page-color-prop. Build in the linked checkout; for unlinked ones ask the user which checkout is live.
 
 ## next-tab-group (reference; see PLAN phase 1)
 
@@ -62,6 +62,7 @@ Status of the Cross-cutting and next-tab-group items is tracked in CHECKLIST.md 
 
 ## obsidian-multi-tab
 
+- INFO vault link: symlink in Test vault (`C:\Users\scott\obsidian\Test\.obsidian\plugins\obsidian-multi-tab` -> `C:\Users\scott\repos\obsidian-multi-tab`). (Main vault has an unlinked folder `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-multi-tab`).
 - BUG drop handler opens one pop-out then calls `openFile` repeatedly on the same leaf without awaiting (`main.ts:206-211`): files overwrite each other; `JSON.parse` of dropped text unguarded (`:204`).
 - BUG selection uses Ctrl only (Mac needs Meta) (`:182`).
 - RISK listeners only on bare `document` (`:175,187,201`); shift-select assumes `leaf.parent.children` (`:248-274`, use `getGroupChildren`); `getLeafFromHeader` depends on `data-leaf-id`; `minAppVersion` 0.15.
