@@ -19,6 +19,7 @@ import type { LeafLocation, NavigationModel, Recency, TabEntry, TabGroup, Window
  */
 export function getEditorLeafLocations(app: App): LeafLocation[] {
     const locations: LeafLocation[] = [];
+    if (typeof app?.workspace?.iterateAllLeaves !== 'function') return locations;
     app.workspace.iterateAllLeaves((leaf) => {
         if (isLeafDetached(leaf) || isSidebarLeaf(app, leaf)) return;
         const win = getWindowForLeaf(leaf);

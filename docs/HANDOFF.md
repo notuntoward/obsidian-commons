@@ -4,6 +4,39 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-22 - Session 16: Phase 3 – obsidian-incremental-search adoption onto commons
+
+**Done** (obsidian-incremental-search branch `commons-adoption`; commons `main`)
+
+- Migrated `obsidian-incremental-search` onto `commons`:
+  1. Verified vault link: `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-incremental-search` is a `SymbolicLink` pointing directly to `C:\Users\scott\repos\obsidian-incremental-search`.
+  2. Created branch `commons-adoption` from clean `main` (baseline: 348 tests passing across 14 test files, lint clean, esbuild clean).
+  3. Wired `commons` locally via `node scripts/consumers.mjs use-local obsidian-incremental-search`.
+  4. Pinned `minAppVersion: 1.14.0` in `manifest.json` and `obsidian: ~1.14.4` in `package.json`. Configured `tsconfig.json` (`paths: { "obsidian": [...], "commons/*": [...] }`), replaced `vitest.config.ts` with `vitest.config.mts` (`commons/*` aliases and vite clean loader), added `.gitattributes` (`* text=auto eol=lf`). Added shared library stanza to `AGENTS.md`.
+  5. Hardened `obsidian-commons`:
+     - Added defensive check in `src/workspace/model.ts` `getEditorLeafLocations`: `typeof app?.workspace?.iterateAllLeaves !== 'function'` returns an empty array, avoiding crashes in minimal plugin mock harnesses. Added unit test in `tests/workspace.test.ts`. All 147 commons tests passing.
+  6. Migrated `obsidian-incremental-search` source files away from bare `document` and `window` globals:
+     - `src/session.ts`: Scoped callout and table match highlights to owner document (`doc.createDocumentFragment`, `doc.createTextNode`, `doc.createElement`), and live preview highlights to owner-window `requestFrameIn` and `setTimeoutIn`.
+     - `src/modal.ts`: Scoped suggestion rendering to `el.ownerDocument.createTextNode`, and modal keydown listeners and dismiss timers to `ownerWindow(this.containerEl)`.
+     - `src/widget.ts`: Scoped blur handling across windows via `isAnotherWindowActive` to avoid stealing editor focus back to an unfocused window.
+     - `src/utils/colors.ts`: Scoped outline resolution, theme contrast, and PDF secondary highlight variables to target document (`containerEl.ownerDocument`).
+     - `src/utils/adaptive-highlight.ts`: Scoped `applySecondaryStyle` to accept optional `target?: Document | HTMLElement | null` and guarded against null/missing `getComputedStyle`.
+     - `src/pdf/pdf-view-adapter.ts`: Scoped scroll container detection, fallback body, and PDF++ lookup to owner window and owner document.
+     - `src/pdf/pdf-match-controller.ts`: Derived `ownerWin = ownerWindow(this.adapter.containerEl)`; attached scroll, wheel, pointerdown, and touchmove listeners to `ownerWin`; scheduled all timers and animation frames on `ownerWin`.
+     - `src/main.ts`: Adopted `forEachWindow` for interaction listeners, guarded `lastInteractedLeaf` with `!isLeafDetached`, and ensured window raising/focus via `focusLeafAndWindow`.
+  7. Expanded `tests/popout-safety.test.ts` to statically scan all 8 source files; all 8 pass with zero violations. Added 8 unit tests in `tests/commonsAdoption.test.ts`.
+  8. Full check clean: `npm test` PASS (357 tests across 15 test files), `node scripts/consumers.mjs check obsidian-incremental-search` PASS (lint 0 warnings, tsc clean, esbuild production bundle clean).
+  9. Runtime artifact verified: `main.js` built and identical between repo and vault symlink (SHA-256 `396ee05c0691276f7e65d7f49b11984da9a115ef4a962f4d4bb8b86a504974c1`).
+
+**Decisions**
+- `isAnotherWindowActive`: In jsdom, `doc.hasFocus()` returns `false` unconditionally. To avoid spurious refocussing when users switch windows in multi-window Obsidian without breaking single-window jsdom unit tests, `widget.ts` checks whether active window/document is defined and differs from the widget's owning window/document.
+- Declarative settings: Verified that `IncrementalSearchSettingTab` already implements Obsidian 1.14 declarative settings (`getSettingDefinitions`, `getControlValue`, `setControlValue`) and has no dead per-control `onChange` handlers.
+- Window listeners: Used `forEachWindow` while retaining a `WeakSet<Document>` guard so test mocks that simulate multiple `window-open` events with distinct wrapper objects for the same document do not register duplicate DOM event handlers.
+
+**Next step**: Phase 3 Plugin 6 — `obsidian-multi-tab` (see `docs/NEXT-SESSION.md` and `docs/PLUGIN-FINDINGS.md`).
+
+**User must do**: Reload Obsidian (`Ctrl+R` or restart) to load the updated `obsidian-incremental-search` plugin. The plugin now correctly operates across popout windows and multi-window workspaces.
+
 ---
 
 ## 2026-10-22 - Session 15: File page color resolution and styling across commons, file-palette, and page-color-prop

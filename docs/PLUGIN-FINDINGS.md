@@ -55,10 +55,10 @@ Status of the Cross-cutting and next-tab-group items is tracked in CHECKLIST.md 
 
 ## obsidian-incremental-search
 
-- TRICK `hookDocument` registry with WeakSet + `window-open` (`main.ts:74-150`) -> became `forEachWindow`; adaptive highlight / WCAG engine (`utils/adaptive-highlight.ts`, `utils/colors.ts`); CSS Highlight API on the owner document (`pdf/highlight-layer.ts:13`).
-- BUG bare `document` in `session.ts:424-766`, `modal.ts:129-169` (popup shortcut capture + timer on main window), `adaptive-highlight.ts`, `colors.ts` root writes; PDF controller timers/listeners on the main window (`pdf-match-controller.ts`).
-- RISK remembered interacted leaf is not checked for detachment or current window (`main.ts:214-299`); cross-window blur can allow an unwanted editor refocus (`widget.ts`).
-- RISK `PdfViewAdapter` bare `window.pdfPlus`, `document.body` fallback.
+- [x] TRICK `hookDocument` registry with WeakSet + `window-open` (`main.ts:74-150`) -> became `forEachWindow`; adaptive highlight / WCAG engine (`utils/adaptive-highlight.ts`, `utils/colors.ts`); CSS Highlight API on the owner document (`pdf/highlight-layer.ts:13`). (Adopted `forEachWindow` from `commons/windows`).
+- [x] BUG bare `document` in `session.ts:424-766`, `modal.ts:129-169` (popup shortcut capture + timer on main window), `adaptive-highlight.ts`, `colors.ts` root writes; PDF controller timers/listeners on the main window (`pdf-match-controller.ts`). (Fixed: scoped DOM element creation and queries to `ownerDocument`, timers and listeners to `ownerWindow`, adaptive-highlight and colors accept target document/container).
+- [x] RISK remembered interacted leaf is not checked for detachment or current window (`main.ts:214-299`); cross-window blur can allow an unwanted editor refocus (`widget.ts`). (Fixed: `lastInteractedLeaf` guarded with `!isLeafDetached` and window focused via `focusLeafAndWindow`; `widget.ts` checks `isAnotherWindowActive` before refocusing editor).
+- [x] RISK `PdfViewAdapter` bare `window.pdfPlus`, `document.body` fallback. (Fixed: derived from `ownerWindow(containerEl)` and `containerEl.ownerDocument.body`).
 
 ## obsidian-multi-tab
 

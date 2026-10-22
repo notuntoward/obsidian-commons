@@ -7,6 +7,7 @@ import {
     findLeafForFile,
     focusLeafAndWindow,
     getActiveLeafInFocusedWindow,
+    getEditorLeafLocations,
     getLeafFileKey,
     getMainWindow,
     getWindowContainerEl,
@@ -359,6 +360,11 @@ describe('tab opening', () => {
         await expect(openFileInLeaf(asApp(fw), null as unknown as TFile)).rejects.toThrow(
             'Cannot open leaf: no file was provided',
         );
+    });
+
+    it('getEditorLeafLocations returns empty array if iterateAllLeaves is missing', () => {
+        const dummyApp = { workspace: {} } as unknown as App;
+        expect(getEditorLeafLocations(dummyApp)).toEqual([]);
     });
 });
 
