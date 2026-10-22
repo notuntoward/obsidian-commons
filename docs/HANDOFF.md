@@ -6,6 +6,39 @@ new session by reading the top entries.
 
 ---
 
+## 2026-10-21 - Session 13: Phase 3 – obsidian-steady-links adoption onto commons
+
+**Done** (obsidian-steady-links `commons-adoption` UNCOMMITTED; commons `main` clean)
+
+- Migrated `obsidian-steady-links` onto `commons`:
+  1. Fast-forwarded local `master` with upstream Dependabot configuration updates and branched `commons-adoption`.
+  2. Verified vault link: `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-steady-links` is a symbolic link pointing directly to `C:\Users\scott\repos\obsidian-steady-links`.
+  3. Wired `commons` via `node scripts/consumers.mjs use-local obsidian-steady-links` (local mode, `file:../obsidian-commons`).
+  4. Pinned `minAppVersion: 1.14.0` in `manifest.json` and `obsidian: ~1.14.4` in `package.json`. Configured `tsconfig.json` (`paths: { "obsidian": [...], "commons/*": [...] }`) and `vitest.config.mts` (aliases for `commons/*`). Created `.gitattributes` (`* text=auto eol=lf`).
+  5. Wrote 6 unit tests in `tests/commonsAdoption.test.ts` covering scoped `selectCurrentSuggestion` in owner document, scoped `findVisibleSuggestionContainer` in secondary document, modal clipboard reading via `readClipboardIn` on owner window, `applySyntaxHiderSetting` delegating to `getEditorLeafLocations` without `iterateAllLeaves`, `writeLinkToClipboard` delegating to `writeClipboardIn`, and `restoreCursorAfterModalClose` dispatches via owner-window `setTimeoutIn`. Confirmed red phase (all 6 tests failed against unmigrated code).
+  6. Fixed `FileSuggest.ts` and `suggestionLogic.ts`: scoped suggestion selection and container lookup to `inputEl.ownerDocument` and optional `doc?: Document` parameter, eliminating bare `document.querySelector` and `document.querySelectorAll` searches across the main window.
+  7. Hardened `EditLinkModal.ts`: scoped Tab key `activeElement` checks to `contentEl.ownerDocument` and replaced bare `navigator.clipboard.readText()` with `readClipboardIn(ownerWindow(this.contentEl) ?? window)`.
+  8. Replaced bare timers and animation frames in `main.ts` (`restoreCursorAfterModalClose` using `setTimeoutIn` and `requestFrameIn` on the editor's window, `writeLinkToClipboard` and `handleNewLinkCreation` using owner-window `writeClipboardIn` and `readClipboardIn`).
+  9. Replaced uncontained `this.app.workspace.iterateAllLeaves` in `main.ts:applySyntaxHiderSetting` with `commons/workspace` `getEditorLeafLocations(this.app)`.
+  10. Hardened `linkSyntaxHider.ts`: scoped `BodyClassPlugin` class toggling to `view.dom.ownerDocument.body` (and clean removal on destroy), and replaced bare `window.setTimeout` in `SyntaxHiderModePlugin` and cursor-correction dispatch with owner-window `setTimeoutIn`.
+  11. Verified declarative settings: `SteadyLinksSettingTab` already implements Obsidian 1.14 declarative settings with `getSettingDefinitions(): SettingDefinitionItem[]` and `getControlValue`/`setControlValue` without dead `onChange` handlers.
+  12. Added `AGENTS.md` commons stanza to `obsidian-steady-links/AGENTS.md`.
+  13. Verified line endings are LF across all modified and new files.
+  14. Full checks passed: `node scripts/consumers.mjs check obsidian-steady-links` PASS (eslint 0 errors/0 warnings, tsc clean, esbuild clean), `npm test` PASS (1228 tests passing across 26 test files).
+  15. Verified runtime artifact `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-steady-links\main.js` (identical SHA-256 `25e0076b588d16ae0b4445dce163760c5ec266d5217b32c793ae330129092d9f`, fingerprint strings present).
+  16. Regression check: `npm run check` in `obsidian-commons` passes (138 tests passing, clean lint, clean typecheck).
+  17. Updated `docs/PLUGIN-FINDINGS.md` and `docs/CHECKLIST.md`.
+
+**Decisions**
+- `findVisibleSuggestionContainer` accepts an optional `doc?: Document` parameter defaulting to global `document` for backwards compatibility, allowing `FileSuggest` to pass `this.inputEl.ownerDocument` when checking popout window modals.
+- `flashSuggestContainer` accepts an optional `win?: Window` parameter and dispatches through owner-window `setTimeoutIn`.
+
+**Next step**: Phase 3 Plugin 4 — `obsidian-file-palette` (see `docs/NEXT-SESSION.md` and `docs/PLUGIN-FINDINGS.md`).
+
+**User must do**: Reload Obsidian to load the updated `obsidian-steady-links` plugin with popout window and multi-window editor support.
+
+---
+
 ## 2026-10-21 - Session 12: Fix page-color-prop deferred metadata resolution and file explorer coloring
 
 **Done** (page-color-prop `commons-adoption` committed at `2f5f71c`; commons `main` clean)

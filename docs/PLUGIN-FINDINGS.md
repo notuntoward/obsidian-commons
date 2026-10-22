@@ -74,8 +74,8 @@ Status of the Cross-cutting and next-tab-group items is tracked in CHECKLIST.md 
 
 ## obsidian-steady-links
 
-- BUG `FileSuggest.ts:225-226` searches the whole main document; `EditLinkModal.ts:384,394,493` `document.activeElement` and clipboard.
-- RISK main-window timers/frames (`main.ts:109-111`), clipboard (`:714,1045`), `linkSyntaxHider.ts:501,563,900,1082`; `main.ts:887` own `iterateAllLeaves`.
+- [x] BUG `FileSuggest.ts:225-226` searches the whole main document; `EditLinkModal.ts:384,394,493` `document.activeElement` and clipboard. (Fixed: scoped `ownerDocument` queries for `selectCurrentSuggestion` and `findVisibleSuggestionContainer`, `ownerWindow(contentEl)` for activeElement check, and `commons/windows` `readClipboardIn`).
+- [x] RISK main-window timers/frames (`main.ts:109-111`), clipboard (`:714,1045`), `linkSyntaxHider.ts:501,563,900,1082`; `main.ts:887` own `iterateAllLeaves`. (Fixed: owner-window `setTimeoutIn`/`requestFrameIn`, `readClipboardIn`/`writeClipboardIn`, `BodyClassPlugin` uses `ownerDocument.body`, and `main.ts:887` replaced with `commons/workspace` `getEditorLeafLocations`).
 - TRICK `select.steadyLinks` user-event annotation so other plugins do not fight cursor correction (a protocol, document it rather than move it).
 
 ## page-color-prop

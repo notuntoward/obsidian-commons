@@ -13,6 +13,7 @@ Start in `C:\Users\scott\repos\obsidian-commons`. Paste this to the new session:
 ## State at handoff
 
 - commons: `main`, clean tests (138 tests passing, 9 test files, lint clean, bundle/guardrails clean).
+- obsidian-steady-links: branch `commons-adoption`, UNCOMMITTED. Full build green (lint, 1228 tests across 26 test files, tsc clean, esbuild minified). Adopted `commons/workspace` `getEditorLeafLocations`, `commons/windows` `setTimeoutIn`, `requestFrameIn`, `readClipboardIn`, `writeClipboardIn`, `ownerWindow`. Scoped `FileSuggest.ts` and `suggestionLogic.ts` suggestion queries and `EditLinkModal.ts` activeElement/clipboard to ownerDocument/ownerWindow. Pinned `minAppVersion: 1.14.0`, `obsidian: ~1.14.4`. Runtime artifact verified at `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-steady-links\main.js` via vault symlink (matching SHA-256).
 - page-color-prop: branch `commons-adoption`, COMMITTED & PUSHED (`2f5f71c`). Full build green (lint, 87 tests passing across 4 test files, tsc clean, esbuild minified). Adopted `commons/internals` `getTabHeaderEl`, `commons/windows` `forEachWindow`, `requestFrameIn`, `ownerWindow`, `commons/workspace` `getOpenWindows`. Fixed `computeColorFromThemeVarsForTheme` and `readThemeCssVar` theme class restoration with `try...finally`, `openColorPickerAtElement` style restore in `finally` and owner-window animation frames, `ColorMath.hexToRgb` input validation (3/4/6/8-digit and functional rgb), multi-window style cleanup across all open windows, declarative settings `getControlValue`/`setControlValue` on `PageColorPropSettingTab`, and fixed deferred metadata cache poisoning + `metadataCache.on('resolved')` re-indexing for file navigator and tab headers. Pinned `minAppVersion: 1.14.0`, `obsidian: ~1.14.4`. Distribution artifacts copied to vault folder `C:\Users\scott\obsidian\Main\.obsidian\plugins\page-color-prop` (matching SHA-256).
 - visible-cursor: branch `commons-adoption`, UNCOMMITTED. Full build green (lint, 148 tests passing across 11 test files, tsc clean, esbuild minified). Adopted `forEachWindow` for click fence on all windows with cleanup on close/unload, `ownerWindow(view.dom)?.getSelection()`, `FlashScheduler` owner-window timers, `commons/workspace` `getActiveLeafInFocusedWindow`, and expanded hex/rgb parser. Pinned `minAppVersion: 1.14.0`, `obsidian: ~1.14.4`. Vault link `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-visible-cursor` verified with matching SHA-256.
 - property-porter: branch `commons-adoption`, COMMITTED & PUSHED (`e010f0d`). Adopted `FileSuggestModal` and `commons` workspace/modal utilities. Full build green (lint, 144 tests, tsc, esbuild). Distribution artifacts copied to vault folder `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter`.
@@ -23,7 +24,7 @@ Start in `C:\Users\scott\repos\obsidian-commons`. Paste this to the new session:
 
 - [x] obsidian-visible-cursor: adoption complete on branch `commons-adoption`. Full build green (lint, 148 tests, tsc, esbuild). Runtime artifact verified at `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-visible-cursor\main.js`.
 - [x] page-color-prop: adoption complete on branch `commons-adoption`. Full build green (lint, 84 tests, tsc, esbuild). Runtime artifact verified at `C:\Users\scott\obsidian\Main\.obsidian\plugins\page-color-prop\main.js`.
-- [ ] obsidian-steady-links
+- [x] obsidian-steady-links: adoption complete on branch `commons-adoption`. Full build green (lint, 1228 tests across 26 test files, tsc, esbuild). Runtime artifact verified at `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-steady-links\main.js`.
 - [ ] obsidian-file-palette
 - [ ] obsidian-incremental-search
 - [ ] obsidian-multi-tab
@@ -33,24 +34,21 @@ Start in `C:\Users\scott\repos\obsidian-commons`. Paste this to the new session:
 
 Take one item per sitting unless told otherwise. Tests first (they must fail), then the code. Normalize edited files to the repo's line-ending policy (commons and NTG: LF).
 
-### 1. ACTIVE IMMEDIATE TARGET: Phase 3 – obsidian-steady-links adoption
+### 1. ACTIVE IMMEDIATE TARGET: Phase 3 – obsidian-file-palette adoption
 
 Adopt commons per `docs/MIGRATING.md` and `docs/PLUGIN-FINDINGS.md`.
-- Work in `C:\Users\scott\repos\obsidian-steady-links` on branch `commons-adoption`.
-- Vault link: check if `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-steady-links` is a junction/symlink or folder.
+- Work in `C:\Users\scott\repos\obsidian-file-palette` on branch `commons-adoption`.
+- Vault link: check if `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-file-palette` is a junction/symlink or folder.
 - Key tasks:
-  1. Wire `commons` as `file:` dependency, tsconfig `paths`, vitest aliases (`node scripts/consumers.mjs use-local obsidian-steady-links`).
+  1. Wire `commons` as `file:` dependency, tsconfig `paths`, vitest aliases (`node scripts/consumers.mjs use-local obsidian-file-palette`).
   2. Pin `minAppVersion` 1.14.0 and `obsidian ~1.14.4` in `manifest.json` and `package.json`.
-  3. Fix `FileSuggest.ts:225-226` searching whole main document; adopt `commons/search` / `commons/modal` file suggest.
-  4. Fix `EditLinkModal.ts:384,394,493` bare `document.activeElement` and clipboard; use `ownerWindow(contentEl)` and `commons/windows` clipboard/timers.
-  5. Replace bare timers and frames (`main.ts:109-111`, `linkSyntaxHider.ts:501,563,900,1082`) with owner-window `setTimeoutIn` / `requestFrameIn`.
-  6. Replace custom `iterateAllLeaves` scan in `main.ts:887` with `commons/workspace` navigation model or leaf search.
-  7. Add shared library stanza to `AGENTS.md`.
-  8. Run full check (`node scripts/consumers.mjs check obsidian-steady-links` and `npm test`).
-2. **obsidian-file-palette** (will adopt commons search engine)
-3. **obsidian-incremental-search**
-4. **obsidian-multi-tab**
-5. **link-hover-highlight**
+  3. Fix `main.ts:466` first file-explorer leaf possibly on wrong window; bare clipboard (`:423-431`) and timers (`:577`) via `commons/windows`.
+  4. Harvest / adopt commons search engine (`commons/search` / `commons/modal`).
+  5. Add shared library stanza to `AGENTS.md`.
+  6. Run full check (`node scripts/consumers.mjs check obsidian-file-palette` and `npm test`).
+2. **obsidian-incremental-search**
+3. **obsidian-multi-tab**
+4. **link-hover-highlight**
 
 
 ### C. Cross-cutting items still open for the other plugins
