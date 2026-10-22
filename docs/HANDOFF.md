@@ -8,7 +8,7 @@ new session by reading the top entries.
 
 ## 2026-10-21 - Session 9: Phase 2 – Common File/Item Suggester Implementation & Property Porter Adoption
 
-**Done** (obsidian-property-porter `commons-adoption` UNCOMMITTED; commons `main` UNCOMMITTED)
+**Done** (obsidian-property-porter `commons-adoption` COMMITTED & PUSHED; commons `main` COMMITTED & PUSHED)
 
 - Implemented headless item & file matching engine in `obsidian-commons` (`src/search/search.ts`):
   1. Promoted `tokenize`, `classifyLiteral`, `alignFuzzyRanges`, `findLiteralRanges`, `pruneShortRuns`, `compareWordMatches`, `searchItems`, and `searchFiles` from `obsidian-file-palette` and `obsidian-perplexity-saver`.

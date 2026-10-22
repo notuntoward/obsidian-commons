@@ -12,8 +12,8 @@ Start in `C:\Users\scott\repos\obsidian-commons`. Paste this to the new session:
 
 ## State at handoff
 
-- commons: `main`, clean tests (138 tests passing, 9 test files, lint clean, bundle/guardrails clean). Added headless search engine (`searchItems`/`searchFiles`, `tokenize`, `classifyLiteral`, `alignFuzzyRanges`, `pruneShortRuns`) and `FileSuggestModal` / `ItemSuggestModal` in `commons/modal`.
-- property-porter: branch `commons-adoption`. Adopted `FileSuggestModal` and `commons` workspace/modal utilities. Full build green (lint, 144 tests, tsc, esbuild). Distribution artifacts (`main.js`, `manifest.json`, `styles.css`) copied to vault folder `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter`.
+- commons: `main`, COMMITTED & PUSHED (`2e5146a`). Clean tests (138 tests passing, 9 test files, lint clean, bundle/guardrails clean). Added headless search engine (`searchItems`/`searchFiles`, `tokenize`, `classifyLiteral`, `alignFuzzyRanges`, `pruneShortRuns`) and `FileSuggestModal` / `ItemSuggestModal` in `commons/modal`.
+- property-porter: branch `commons-adoption`, COMMITTED & PUSHED (`e010f0d`). Adopted `FileSuggestModal` and `commons` workspace/modal utilities. Full build green (lint, 144 tests, tsc, esbuild). Distribution artifacts (`main.js`, `manifest.json`, `styles.css`) copied to vault folder `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter`.
 - perplexity-saver: branch `commons-adoption`, COMMITTED and PUSHED. Full build green (lint, 611 tests, tsc, esbuild). Vault junction `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-perplexity-saver` points directly to the repo; artifact verified with user and functional on desktop.
 - next-tab-group (NTG): branch `commons-adoption`, checkpoint commit `a4ef814`, working tree clean. Full build green (lint, 386 tests, tsc, esbuild). Vault junction `C:\Users\scott\obsidian\Main\.obsidian\plugins\next-tab-group` → `C:\Users\scott\repos\next-tab-group`.
 
