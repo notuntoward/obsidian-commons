@@ -6,6 +6,44 @@ new session by reading the top entries.
 
 ---
 
+## 2026-10-21 - Session 14: Phase 3 – obsidian-file-palette adoption onto commons
+
+**Done** (obsidian-file-palette `commons-adoption` committed at `147868e`; commons `main` committed at `9a2be64`)
+
+- Migrated `obsidian-file-palette` onto `commons`:
+  1. Verified vault link: `C:\Users\scott\obsidian\Main\.obsidian\plugins\file-palette` is an NTFS junction to `C:\Users\scott\repos\obsidian-file-palette`.
+  2. Created branch `commons-adoption` from clean `main` (baseline: 125 tests passing, lint 0 warnings, build clean).
+  3. Wired `commons` via `node scripts/consumers.mjs use-local obsidian-file-palette` (local mode, `file:../obsidian-commons`).
+  4. Pinned `minAppVersion: 1.14.0` in `manifest.json` and `obsidian: ~1.14.4` in `package.json`. Configured `tsconfig.json` (`paths: { "obsidian": [...], "commons/*": [...] }`) and replaced `vitest.config.ts` with `vitest.config.mts` (aliases for `commons/*` and removal of Vite native-loader warning). Created `.gitattributes` (`* text=auto eol=lf`).
+  5. Hardened `obsidian-commons`:
+     - Made `ownerWindow(el)` and `eventWindow(evt)` null-safe for `null` and `undefined` arguments without throwing. Added tests in `tests/workspace.test.ts`.
+     - Made `writeClipboardIn` and `readClipboardIn` fall back to `globalThis.navigator.clipboard` when available in test runners.
+     - Changed `writeClipboardIn` to allow write rejections to propagate to the caller so specific error notices can be surfaced.
+     - Typed `mergeRanges` explicitly to return `[number, number][]`, making it assignable to Obsidian's `SearchResult.matches` (`SearchMatches`).
+     - Commons checks 100% green: 138 tests passing across 9 test files, 0 lint warnings, clean typecheck. Committed at `9a2be64`.
+  6. Wrote unit tests in `tests/commonsAdoption.test.ts` covering search delegation (`tokenize`, `classifyLiteral`, `alignFuzzyRanges`, `mergeRanges`), multi-window file-explorer leaf targeting (ignoring detached leaves and preferring the modal's owner window), clipboard writing via `writeClipboardIn` on the modal's window, and timer cancellation via `setTimeoutIn`.
+  7. Migrated `src/main.ts`:
+     - Delegated search functions (`tokenize`, `classifyLiteral`, `alignFuzzyRanges`, `mergeRanges`, `findLiteralRanges`, `MatchQuality`) to `commons/search`, keeping re-exports for backwards compatibility with existing test suites.
+     - Scoped `copySelectedLink` to derive `win = ownerWindow(...) ?? window` and execute `writeClipboardIn(win, link)` with appropriate notices for success or permission denial.
+     - Scoped file navigator operator (`:`) to select a non-detached `file-explorer` leaf within the modal's owner window and raise window/leaf focus via `focusLeafAndWindow(this.app, fileExplorerLeaf)`.
+     - Replaced bare window timer in `navigateToLocation` with `cancelPendingNavigation = setTimeoutIn(win, ...)` and ensured cancellation in `closeActiveModal`.
+     - Hardened `window-close` listener to check both document equality (`doc === closedDoc`) and window equality (`modalWindow === closedWindow`).
+  8. Added shared library stanza to `AGENTS.md`.
+  9. Verified LF line endings across all files.
+  10. Full checks passed: `node scripts/consumers.mjs check obsidian-file-palette` PASS (lint 0 errors/0 warnings, tsc clean, esbuild production bundle clean), `npm test` PASS (131 tests passing across 2 test files).
+  11. Verified runtime artifact `C:\Users\scott\obsidian\Main\.obsidian\plugins\file-palette\main.js` via vault junction (identical SHA-256 `fc006aae6d0f2f0ffa69ca7eea71efdc20395e768433343c4c5e8c4a89f4b9fd`, fingerprint string literals verified).
+  12. Updated `docs/CHECKLIST.md` and `docs/PLUGIN-FINDINGS.md`.
+
+**Decisions**
+- `mergeRanges` in `commons/search` explicitly returns `[number, number][]` to match Obsidian's `SearchMatches` type.
+- `ownerWindow` on `VaultPathSuggestModal` defensively falls back across `this.containerEl ?? this.modalEl ?? this.contentEl ?? this.inputEl` because Obsidian modal mock harnesses in unit tests don't always instantiate `containerEl`.
+
+**Next step**: Phase 3 Plugin 5 — `obsidian-incremental-search` (see `docs/NEXT-SESSION.md` and `docs/PLUGIN-FINDINGS.md`).
+
+**User must do**: Reload Obsidian to load the updated `file-palette` plugin with multi-window file navigation and owner-window clipboard support.
+
+---
+
 ## 2026-10-21 - Session 13: Phase 3 – obsidian-steady-links adoption onto commons
 
 **Done** (obsidian-steady-links `commons-adoption` committed & pushed at `bb3bdb5`; commons `main` clean)

@@ -69,7 +69,7 @@ Status of the Cross-cutting and next-tab-group items is tracked in CHECKLIST.md 
 
 ## obsidian-file-palette
 
-- RISK `main.ts:466` first file-explorer leaf may be the wrong window; bare clipboard (`:423-431`) and timer (`:577`).
+- [x] RISK `main.ts:466` first file-explorer leaf may be the wrong window; bare clipboard (`:423-431`) and timer (`:577`). (Fixed: finds non-detached file-explorer leaf matching modal ownerWindow and focuses with `focusLeafAndWindow`; clipboard writing uses `writeClipboardIn` on modal ownerWindow; navigation timer uses `setTimeoutIn` with cancellation on modal close).
 - TRICK `getLeaf(destination)` from modifiers (`:103-111`, `:439-446`), suggestion-to-entry `WeakMap`.
 
 ## obsidian-steady-links
