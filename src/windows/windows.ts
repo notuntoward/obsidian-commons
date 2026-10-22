@@ -3,12 +3,13 @@ import { getEditorLeafLocations } from '../workspace/model';
 import { getMainWindow } from '../internals';
 
 /** The window that owns an element (main window or a pop-out). */
-export function ownerWindow(el: Node): Window | null {
-    return el.ownerDocument?.defaultView ?? null;
+export function ownerWindow(el: Node | null | undefined): Window | null {
+    return el?.ownerDocument?.defaultView ?? null;
 }
 
 /** The window an event happened in, derived from the event, not from focus. */
-export function eventWindow(evt: Event): Window | null {
+export function eventWindow(evt: Event | null | undefined): Window | null {
+    if (!evt) return null;
     const view = (evt as UIEvent).view;
     if (view) return view;
     const target = evt.target as Node | null;
@@ -38,18 +39,30 @@ export function requestFrameIn(win: Window, fn: FrameRequestCallback): CancelTim
  * unfocused window rejects, so pass the window the user is in (e.g. `activeWindow`).
  */
 export async function writeClipboardIn(win: Window, text: string): Promise<boolean> {
-    try {
-        await win.navigator.clipboard.writeText(text);
-        return true;
-    } catch {
-        return false;
-    }
+    const clipboard =
+        typeof win?.navigator?.clipboard?.writeText === 'function'
+            ? win.navigator.clipboard
+            : typeof globalThis !== 'undefined' &&
+                typeof globalThis.navigator?.clipboard?.writeText === 'function'
+              ? globalThis.navigator.clipboard
+              : null;
+    if (!clipboard) return false;
+    await clipboard.writeText(text);
+    return true;
 }
 
 /** Reads text from the clipboard of a specific window; null when denied or unavailable. */
 export async function readClipboardIn(win: Window): Promise<string | null> {
     try {
-        return await win.navigator.clipboard.readText();
+        const clipboard =
+            typeof win?.navigator?.clipboard?.readText === 'function'
+                ? win.navigator.clipboard
+                : typeof globalThis !== 'undefined' &&
+                    typeof globalThis.navigator?.clipboard?.readText === 'function'
+                  ? globalThis.navigator.clipboard
+                  : null;
+        if (!clipboard) return null;
+        return await clipboard.readText();
     } catch {
         return null;
     }

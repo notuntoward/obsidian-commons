@@ -420,9 +420,11 @@ export function matchParts(query: string, parts: SearchPart[]): PartHit[] {
         .map((part) => ({ part, matches: mergeRanges(byPart.get(part)!) }));
 }
 
-export function mergeRanges(ranges: number[][]): number[][] {
-    const sorted = ranges.map(([a, b]) => [a, b]).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
-    const out: number[][] = [];
+export function mergeRanges(ranges: [number, number][] | number[][]): [number, number][] {
+    const sorted: [number, number][] = ranges
+        .map(([a, b]) => [a, b] as [number, number])
+        .sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+    const out: [number, number][] = [];
     for (const r of sorted) {
         const last = out[out.length - 1];
         if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);

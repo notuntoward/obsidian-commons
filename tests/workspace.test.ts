@@ -222,6 +222,8 @@ describe('actions', () => {
 describe('windows', () => {
     it('ownerWindow reads the window from the element', () => {
         expect(ownerWindow(document.createElement('div'))).toBe(window);
+        expect(ownerWindow(null)).toBeNull();
+        expect(ownerWindow(undefined)).toBeNull();
     });
 
     it('setTimeoutIn cancels on the same window', () => {
