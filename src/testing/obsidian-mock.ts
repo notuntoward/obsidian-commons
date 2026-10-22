@@ -376,13 +376,15 @@ export class MockWorkspace {
 export class MockTFile {
     parent: { path: string } | null = null;
     constructor(
-        public path: string,
-        public basename: string = path.split('/').pop()?.replace(/\.[^/.]+$/, '') ?? '',
-        public extension: string = path.split('.').pop() ?? 'md',
+        public path: string = '',
+        public basename: string = path ? path.split('/').pop()?.replace(/\.[^/.]+$/, '') ?? '' : '',
+        public extension: string = path ? path.split('.').pop() ?? 'md' : 'md',
     ) {
-        const parts = path.split('/');
-        if (parts.length > 1) {
-            this.parent = { path: parts.slice(0, -1).join('/') };
+        if (path) {
+            const parts = path.split('/');
+            if (parts.length > 1) {
+                this.parent = { path: parts.slice(0, -1).join('/') };
+            }
         }
     }
 }

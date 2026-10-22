@@ -15,7 +15,7 @@ import * as path from 'path';
  * so it still bundles cleanly for esbuild (Electron is listed as external by
  * the plugin's own build config). Its isolation is verified separately below.
  */
-const browserCleanEntries = ['workspace', 'windows', 'modal', 'geometry', 'search'];
+const browserCleanEntries = ['workspace', 'windows', 'modal', 'geometry', 'search', 'color'];
 
 describe('bundling', () => {
     for (const entry of browserCleanEntries) {

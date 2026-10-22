@@ -1,4 +1,4 @@
-import { SuggestModal, type App, type TFile } from 'obsidian';
+import { SuggestModal, TFile, type App } from 'obsidian';
 import {
     searchFiles,
     searchItems,
@@ -10,6 +10,7 @@ import {
     renderHighlightedText,
     setSelectedItemSafely,
 } from './modal';
+import { applyFilePageColor } from '../color';
 
 export interface ItemSuggestModalOptions<T> {
     placeholder?: string;
@@ -76,6 +77,20 @@ export class ItemSuggestModal<T> extends SuggestModal<SearchResultItem<T>> {
               (match.item as unknown as { title?: string; basename?: string; name?: string })?.name ??
               String(match.item));
         renderHighlightedText(titleEl, titleText, match.titleMatches);
+
+        const targetFileOrPath =
+            match.item instanceof TFile
+                ? match.item
+                : typeof (match.item as { path?: unknown })?.path === 'string'
+                  ? (match.item as { path: string }).path
+                  : null;
+        if (targetFileOrPath) {
+            applyFilePageColor(this.app, titleEl, targetFileOrPath);
+            const pathStr = typeof targetFileOrPath === 'string' ? targetFileOrPath : targetFileOrPath.path;
+            if (pathStr) {
+                el.setAttribute('data-path', pathStr);
+            }
+        }
 
         const subtitleText = this.options.getSubtitle
             ? this.options.getSubtitle(match.item)

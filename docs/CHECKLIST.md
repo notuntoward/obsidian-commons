@@ -97,6 +97,10 @@ Source-checked 2026-10-20. Items marked done are verified; open items are the wo
 
 ## Phase 4 - commons/color
 
+- [x] Implemented file page color resolution and styling in `commons/color` (`src/color/page-color.ts`, `src/color/index.ts`): `getFilePageColor`, `applyFilePageColor`, `clearFilePageColor` with frontmatter, `page-color-prop` live plugin (`getFileColor` and `linkDecorator`), and settings fallbacks.
+- [x] Integrated `commons/color` into `commons/modal` (`FileSuggestModal` and `ItemSuggestModal` file suggestions automatically receive page colors, `--page-color`, `--page-color-prop-link-color`, `has-page-color`, `page-color-prop-link`, and `data-path`).
+- [x] Adopted `commons/color` in `obsidian-file-palette` (`VaultPathSuggestModal.renderSuggestion` colors file suggestions via `applyFilePageColor` and sets `data-path`).
+- [x] Exposed `getFileColor` and `applyFileColor` public API in `page-color-prop` and added `.file-palette-suggestion-name` and `.has-page-color` to `DEFAULT_CONTAINER_SELECTORS` and `styles.css`.
 - [ ] Inventory the four implementations side by side; write the API (parse, format, contrast, light/dark pair, theme detection, CSS var resolution, native picker)
 - [ ] Tests first (short hex, alpha, rgb with %, hsl, oklab/oklch, malformed input)
 - [ ] Migrate incremental-search, visible-cursor, page-color-prop, next-tab-group active-tab colors

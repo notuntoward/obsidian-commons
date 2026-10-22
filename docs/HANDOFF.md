@@ -6,6 +6,46 @@ new session by reading the top entries.
 
 ---
 
+## 2026-10-22 - Session 15: File page color resolution and styling across commons, file-palette, and page-color-prop
+
+**Done** (commons `main` UNCOMMITTED; obsidian-file-palette `commons-adoption` UNCOMMITTED; page-color-prop `commons-adoption` UNCOMMITTED)
+
+- Implemented `commons/color` module in `obsidian-commons`:
+  1. Created `src/color/page-color.ts` and `src/color/index.ts` exporting `getFilePageColor`, `applyFilePageColor`, and `clearFilePageColor`.
+  2. Resolves file color through:
+     - Live `page-color-prop` plugin instance (`pcp.getFileColor(file)` or `pcp.linkDecorator.getMatchingMappingForFile(file)` + `getResolvedLinkColor`).
+     - Live `page-color-prop` settings color mappings against file frontmatter (theme-aware).
+     - Direct frontmatter color properties (`color`, `page-color`, `pageColor`).
+  3. `applyFilePageColor` sets `--page-color`, `--page-color-prop-link-color`, inline `color`, classes `has-page-color` and `page-color-prop-link`, and attribute `data-path`.
+  4. Added export `./color` to `package.json` (`exports` and `typesVersions`). Added `color` entry to `tests/bundle.test.ts`. Re-exported `commons/color` in `src/modal/index.ts`.
+  5. Added 6 unit tests in `tests/color.test.ts`.
+- Integrated file page coloring in `commons/modal`:
+  1. Updated `FileSuggestModal.renderSuggestion` and `ItemSuggestModal.renderSuggestion` to automatically invoke `applyFilePageColor` on title elements and set `data-path` on the container row when the item represents a `TFile` or file path.
+  2. Added unit tests in `tests/modal.test.ts`.
+  3. Commons checks 100% green: 146 tests passing across 10 test files, 0 lint warnings, clean typecheck.
+- Adopted file page coloring in `obsidian-file-palette`:
+  1. Configured alias for `commons/color` in `vitest.config.mts`.
+  2. Updated `VaultPathSuggestModal.renderSuggestion`: calls `applyFilePageColor(this.app, nameEl, entry.file ?? entry.absPath)` and sets `element.setAttribute('data-path', ...)` on non-folder suggestions.
+  3. Added unit tests in `tests/commonsAdoption.test.ts`.
+  4. Full check passed: `node scripts/consumers.mjs check obsidian-file-palette` PASS (lint clean, tsc clean, production bundle built), `npm test` PASS (132 tests passing across 2 suites).
+  5. Verified runtime artifact `C:\Users\scott\obsidian\Main\.obsidian\plugins\file-palette\main.js` via vault junction (bundled with color custom properties).
+- Enhanced `page-color-prop`:
+  1. Added public methods to `PageColorPropPlugin`: `getFileColor(file: TFile | string): string | null` and `applyFileColor(el: HTMLElement, file: TFile | string): string | null`.
+  2. Added `.file-palette-suggestion-name` and `.has-page-color` to `DEFAULT_CONTAINER_SELECTORS` in `link-decorator.ts` and `styles.css`.
+  3. Added regression tests in `tests/commonsAdoption.test.ts` (89 tests passing with coverage).
+  4. Full check passed: `node scripts/consumers.mjs check page-color-prop` PASS (lint 0 warnings, tsc clean, esbuild clean).
+  5. Copied updated distribution artifacts (`main.js` and `styles.css`) to vault directory `C:\Users\scott\obsidian\Main\.obsidian\plugins\page-color-prop\`.
+
+**Decisions**
+- `applyFilePageColor` sets both `--page-color` and `--page-color-prop-link-color` as well as direct `element.style.color`, ensuring immediate styling regardless of whether CSS sheets or custom theme variables take precedence.
+- The suggestion row container element is given `data-path`, allowing DOM mutation observers in `page-color-prop` to walk up the DOM and re-decorate if rules change dynamically.
+
+**Next step**: Phase 3 Plugin 5 — `obsidian-incremental-search` (see `docs/NEXT-SESSION.md` and `docs/PLUGIN-FINDINGS.md`).
+
+**User must do**: Reload Obsidian (`Ctrl+R` or restart) to load the updated `file-palette` and `page-color-prop` plugins. Files in file palette and modals will now display their page color according to `page-color-prop` rules or frontmatter.
+
+---
+
 ## 2026-10-21 - Session 14: Phase 3 – obsidian-file-palette adoption onto commons
 
 **Done** (obsidian-file-palette `commons-adoption` committed at `147868e`; commons `main` committed at `9a2be64`)

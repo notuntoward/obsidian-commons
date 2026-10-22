@@ -365,5 +365,28 @@ describe('ItemSuggestModal & FileSuggestModal', () => {
         modal.onChooseItem(file1 as any);
         expect(onSelect).toHaveBeenCalledWith(file1);
     });
+
+    it('FileSuggestModal colors file suggestion using page color props and sets data-path', async () => {
+        const { FileSuggestModal } = await import('../src/modal');
+        const { MockApp, MockTFile } = await import('../src/testing/obsidian-mock');
+        const app = new MockApp();
+        const file = new MockTFile('notes/todo.md', 'todo');
+        (app as any).plugins = {
+            getPlugin: (id: string) =>
+                id === 'page-color-prop'
+                    ? { getFileColor: (f: any) => (f.path === 'notes/todo.md' ? '#0e9afd' : null) }
+                    : null,
+        };
+        const modal = new FileSuggestModal(app as any, [file as any]);
+        const suggestions = modal.getSuggestions('todo');
+        const el = document.createElement('div');
+        modal.renderSuggestion(suggestions[0], el);
+
+        const titleEl = el.querySelector('.suggestion-title') as HTMLElement;
+        expect(titleEl).not.toBeNull();
+        expect(titleEl.style.getPropertyValue('--page-color')).toBe('#0e9afd');
+        expect(titleEl.classList.contains('has-page-color')).toBe(true);
+        expect(el.getAttribute('data-path')).toBe('notes/todo.md');
+    });
 });
 
