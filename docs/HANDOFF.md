@@ -8,7 +8,7 @@ new session by reading the top entries.
 
 ## 2026-10-21 - Session 12: Fix page-color-prop deferred metadata resolution and file explorer coloring
 
-**Done** (page-color-prop `commons-adoption` UNCOMMITTED; commons `main` clean)
+**Done** (page-color-prop `commons-adoption` committed at `2f5f71c`; commons `main` clean)
 
 - Diagnosed and fixed file explorer coloring delay where notes tagged `ai-generated` (in `Seattle/ai-searches`) were not colored until clicked:
   1. **Root cause 1 (False-negative match cache poisoning in `link-decorator.ts:getMatchingMappingForFile`)**: When Obsidian starts up or lazily renders the file explorer, `this.app.metadataCache.getFileCache(file)` returns `null` because vault metadata indexing runs asynchronously in background workers. Previously, `if (!frontmatter)` treated a missing `fileCache` as a negative match and executed `this.matchCache.set(file.path, { index: null, version: this.linkStyleVersion })`. Once cached, subsequent sweeps immediately returned `null` from cache without re-checking `metadataCache`.
