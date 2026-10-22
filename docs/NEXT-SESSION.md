@@ -12,42 +12,47 @@ Start in `C:\Users\scott\repos\obsidian-commons`. Paste this to the new session:
 
 ## State at handoff
 
-- commons: `main`, COMMITTED & PUSHED (`2e5146a`). Clean tests (138 tests passing, 9 test files, lint clean, bundle/guardrails clean). Added headless search engine (`searchItems`/`searchFiles`, `tokenize`, `classifyLiteral`, `alignFuzzyRanges`, `pruneShortRuns`) and `FileSuggestModal` / `ItemSuggestModal` in `commons/modal`.
-- property-porter: branch `commons-adoption`, COMMITTED & PUSHED (`e010f0d`). Adopted `FileSuggestModal` and `commons` workspace/modal utilities. Full build green (lint, 144 tests, tsc, esbuild). Distribution artifacts (`main.js`, `manifest.json`, `styles.css`) copied to vault folder `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter`.
+- commons: `main`, clean tests (138 tests passing, 9 test files, lint clean, bundle/guardrails clean).
+- visible-cursor: branch `commons-adoption`, UNCOMMITTED. Full build green (lint, 148 tests passing across 11 test files, tsc clean, esbuild minified). Adopted `forEachWindow` for click fence on all windows with cleanup on close/unload, `ownerWindow(view.dom)?.getSelection()`, `FlashScheduler` owner-window timers, `commons/workspace` `getActiveLeafInFocusedWindow`, and expanded hex/rgb parser. Pinned `minAppVersion: 1.14.0`, `obsidian: ~1.14.4`. Vault link `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-visible-cursor` verified with matching SHA-256.
+- property-porter: branch `commons-adoption`, COMMITTED & PUSHED (`e010f0d`). Adopted `FileSuggestModal` and `commons` workspace/modal utilities. Full build green (lint, 144 tests, tsc, esbuild). Distribution artifacts copied to vault folder `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter`.
 - perplexity-saver: branch `commons-adoption`, COMMITTED and PUSHED. Full build green (lint, 611 tests, tsc, esbuild). Vault junction `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-perplexity-saver` points directly to the repo; artifact verified with user and functional on desktop.
 - next-tab-group (NTG): branch `commons-adoption`, checkpoint commit `a4ef814`, working tree clean. Full build green (lint, 386 tests, tsc, esbuild). Vault junction `C:\Users\scott\obsidian\Main\.obsidian\plugins\next-tab-group` → `C:\Users\scott\repos\next-tab-group`.
 
-## Phase 2 progress
+## Phase 3 progress
 
-- [x] `commons/os` `raiseWindow` — done and manually verified (minimized main window surfaces on Collect tabs; background Zotero trigger raises and unminimizes Obsidian).
-- [x] NTG passes `raiseWindow` to `focusLeafAndWindow` — done, artifact rebuilt.
-- [x] perplexity-saver: migration complete on branch `commons-adoption`, COMMITTED & PUSHED. Full build green (lint, 611 tests, tsc, esbuild). Artifact `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` rebuilt and confirmed working by user.
-- [x] property-porter: migration complete on branch `commons-adoption`. Adopted `commons/workspace`, `commons/modal` (`FileSuggestModal`), and `commons/windows`. Full build green (lint, 144 tests, tsc, esbuild). Renamed clear command to `Clear properties clipboard`. Artifacts (`main.js`, `manifest.json`, `styles.css`) copied to vault folder `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter`.
-- [x] Commons file/item suggester & property-porter adoption complete.
+- [x] obsidian-visible-cursor: adoption complete on branch `commons-adoption`. Full build green (lint, 148 tests, tsc, esbuild). Runtime artifact verified at `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-visible-cursor\main.js`.
+- [ ] page-color-prop
+- [ ] obsidian-steady-links
+- [ ] obsidian-file-palette
+- [ ] obsidian-incremental-search
+- [ ] obsidian-multi-tab
+- [ ] link-hover-highlight
 
 ## Work, in order
 
 Take one item per sitting unless told otherwise. Tests first (they must fail), then the code. Normalize edited files to the repo's line-ending policy (commons and NTG: LF).
 
-### 1. ACTIVE IMMEDIATE TARGET: Phase 3 – obsidian-visible-cursor adoption
+### 1. ACTIVE IMMEDIATE TARGET: Phase 3 – page-color-prop adoption
 
 Adopt commons per `docs/MIGRATING.md` and `docs/PLUGIN-FINDINGS.md`.
-- Work in `C:\Users\scott\repos\obsidian-visible-cursor` on branch `commons-adoption`.
-- Vault link: `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-visible-cursor` is a symbolic link to `C:\Users\scott\repos\obsidian-visible-cursor`.
+- Work in `C:\Users\scott\repos\page-color-prop` on branch `commons-adoption`.
+- Vault link: check if `C:\Users\scott\obsidian\Main\.obsidian\plugins\page-color-prop` is a junction/symlink or folder.
 - Key tasks:
-  1. Wire `commons` as `file:` dependency, tsconfig `paths`, vitest aliases (`node scripts/consumers.mjs use-local obsidian-visible-cursor`).
-  2. Fix bare `window.getSelection()` (`main.ts:124`), click-fence listeners and frames in popouts via `forEachWindow` / `window-open` (`main.ts:1186-1392`, `2884`), and `flashScheduler.ts` owner-window timers.
-  3. Replace hex/rgb parser in `utils.ts:47-96` with `commons/color` (or clean up until Phase 4).
-  4. Replace `getActiveLeafInFocusedWindow` fallback (`main.ts:2395-2459`) with `commons/workspace` `getActiveLeafInFocusedWindow`.
-  5. Pin `minAppVersion` 1.14.0 and `obsidian ~1.14.4` in `manifest.json` and `package.json`.
-  6. Check for dead per-control `onChange` in declarative settings.
-  7. Run full check (`node scripts/consumers.mjs check obsidian-visible-cursor` and `npm test`).
-2. **page-color-prop**
-3. **obsidian-steady-links** (will adopt commons file/heading/block suggest logic)
-4. **obsidian-file-palette** (will adopt commons search engine)
-5. **obsidian-incremental-search**
-6. **obsidian-multi-tab**
-7. **link-hover-highlight**
+  1. Wire `commons` as `file:` dependency, tsconfig `paths`, vitest aliases (`node scripts/consumers.mjs use-local page-color-prop`).
+  2. Pin `minAppVersion` 1.14.0 and `obsidian ~1.14.4` in `manifest.json` and `package.json`.
+  3. Fix theme-class switching on `body` without `finally` (`settings.ts:1236-1254`, `link-color-service.ts:135`).
+  4. Fix `openColorPickerAtElement` (`settings.ts:1261-1307`): restore element styles in `finally` if `showPicker()` throws; use owner-window frame/timer instead of main-window globals.
+  5. Replace main-document observers with `forEachWindow` / `onEachDocument` so pop-out windows get styled (`main.ts:330-355, 620-627`, `link-decorator.ts:362-401`).
+  6. Use `getTabHeaderEl` from `commons/internals` or workspace helper for tab-header styling.
+  7. Validate hex/rgb input in `color-optimizer.ts`.
+  8. Check declarative settings for dead `onChange` vs `setControlValue`.
+  9. Add shared library stanza to `AGENTS.md`.
+  10. Run full check (`node scripts/consumers.mjs check page-color-prop` and `npm test`).
+2. **obsidian-steady-links** (will adopt commons file/heading/block suggest logic)
+3. **obsidian-file-palette** (will adopt commons search engine)
+4. **obsidian-incremental-search**
+5. **obsidian-multi-tab**
+6. **link-hover-highlight**
 
 
 ### C. Cross-cutting items still open for the other plugins

@@ -6,6 +6,41 @@ new session by reading the top entries.
 
 ---
 
+## 2026-10-21 - Session 10: Phase 3 – obsidian-visible-cursor adoption onto commons
+
+**Done** (obsidian-visible-cursor `commons-adoption` UNCOMMITTED; commons `main` clean)
+
+- Migrated `obsidian-visible-cursor` onto `commons`:
+  1. Switched `obsidian-visible-cursor` to branch `commons-adoption`.
+  2. Wired `commons` via `node scripts/consumers.mjs use-local obsidian-visible-cursor` (local mode, `file:../obsidian-commons`).
+  3. Pinned `minAppVersion: 1.14.0` in `manifest.json` and `obsidian: ~1.14.4` in `package.json`. Configured `tsconfig.json` (`moduleResolution: bundler`, `paths: { "obsidian": [...], "commons/*": [...] }`) and `vitest.config.mts` (added aliases for `commons/*`).
+  4. Wrote 9 test cases in `tests/commonsAdoption.test.ts` covering popout click fence registration and teardown, owner-window timers in FlashScheduler, `getActiveLeafInFocusedWindow` delegation, multi-window selection derivation, and hex/rgb parser coverage. Confirmed red phase (all 9 tests failed against unmigrated code).
+  5. Fixed `hexToRgb` in `src/utils.ts` to support 3/4-digit hex, 6/8-digit hex, and decimal/percentage rgb functional notation (`rgb(100%, 50%, 0%)`, `rgb(100.2, 200.8, 50)`). Updated `tests/utils.test.ts`.
+  6. Updated `FlashScheduler` (`scheduleCallback` and `scheduleReset` in `src/services/flashScheduler.ts`) to accept `win?: Window` and dispatch through owner-window timers. Updated `FlashRenderer.render` in `src/services/flashRenderer.ts` to clear animation timeouts via owner-window timer (`parent.ownerDocument?.defaultView ?? activeWindow ?? window`).
+  7. Exported `getPreciseCursorCoords` and eliminated bare `window.getSelection()`, deriving selection from `(view?.dom ? ownerWindow(view.dom) : null)?.getSelection() ?? view?.dom?.ownerDocument?.getSelection()`.
+  8. Replaced main-window-only click fence in `VisibleCursorPlugin.onload()` (`main.ts`) with `forEachWindow(this, (win) => { ... })` and automatic per-window cleanup on window close and plugin unload, ensuring click fence listeners (`mousedown`, `pointerdown`, `dragstart`, `wheel`, `scroll`) run on all popout windows.
+  9. Replaced custom `getActiveLeafInFocusedWindow()` fallback in `main.ts` with delegation to `commons/workspace` `getActiveLeafInFocusedWindow(this.app)`.
+  10. Replaced bare timers and animation frames with owner-window helpers (`ownerWindow(view.dom)`, `getWindowForLeaf(leaf)`, `requestFrameIn`, `setTimeoutIn`).
+  11. Verified declarative settings in `settings.ts` already use 1.14 `getSettingDefinitions(): SettingDefinitionItem[]` and `setControlValue` with no dead `onChange` handlers.
+  12. Added `AGENTS.md` commons stanza to `obsidian-visible-cursor/AGENTS.md`.
+  13. Normalized all modified files in `obsidian-visible-cursor` to LF line endings (`.gitattributes`).
+  14. Full check passed: `node scripts/consumers.mjs check obsidian-visible-cursor` PASS (eslint 0 errors/0 warnings, 148 tests passing across 11 test files, tsc clean, esbuild clean).
+  15. Verified runtime artifact `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-visible-cursor\main.js` (identical SHA-256 `7e393108b4ba3000aa2944977b538c01a67a42e101e04529e6e6a1fb41f5d8dc`, commons fingerprint `commons/forEachWindow: setup failed` present).
+  16. Regression check: all other consumers green (`next-tab-group`, `obsidian-property-porter`, `obsidian-perplexity-saver`, `obsidian-commons`).
+  17. Updated `docs/PLUGIN-FINDINGS.md` marking visible-cursor findings fixed.
+
+**Decisions**
+- Guarded `ownerWindow(view.dom)` with `(view?.dom ? ownerWindow(view.dom) : null) ?? window` because unit test mocks for `EditorView` (`tests/freezeRecovery.test.ts`, `tests/minWidthFallback.test.ts`) do not set a `dom` property.
+- `FlashScheduler` stores and accepts `Window` objects to dispatch owner-window timeouts, while falling back to `activeWindow ?? window` in headless unit test contexts.
+
+**Next step**: Phase 3 Plugin 2 — `page-color-prop` (see `docs/NEXT-SESSION.md` and `docs/PLUGIN-FINDINGS.md`).
+- Work in `C:\Users\scott\repos\page-color-prop` on branch `commons-adoption`.
+- Wire `commons`, pin 1.14, fix theme-class switching without `finally`, fix `openColorPickerAtElement` style restoration on error, replace main-document observers with `forEachWindow`/`onEachDocument`, and use `getTabHeaderEl`.
+
+**User must do**: Reload Obsidian to load the updated `visible-cursor` plugin with popout window support. Start the next session with: `Read docs/NEXT-SESSION.md and follow it.`
+
+---
+
 ## 2026-10-21 - Session 9: Phase 2 – Common File/Item Suggester Implementation & Property Porter Adoption
 
 **Done** (obsidian-property-porter `commons-adoption` COMMITTED & PUSHED; commons `main` COMMITTED & PUSHED)

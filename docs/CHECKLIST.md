@@ -82,7 +82,8 @@ Source-checked 2026-10-20. Items marked done are verified; open items are the wo
 
 ## Phase 3 - other plugins (see PLUGIN-FINDINGS.md for each)
 
-- [ ] obsidian-visible-cursor
+- [x] obsidian-visible-cursor
+  - 2026-10-21: Adopted commons on branch `commons-adoption`. Fixed bare `window.getSelection()` via `ownerWindow(view.dom)?.getSelection()`. Replaced main-window-only click fence with `forEachWindow` registering mouse/pointer/drag/scroll listeners on all present and future windows with automatic cleanup on window close and plugin unload. Replaced `getActiveLeafInFocusedWindow` fallback with `commons/workspace` `getActiveLeafInFocusedWindow`. Added owner-window timer dispatch to `FlashScheduler` (`scheduleCallback`/`scheduleReset`) and `FlashRenderer`. Fixed hex/rgb parser for 3/4-digit, 6/8-digit, and decimal/percentage RGB. Pinned `minAppVersion: 1.14.0`, `obsidian: ~1.14.4`. Verified declarative settings. 148 tests passing across 11 test files. Verified runtime artifact `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-visible-cursor\main.js` (matching SHA-256 via vault junction).
 - [ ] obsidian-incremental-search
 - [ ] obsidian-multi-tab
 - [ ] obsidian-file-palette

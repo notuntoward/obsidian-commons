@@ -48,9 +48,9 @@ Status of the Cross-cutting and next-tab-group items is tracked in CHECKLIST.md 
 
 ## obsidian-visible-cursor
 
-- BUG `main.ts:124` bare `window.getSelection()`; click-fence listeners and frames only on the main window, no `window-open` hook (`:1186-1392`, `:2884`); `flashScheduler.ts` main-window timers.
-- BUG `utils.ts:47-96` hex parser misses short hex and mishandles decimal/percentage RGB (use `commons/color`).
-- RISK `getActiveLeafInFocusedWindow` fallback (`main.ts:2395-2459`) picks the first leaf in the window, possibly hidden or in a sidebar (use commons `getActiveLeafInFocusedWindow`).
+- [x] BUG `main.ts:124` bare `window.getSelection()`; click-fence listeners and frames only on the main window, no `window-open` hook (`:1186-1392`, `:2884`); `flashScheduler.ts` main-window timers. (Fixed: `ownerWindow(view.dom)?.getSelection()`, `forEachWindow` for click fence on all windows with automatic cleanup, `FlashScheduler` owner-window timers).
+- [x] BUG `utils.ts:47-96` hex parser misses short hex and mishandles decimal/percentage RGB. (Fixed: supports 3/4-digit hex, 6/8-digit hex, decimal/percentage rgb functional notation; will adopt `commons/color` in Phase 4).
+- [x] RISK `getActiveLeafInFocusedWindow` fallback (`main.ts:2395-2459`) picks the first leaf in the window, possibly hidden or in a sidebar. (Fixed: delegated to `commons/workspace` `getActiveLeafInFocusedWindow`).
 - TRICK `getWorkspaceLeafForEditorView` (CM view -> leaf), freeze recovery, `colorProvider.ts`.
 
 ## obsidian-incremental-search
