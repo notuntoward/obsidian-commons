@@ -6,6 +6,35 @@ new session by reading the top entries.
 
 ---
 
+## 2026-10-21 - Session 12: Fix page-color-prop deferred metadata resolution and file explorer coloring
+
+**Done** (page-color-prop `commons-adoption` UNCOMMITTED; commons `main` clean)
+
+- Diagnosed and fixed file explorer coloring delay where notes tagged `ai-generated` (in `Seattle/ai-searches`) were not colored until clicked:
+  1. **Root cause 1 (False-negative match cache poisoning in `link-decorator.ts:getMatchingMappingForFile`)**: When Obsidian starts up or lazily renders the file explorer, `this.app.metadataCache.getFileCache(file)` returns `null` because vault metadata indexing runs asynchronously in background workers. Previously, `if (!frontmatter)` treated a missing `fileCache` as a negative match and executed `this.matchCache.set(file.path, { index: null, version: this.linkStyleVersion })`. Once cached, subsequent sweeps immediately returned `null` from cache without re-checking `metadataCache`.
+  2. **Root cause 2 (Missing `metadataCache.on('resolved')` listener in `main.ts`)**: `PageColorPropPlugin` previously only listened to `changed`, `layout-change`, and `file-open`. It never subscribed to `metadataCache.on('resolved')`, which Obsidian emits when background indexing finishes.
+  3. **Root cause 3 (Premature sweep in `main.ts:onMetadataChanged`)**: `updateFileExplorerColors()` and `updateAllTabHeaderColors()` were executed *before* `this.linkDecorator.invalidateCaches()`, causing sweeps to consult stale cached matches.
+  4. **Root cause 4 (Single-window DOM query in `installFileExplorerObserver`)**: Used `document.querySelector('.nav-files-container')` and was never re-attached on `layout-change`.
+- **Changes applied**:
+  - `link-decorator.ts`: In `getMatchingMappingForFile(file)`, if `!fileCache`, return `null` immediately without recording a negative match in `this.matchCache`. Only cache negative matches (`index: null`) when `fileCache` exists and is confirmed to have parsed without matching frontmatter.
+  - `main.ts`:
+    - Registered `this.registerEvent(this.app.metadataCache.on('resolved', ...))` to invalidate caches and trigger immediate color sweeps across file explorer items, tab headers, and open leaves once background indexing resolves.
+    - Updated `onMetadataChanged` to invalidate caches *before* triggering leaf, explorer, and tab header color updates.
+    - Added retry handling to `updateFileExplorerColors(retriesLeft = 3)` if any visible file item has uncached metadata (`!this.app.metadataCache.getFileCache(abstractFile)`).
+    - Hardened `installFileExplorerObserver` to track an array of observers across all open windows (`getOpenWindows(this.app)`), re-register on `layout-change`, and cleanly disconnect in `onunload`.
+- **Tests & Verification**:
+  - Added 3 regression tests in `tests/commonsAdoption.test.ts` verifying non-poisoned matchCache when `getFileCache` is initially `null`, negative match caching when `fileCache` exists without matching frontmatter, and `metadataCache.on('resolved')` invalidation & re-decoration.
+  - Updated `tests/main.test.ts` expectations for the new `metadataCache.on('resolved')` registration (87 total tests passing across all 4 suites).
+  - Built production bundle (`node scripts/consumers.mjs check page-color-prop`).
+  - Copied built `main.js` to runtime vault at `C:\Users\scott\obsidian\Main\.obsidian\plugins\page-color-prop\main.js` and verified SHA-256 hash match (`243693a1f63b134fd6c4c6a12a19c67ccfe211d0019e47ca13570c25b76403dc`).
+  - Ran `npm run check` in `obsidian-commons` (138 tests passing, 0 lint warnings, clean typecheck).
+
+**Next step**: Phase 3 Plugin 3 — `obsidian-steady-links` (see `docs/NEXT-SESSION.md` and `docs/PLUGIN-FINDINGS.md`).
+
+**User must do**: Reload Obsidian (`Ctrl+R` or restart Obsidian) to load the updated `page-color-prop` build. The notes in `Seattle/ai-searches` will now color automatically upon startup and metadata resolution without requiring manual clicks.
+
+---
+
 ## 2026-10-21 - Session 11: Phase 3 – page-color-prop adoption onto commons
 
 **Done** (page-color-prop `commons-adoption` UNCOMMITTED; commons `main` clean)

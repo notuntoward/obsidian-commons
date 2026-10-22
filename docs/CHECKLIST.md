@@ -98,7 +98,8 @@ Source-checked 2026-10-20. Items marked done are verified; open items are the wo
 - [ ] Inventory the four implementations side by side; write the API (parse, format, contrast, light/dark pair, theme detection, CSS var resolution, native picker)
 - [ ] Tests first (short hex, alpha, rgb with %, hsl, oklab/oklch, malformed input)
 - [ ] Migrate incremental-search, visible-cursor, page-color-prop, next-tab-group active-tab colors
-- [ ] Fix: page-color-prop theme-switch and `showPicker` restore in `finally`
+- [x] Fix: page-color-prop theme-switch and `showPicker` restore in `finally`
+- [x] Fix: page-color-prop deferred metadata false-negative cache poisoning & `metadataCache` resolved re-indexing
 
 ## Phase 5 - release and guard
 
