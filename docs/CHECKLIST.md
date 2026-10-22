@@ -77,7 +77,8 @@ Source-checked 2026-10-20. Items marked done are verified; open items are the wo
   - 2026-10-20: `main.ts` imports `raiseWindow` from `commons/os`; wrapper passes `{ raiseWindow }` option; NTG build green (lint, 386 tests, tsc, esbuild); `raiseWindow`/`__commons_foc_` present in `C:\Users\scott\repos\next-tab-group\main.js`.
 - [x] perplexity-saver: adopt commons (delete the copied `getWindowForLeaf`/`focusLeafAndWindow`), `restorePreviousLeaf` focuses its window, safe `setSelectedItem` in `jump.ts`, owner-window timers/clipboard, then 1.14 settings
   - 2026-10-20: Adopted `commons/workspace` (`getWindowForLeaf`, `focusLeafAndWindow`, `getMainWindow`), `commons/windows` (`setTimeoutIn`, `readClipboardIn`, `writeClipboardIn`), `commons/os` (`raiseWindow`), `commons/modal` (`getChooser`, `setSelectedItemSafely`). Replaced copied `focusObsidianWindow` shell-outs with `raiseAndFocus` / `raiseWindow`. Fixed `restorePreviousLeaf` window focus, `InlineInputWidget` editor document/window, and bare timers in `getLitNoteLink`, `relink`, `writeLitNote`, `relinker`. Pinned `minAppVersion` 1.14.0, `obsidian ~1.14.4`. Build clean (lint, 611 tests, tsc, esbuild). Artifact `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` rebuilt (fingerprint `__commons_foc_` present; identical SHA-256 via vault symlink).
-- [ ] property-porter: delete its stripped model copy, use commons model; replace `utils/modal.ts` with `commons/modal` (fixes `setSelectedItem(i, true)`), then 1.14 settings
+- [x] property-porter: delete its stripped model copy, use commons model; replace `utils/modal.ts` with `commons/modal` (fixes `setSelectedItem(i, true)`), then 1.14 settings
+  - 2026-10-21: Adopted `commons/workspace` (`buildNavigationModel`), `commons/modal` (`getChooser`, `setSelectedItemSafely`, `registerEmacsMotionKeys`, `renderHighlightedText`, `FileSuggestModal`), and `commons/windows` (`setTimeoutIn`, `ownerWindow`). Replaced stripped copy of `getEditorLeafLocations` and navigation model. Replaced buggy `chooser.setSelectedItem(i, true)` with `commons/modal`'s safe, single-index implementation and added safety test. Replaced bare modal focus timer (`main.ts:695`) with `setTimeoutIn(ownerWindow(contentEl) ?? window, ...)`. Replaced naive `SuggestFilesModal` with `commons/modal` `FileSuggestModal` backed by `commons/search` (`searchItems`/`searchFiles`, `tokenize`, `classifyLiteral`, `alignFuzzyRanges`, `pruneShortRuns`) with multi-token matching, basename-over-path prioritization, and noise reduction. Pinned `minAppVersion: 1.14.0`, `obsidian: ~1.14.4`. Build clean (lint, 144 tests, tsc, esbuild). Artifacts (`main.js`, `manifest.json`, `styles.css`) verified and copied to vault folder `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter`.
 
 ## Phase 3 - other plugins (see PLUGIN-FINDINGS.md for each)
 
@@ -114,6 +115,13 @@ Source-checked 2026-10-20. Items marked done are verified; open items are the wo
 - `getLeaf(destination)` modifier mapping (`file-palette`), tab-header multi-select (`multi-tab`)
 - Cross-plugin user-event annotation convention (`steady-links` `select.steadyLinks`)
 - Shared eslint config / tsconfig base / `esbuild.config.mjs` for plugins
+
+## Post-migration tasks: adopt common file/item suggester in early consumers
+
+*Revisit when other plugin migrations (Phases 2-4) are complete.*
+
+- [ ] **obsidian-perplexity-saver**: Adopt `commons/search` (`searchItems`) and/or `ItemSuggestModal` in `src/commands/getLitNoteLink.ts` (`LitNoteSelectModal`), keeping its custom citekey subtitle and engagement ranking.
+- [ ] **next-tab-group**: Evaluate adopting `ItemSuggestModal` in `src/ui/collect-tabs-modal.ts` where tab search is performed.
 
 ## Post-migration tasks: eliminate Python runtime from commons/os (Community Plugin approval)
 

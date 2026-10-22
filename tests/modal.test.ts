@@ -52,7 +52,7 @@ describe('registerEmacsMotionKeys', () => {
         document.body.innerHTML = '';
     });
 
-    it('registers Ctrl+F, Ctrl+B, Ctrl+N, and Ctrl+P', () => {
+    it('registers Ctrl+F, Ctrl+B, Ctrl+N, Ctrl+P, Ctrl+A, and Ctrl+E', () => {
         const { modal, scope } = createMockModal();
         registerEmacsMotionKeys(modal);
 
@@ -61,6 +61,32 @@ describe('registerEmacsMotionKeys', () => {
         expect(keys).toContain('B');
         expect(keys).toContain('N');
         expect(keys).toContain('P');
+        expect(keys).toContain('A');
+        expect(keys).toContain('E');
+    });
+
+    it('moves the cursor to the start of the input with Ctrl+A', () => {
+        const { modal, inputEl } = createMockModal();
+        inputEl.value = 'hello';
+        inputEl.setSelectionRange(4, 4);
+        registerEmacsMotionKeys(modal);
+
+        triggerKey(modal.scope as unknown as MockScope, 'A');
+
+        expect(inputEl.selectionStart).toBe(0);
+        expect(inputEl.selectionEnd).toBe(0);
+    });
+
+    it('moves the cursor to the end of the input with Ctrl+E', () => {
+        const { modal, inputEl } = createMockModal();
+        inputEl.value = 'hello';
+        inputEl.setSelectionRange(1, 1);
+        registerEmacsMotionKeys(modal);
+
+        triggerKey(modal.scope as unknown as MockScope, 'E');
+
+        expect(inputEl.selectionStart).toBe(5);
+        expect(inputEl.selectionEnd).toBe(5);
     });
 
     it('moves the cursor right with Ctrl+F', () => {
@@ -249,3 +275,95 @@ describe('registerEmacsMotionKeys', () => {
         expect(inputEl.selectionStart).toBe(0);
     });
 });
+
+describe('ItemSuggestModal & FileSuggestModal', () => {
+    it('ItemSuggestModal renders 2-line layout with title, subtitle, and highlights', async () => {
+        const { ItemSuggestModal } = await import('../src/modal');
+        const { MockApp } = await import('../src/testing/obsidian-mock');
+        const app = new MockApp();
+        const items = [
+            { title: 'Project Plan', subtitle: 'notes/work.md' },
+            { title: 'Daily Note', subtitle: 'journal/today.md' },
+        ];
+        const onSelect = vi.fn();
+        const modal = new ItemSuggestModal(app as any, items, onSelect);
+
+        expect(modal.getItems()).toEqual(items);
+
+        const suggestions = modal.getSuggestions('Plan');
+        expect(suggestions).toHaveLength(1);
+        expect(suggestions[0].item.title).toBe('Project Plan');
+
+        const el = document.createElement('div');
+        modal.renderSuggestion(suggestions[0], el);
+
+        const titleEl = el.querySelector('.suggestion-title');
+        const subtitleEl = el.querySelector('.suggestion-note');
+        expect(titleEl).not.toBeNull();
+        expect(subtitleEl).not.toBeNull();
+        expect(titleEl?.querySelector('.suggestion-highlight')).not.toBeNull();
+        expect(titleEl?.textContent).toBe('Project Plan');
+        expect(subtitleEl?.textContent).toBe('notes/work.md');
+    });
+
+    it('ItemSuggestModal renders alias and badge when present', async () => {
+        const { ItemSuggestModal } = await import('../src/modal');
+        const { MockApp } = await import('../src/testing/obsidian-mock');
+        const app = new MockApp();
+        const items = [{ title: 'Meeting Notes', subtitle: 'notes.md', aliases: ['Weekly Sync'] }];
+        const modal = new ItemSuggestModal(app as any, items, undefined, {
+            getBadge: () => 'Active',
+        });
+
+        const suggestions = modal.getSuggestions('Sync');
+        expect(suggestions).toHaveLength(1);
+        expect(suggestions[0].matchedAlias).toBe('Weekly Sync');
+
+        const el = document.createElement('div');
+        modal.renderSuggestion(suggestions[0], el);
+
+        expect(el.querySelector('.suggestion-alias')).not.toBeNull();
+        expect(el.querySelector('.suggestion-flair')?.textContent).toBe('Active');
+    });
+
+    it('ItemSuggestModal delegates to custom renderItem hook when provided', async () => {
+        const { ItemSuggestModal } = await import('../src/modal');
+        const { MockApp } = await import('../src/testing/obsidian-mock');
+        const app = new MockApp();
+        const items = [{ title: 'Custom Item' }];
+        const renderItem = vi.fn((match, el: HTMLElement) => {
+            el.createDiv({ cls: 'custom-rendered', text: match.item.title });
+        });
+        const modal = new ItemSuggestModal(app as any, items, undefined, { renderItem });
+
+        const suggestions = modal.getSuggestions('');
+        const el = document.createElement('div');
+        modal.renderSuggestion(suggestions[0], el);
+
+        expect(renderItem).toHaveBeenCalledWith(suggestions[0], el);
+        expect(el.querySelector('.custom-rendered')?.textContent).toBe('Custom Item');
+    });
+
+    it('FileSuggestModal provides file search, getItemText, and selection callback', async () => {
+        const { FileSuggestModal } = await import('../src/modal');
+        const { MockApp, MockTFile } = await import('../src/testing/obsidian-mock');
+        const app = new MockApp();
+        const file1 = new MockTFile('notes/todo.md', 'todo');
+        const file2 = new MockTFile('notes/archive.md', 'archive');
+        const files = [file1, file2] as any;
+        const onSelect = vi.fn();
+
+        const modal = new FileSuggestModal(app as any, files, onSelect);
+
+        expect(modal.getItems()).toEqual(files);
+        expect(modal.getItemText(file1 as any)).toBe('notes/todo.md');
+
+        const suggestions = modal.getSuggestions('todo');
+        expect(suggestions).toHaveLength(1);
+        expect(suggestions[0].item.basename).toBe('todo');
+
+        modal.onChooseItem(file1 as any);
+        expect(onSelect).toHaveBeenCalledWith(file1);
+    });
+});
+

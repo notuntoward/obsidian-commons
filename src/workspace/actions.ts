@@ -21,7 +21,7 @@ export interface FocusOptions {
      * one. Use it to plug in OS-level raising (`commons/os`, when available);
      * `win.focus()` alone is often ignored by the OS.
      */
-    raiseWindow?: (win: Window, leaf: WorkspaceLeaf) => void;
+    raiseWindow?: (win: Window, context?: App | WorkspaceLeaf) => void;
 }
 
 /** Activates a leaf and brings its (possibly pop-out) window to the front. Never throws. */

@@ -63,6 +63,15 @@ export function getTabHeaderEl(leaf: WorkspaceLeaf): HTMLElement | null {
     return leafOf(leaf)?.tabHeaderEl ?? null;
 }
 
+/** The App instance associated with a leaf, or undefined when missing. */
+export function getAppForLeaf(leaf: unknown): App | undefined {
+    try {
+        return (leaf as { app?: App } | null | undefined)?.app ?? undefined;
+    } catch {
+        return undefined;
+    }
+}
+
 /** The ordered children (tabs) of a tab group, or null when not exposed. */
 export function getGroupChildren(group: WorkspaceParent | null | undefined): unknown[] | null {
     const children = (group as unknown as { children?: unknown } | null | undefined)?.children;

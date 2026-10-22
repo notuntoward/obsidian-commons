@@ -42,9 +42,9 @@ Status of the Cross-cutting and next-tab-group items is tracked in CHECKLIST.md 
 
 ## obsidian-property-porter
 
-- BUG `src/main.ts:314` `getEditorLeafLocations` is a stripped copy of next-tab-group's: no `detached`/closed guards, window from `leaf.getContainer()?.win` only (leaves with no window bucket under `undefined`), deprecated `activeLeaf`. Replace with commons model.
-- BUG `src/utils/modal.ts:146,163` `chooser.setSelectedItem(i, true)` unguarded (this is the shipped next-tab-group bug, copied before its fix).
-- RISK bare delayed modal focus (`main.ts:695`).
+- [x] BUG `src/main.ts:314` `getEditorLeafLocations` is a stripped copy of next-tab-group's: no `detached`/closed guards, window from `leaf.getContainer()?.win` only (leaves with no window bucket under `undefined`), deprecated `activeLeaf`. (Replaced with commons `buildNavigationModel`).
+- [x] BUG `src/utils/modal.ts:146,163` `chooser.setSelectedItem(i, true)` unguarded (fixed: delegated to `commons/modal` `setSelectedItemSafely` and `registerEmacsMotionKeys`).
+- [x] RISK bare delayed modal focus (`main.ts:695`) (fixed: owner-window `setTimeoutIn`).
 
 ## obsidian-visible-cursor
 

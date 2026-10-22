@@ -13,8 +13,8 @@
  * main process); a manual check is required after deployment.
  */
 
-import type { App } from 'obsidian';
-import { getMainWindow } from '../internals';
+import type { App, WorkspaceLeaf } from 'obsidian';
+import { getAppForLeaf, getMainWindow } from '../internals';
 
 // ---------------------------------------------------------------------------
 // Internal types for the undocumented Electron surface we probe at runtime
@@ -240,13 +240,18 @@ function getExec(win: ElectronWindow): ExecFn | null {
  * requests arrive while Obsidian is in the background (e.g. from Zotero).
  *
  * @param win - The native `Window` to raise (typically from `getWindowForLeaf`).
- * @param app - Optional Obsidian `App` instance used for protocol fallback URI.
+ * @param context - Optional Obsidian `App` or `WorkspaceLeaf` instance used for protocol fallback URI.
  */
-export function raiseWindow(win: Window | null | undefined, app?: App): void {
+export function raiseWindow(win: Window | null | undefined, context?: App | WorkspaceLeaf): void {
     if (!win || (win as Window).closed) return;
 
     const ew = win as ElectronWindow;
     let nativeHwnd = '';
+    const app = context
+        ? 'vault' in context
+            ? (context as App)
+            : getAppForLeaf(context)
+        : undefined;
     const mainWin = app ? getMainWindow(app) : undefined;
     const isTargetPopout = Boolean(mainWin && win !== mainWin);
 

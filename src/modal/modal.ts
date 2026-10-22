@@ -241,6 +241,18 @@ export function registerEmacsMotionKeys(
         }
         return false;
     });
+
+    scope.register(['Ctrl'], 'A', (evt) => {
+        evt.preventDefault();
+        inputEl.setSelectionRange(0, 0);
+        return false;
+    });
+
+    scope.register(['Ctrl'], 'E', (evt) => {
+        evt.preventDefault();
+        inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
+        return false;
+    });
 }
 
 /** Identity of a picker: shown as a header and used to color it. */

@@ -1,5 +1,379 @@
-import { prepareFuzzySearch } from 'obsidian';
-import { mapFuzzyMatchesToDisplayText, renderHighlightedText } from '../modal';
+import { prepareFuzzySearch, type App, type TFile } from 'obsidian';
+import { mapFuzzyMatchesToDisplayText, renderHighlightedText } from '../modal/modal';
+
+/**
+ * Headless search & matching engine for item and file suggestions.
+ * Promoted from obsidian-file-palette and obsidian-perplexity-saver.
+ */
+
+export enum MatchQuality {
+    Fuzzy = 1,
+    Substring = 2,
+    WordPrefix = 3,
+    WholeWord = 4,
+}
+
+export enum FieldPriority {
+    Subtitle = 1,
+    Alias = 2,
+    Title = 3,
+}
+
+export interface WordMatch {
+    quality: MatchQuality;
+    fieldPriority: FieldPriority;
+    fuzzyScore: number;
+}
+
+export function compareWordMatches(a: WordMatch, b: WordMatch): number {
+    return (
+        a.fieldPriority - b.fieldPriority ||
+        a.quality - b.quality ||
+        a.fuzzyScore - b.fuzzyScore
+    );
+}
+
+export function tokenize(text: string): string[] {
+    return (
+        text
+            .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1 $2')
+            .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
+            .replace(/(\p{L})(\p{N})/gu, '$1 $2')
+            .replace(/(\p{N})(\p{L})/gu, '$1 $2')
+            .toLowerCase()
+            .match(/[\p{L}\p{M}\p{N}]+/gu) ?? []
+    );
+}
+
+export function classifyLiteral(
+    text: string,
+    tokens: readonly string[],
+    queryWord: string,
+): MatchQuality | null {
+    const word = queryWord.toLowerCase();
+    if (tokens.includes(word)) return MatchQuality.WholeWord;
+    if (tokens.some((t) => t.startsWith(word))) return MatchQuality.WordPrefix;
+    if (text.toLowerCase().includes(word)) return MatchQuality.Substring;
+    return null;
+}
+
+export function findLiteralRanges(text: string, queryWord: string): [number, number][] {
+    const ranges: [number, number][] = [];
+    const lowerText = text.toLowerCase();
+    const lowerWord = queryWord.toLowerCase();
+    if (!lowerWord) return ranges;
+    let index = lowerText.indexOf(lowerWord);
+    while (index >= 0) {
+        ranges.push([index, index + lowerWord.length]);
+        index = lowerText.indexOf(lowerWord, index + lowerWord.length);
+    }
+    return ranges;
+}
+
+export function alignFuzzyRanges(
+    text: string,
+    ranges: [number, number][],
+    queryWord: string,
+): [number, number][] {
+    const query = queryWord.toLowerCase();
+    const lower = text.toLowerCase();
+    const isWordChar = (char: string) => /[\p{L}\p{N}]/u.test(char);
+    const out: [number, number][] = [];
+    let consumed = 0;
+    for (const [rangeStart, rangeEnd] of [...ranges].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+        let start = rangeStart;
+        let wordStart = rangeStart;
+        while (wordStart > 0 && isWordChar(text[wordStart - 1])) wordStart--;
+        const gap = rangeStart - wordStart;
+        const previous = out[out.length - 1];
+        if (
+            gap > 0 &&
+            gap <= consumed &&
+            (!previous || previous[1] <= wordStart) &&
+            lower.slice(wordStart, rangeStart) === query.slice(consumed - gap, consumed)
+        ) {
+            let remaining = gap;
+            while (remaining > 0 && out.length) {
+                const last = out[out.length - 1];
+                const length = last[1] - last[0];
+                if (length <= remaining) {
+                    out.pop();
+                    remaining -= length;
+                } else {
+                    last[1] -= remaining;
+                    remaining = 0;
+                }
+            }
+            start = wordStart;
+        }
+        out.push([start, rangeEnd]);
+        consumed += rangeEnd - rangeStart;
+    }
+    return mergeRanges(out) as [number, number][];
+}
+
+export function pruneShortRuns(ranges: [number, number][], minRun = 2): [number, number][] {
+    if (minRun <= 1) return ranges;
+    const filtered = ranges.filter(([start, end]) => end - start >= minRun);
+    return filtered.length > 0 ? filtered : ranges;
+}
+
+export interface SearchItemOptions<T> {
+    getTitle?: (item: T) => string;
+    getSubtitle?: (item: T) => string | undefined;
+    getAliases?: (item: T) => string[] | undefined;
+    minHighlightRun?: number;
+    sort?: (a: SearchResultItem<T>, b: SearchResultItem<T>) => number;
+    limit?: number;
+}
+
+export interface SearchResultItem<T> {
+    item: T;
+    score: number;
+    titleMatches: [number, number][];
+    subtitleMatches: [number, number][];
+    aliasMatches: [number, number][];
+    matchedAlias?: string;
+    sortedWordMatches: WordMatch[];
+}
+
+interface SearchableField {
+    text: string;
+    tokens: string[];
+    fieldPriority: FieldPriority;
+}
+
+export function searchItems<T>(
+    items: T[],
+    query: string,
+    options?: SearchItemOptions<T>,
+): SearchResultItem<T>[] {
+    const words = query.trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) {
+        const all: SearchResultItem<T>[] = items.map((item) => ({
+            item,
+            score: 0,
+            titleMatches: [] as [number, number][],
+            subtitleMatches: [] as [number, number][],
+            aliasMatches: [] as [number, number][],
+            sortedWordMatches: [] as WordMatch[],
+        }));
+        if (options?.sort) {
+            all.sort(options.sort);
+        }
+        return options?.limit ? all.slice(0, options.limit) : all;
+    }
+
+    const searchers = words.map((word) => prepareFuzzySearch(word));
+    const results: SearchResultItem<T>[] = [];
+
+    for (const item of items) {
+        const title = options?.getTitle
+            ? options.getTitle(item)
+            : ((item as unknown as { title?: string; basename?: string; name?: string })?.title ??
+              (item as unknown as { title?: string; basename?: string; name?: string })?.basename ??
+              (item as unknown as { title?: string; basename?: string; name?: string })?.name ??
+              String(item));
+        const subtitle = options?.getSubtitle
+            ? options.getSubtitle(item)
+            : ((item as unknown as { subtitle?: string; path?: string })?.subtitle ??
+              (item as unknown as { subtitle?: string; path?: string })?.path ??
+              '');
+        const aliases = options?.getAliases
+            ? options.getAliases(item)
+            : ((item as unknown as { aliases?: string[] })?.aliases ?? []);
+
+        const fields: SearchableField[] = [];
+        if (title) {
+            fields.push({
+                text: title,
+                tokens: tokenize(title),
+                fieldPriority: FieldPriority.Title,
+            });
+        }
+        if (Array.isArray(aliases)) {
+            for (const alias of aliases) {
+                const trimmed = alias.trim();
+                if (trimmed) {
+                    fields.push({
+                        text: trimmed,
+                        tokens: tokenize(trimmed),
+                        fieldPriority: FieldPriority.Alias,
+                    });
+                }
+            }
+        }
+        if (subtitle && subtitle.trim()) {
+            fields.push({
+                text: subtitle,
+                tokens: tokenize(subtitle),
+                fieldPriority: FieldPriority.Subtitle,
+            });
+        }
+
+        const bestWordMatches: WordMatch[] = [];
+        const titleRanges: [number, number][] = [];
+        const subtitleRanges: [number, number][] = [];
+        const aliasRanges: [number, number][] = [];
+        let matchedAlias: string | undefined;
+
+        let matchedAllWords = true;
+        for (let wIndex = 0; wIndex < words.length; wIndex++) {
+            const queryWord = words[wIndex];
+            const searcher = searchers[wIndex];
+            let bestMatchForWord: WordMatch | null = null;
+            let bestFieldForWord: SearchableField | null = null;
+            let bestRangesForWord: [number, number][] = [];
+
+            for (const field of fields) {
+                const literalQuality = classifyLiteral(field.text, field.tokens, queryWord);
+                let fieldMatch: WordMatch | null = null;
+                let fieldRanges: [number, number][] = [];
+                let fieldScore = 0;
+
+                if (literalQuality !== null) {
+                    const fuzzyResult = searcher(field.text);
+                    fieldScore = fuzzyResult ? fuzzyResult.score : 0;
+                    fieldRanges = fuzzyResult?.matches?.length
+                        ? alignFuzzyRanges(field.text, fuzzyResult.matches as [number, number][], queryWord)
+                        : findLiteralRanges(field.text, queryWord);
+                    fieldMatch = {
+                        quality: literalQuality,
+                        fieldPriority: field.fieldPriority,
+                        fuzzyScore: fieldScore,
+                    };
+                } else {
+                    const fuzzyResult = searcher(field.text);
+                    if (fuzzyResult) {
+                        fieldScore = fuzzyResult.score;
+                        fieldRanges = alignFuzzyRanges(
+                            field.text,
+                            (fuzzyResult.matches as [number, number][] | undefined) ?? [],
+                            queryWord,
+                        );
+                        fieldMatch = {
+                            quality: MatchQuality.Fuzzy,
+                            fieldPriority: field.fieldPriority,
+                            fuzzyScore: fieldScore,
+                        };
+                    }
+                }
+
+                if (
+                    fieldMatch &&
+                    options?.minHighlightRun &&
+                    options.minHighlightRun > 1 &&
+                    queryWord.length >= options.minHighlightRun
+                ) {
+                    fieldRanges = pruneShortRuns(fieldRanges, options.minHighlightRun);
+                }
+
+                if (fieldMatch) {
+                    if (!bestMatchForWord || compareWordMatches(fieldMatch, bestMatchForWord) > 0) {
+                        bestMatchForWord = fieldMatch;
+                        bestFieldForWord = field;
+                        bestRangesForWord = fieldRanges;
+                    }
+                }
+            }
+
+            if (!bestMatchForWord || !bestFieldForWord) {
+                matchedAllWords = false;
+                break;
+            }
+
+            bestWordMatches.push(bestMatchForWord);
+            if (bestFieldForWord.fieldPriority === FieldPriority.Title) {
+                titleRanges.push(...bestRangesForWord);
+            } else if (bestFieldForWord.fieldPriority === FieldPriority.Alias) {
+                aliasRanges.push(...bestRangesForWord);
+                matchedAlias = bestFieldForWord.text;
+            } else if (bestFieldForWord.fieldPriority === FieldPriority.Subtitle) {
+                subtitleRanges.push(...bestRangesForWord);
+            }
+        }
+
+        if (!matchedAllWords) continue;
+
+        const sortedWordMatches = [...bestWordMatches].sort(compareWordMatches);
+        const totalScore = bestWordMatches.reduce((sum, m) => sum + m.fuzzyScore, 0);
+
+        results.push({
+            item,
+            score: totalScore,
+            titleMatches: mergeRanges(titleRanges) as [number, number][],
+            subtitleMatches: mergeRanges(subtitleRanges) as [number, number][],
+            aliasMatches: mergeRanges(aliasRanges) as [number, number][],
+            matchedAlias,
+            sortedWordMatches,
+        });
+    }
+
+    results.sort((left, right) => {
+        for (let i = 0; i < left.sortedWordMatches.length; i++) {
+            const diff = compareWordMatches(left.sortedWordMatches[i], right.sortedWordMatches[i]);
+            if (diff !== 0) return -diff;
+        }
+        if (options?.sort) {
+            const customDiff = options.sort(left, right);
+            if (customDiff !== 0) return customDiff;
+        }
+        const scoreDiff = right.score - left.score;
+        if (scoreDiff !== 0) return scoreDiff;
+
+        const leftTitle = options?.getTitle
+            ? options.getTitle(left.item)
+            : String(
+                  (left.item as unknown as { title?: string; basename?: string })?.title ??
+                      (left.item as unknown as { title?: string; basename?: string })?.basename ??
+                      left.item,
+              );
+        const rightTitle = options?.getTitle
+            ? options.getTitle(right.item)
+            : String(
+                  (right.item as unknown as { title?: string; basename?: string })?.title ??
+                      (right.item as unknown as { title?: string; basename?: string })?.basename ??
+                      right.item,
+              );
+        return leftTitle.localeCompare(rightTitle);
+    });
+
+    return options?.limit ? results.slice(0, options.limit) : results;
+}
+
+export interface SearchFilesOptions
+    extends Omit<SearchItemOptions<TFile>, 'getTitle' | 'getSubtitle' | 'getAliases'> {
+    searchAliases?: boolean;
+}
+
+export function searchFiles(
+    app: App,
+    files: TFile[],
+    query: string,
+    options?: SearchFilesOptions,
+): SearchResultItem<TFile>[] {
+    const searchAliases = options?.searchAliases ?? true;
+    return searchItems(files, query, {
+        ...options,
+        getTitle: (file) => file.basename,
+        getSubtitle: (file) => file.path,
+        getAliases: searchAliases
+            ? (file) => {
+                  try {
+                      const cache = app.metadataCache?.getFileCache(file);
+                      const raw = cache?.frontmatter?.aliases ?? cache?.frontmatter?.alias;
+                      if (Array.isArray(raw)) {
+                          return raw.filter((a): a is string => typeof a === 'string');
+                      }
+                      if (typeof raw === 'string') return [raw];
+                  } catch {
+                      // ignore metadata cache access error
+                  }
+                  return [];
+              }
+            : undefined,
+    });
+}
 
 /**
  * Search text for the pickers. A row is found by what the user can recognise
@@ -46,7 +420,7 @@ export function matchParts(query: string, parts: SearchPart[]): PartHit[] {
         .map((part) => ({ part, matches: mergeRanges(byPart.get(part)!) }));
 }
 
-function mergeRanges(ranges: number[][]): number[][] {
+export function mergeRanges(ranges: number[][]): number[][] {
     const sorted = ranges.map(([a, b]) => [a, b]).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
     const out: number[][] = [];
     for (const r of sorted) {

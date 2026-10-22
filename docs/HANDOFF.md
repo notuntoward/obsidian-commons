@@ -6,7 +6,82 @@ new session by reading the top entries.
 
 ---
 
-## 2026-10-21 - Session 7: Fix OS-level window raising & unminimizing for background external requests (Zotero)
+## 2026-10-21 - Session 9: Phase 2 – Common File/Item Suggester Implementation & Property Porter Adoption
+
+**Done** (obsidian-property-porter `commons-adoption` UNCOMMITTED; commons `main` UNCOMMITTED)
+
+- Implemented headless item & file matching engine in `obsidian-commons` (`src/search/search.ts`):
+  1. Promoted `tokenize`, `classifyLiteral`, `alignFuzzyRanges`, `findLiteralRanges`, `pruneShortRuns`, `compareWordMatches`, `searchItems`, and `searchFiles` from `obsidian-file-palette` and `obsidian-perplexity-saver`.
+  2. Multi-token word matching: splits query into words (`query.split(/\s+/)`), requiring every word to match some field of the candidate item.
+  3. Priority weighting: `title` / `basename` (WholeWord > WordPrefix > Substring > Fuzzy) > `aliases` > `subtitle` / `path`.
+  4. Noise reduction: `minHighlightRun` option prunes 1-character fuzzy highlights when query word length >= 2.
+  5. Custom sort hook: `sort?: (a, b) => number` allowing engagement, recency, or custom rank tie-breaking.
+  6. Added 21 vitest unit tests in `tests/search.test.ts` verifying tokenization, literal classification, fuzzy range alignment, run pruning, multi-token matching, field weighting, and file search.
+- Implemented `ItemSuggestModal` and `FileSuggestModal` in `obsidian-commons` (`src/modal/suggest.ts`, exported via `src/modal/index.ts`):
+  1. Extends `SuggestModal<SearchResultItem<T>>` (not `FuzzySuggestModal`).
+  2. Pre-wired with `registerEmacsMotionKeys`, `getChooser`, and `setSelectedItemSafely`.
+  3. Standard 2-line rendering: prominent title with highlight spans, muted subtitle with highlight spans, alias highlight slot, and optional badge/flair slot (`getBadge`).
+  4. Pluggable custom render hook: `renderItem?: (match, el) => void`.
+  5. Added comprehensive tests in `tests/modal.test.ts` (138 tests passing across commons, guardrail and bundle tests clean).
+- Adopted `FileSuggestModal` in `obsidian-property-porter`:
+  1. Replaced naive `SuggestFilesModal` in `src/main.ts` with `FileSuggestModal` from `commons/modal` (exported as `FileSuggestModal` and aliased to `SuggestFilesModal`).
+  2. Re-exported `FileSuggestModal` and `ItemSuggestModal` from `src/utils/modal.ts`.
+  3. Updated `tests/main.test.ts` with `FileSuggestModal` tests, verifying file search, basename-over-folder prioritization, and Emacs motion key registration. Added `prepareFuzzySearch` mock to `tests/__mocks__/obsidian.ts`. Full test suite green (3 test files, 144 tests passing).
+  4. Built production bundle `npm run build` (eslint 0 warnings, tsc clean, esbuild minified).
+  5. Verified and copied runtime artifacts (`main.js`, `manifest.json`, `styles.css`) to vault folder `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter` (matching SHA-256).
+
+**Decisions**
+- `FileSuggestModal` and `ItemSuggestModal` reside in `src/modal/suggest.ts` and import directly from `src/modal/modal.ts` to maintain a strict acyclic dependency DAG with `src/search/search.ts`.
+- `onChooseItem` only passes `evt` when defined, ensuring exact 1-argument compatibility with callbacks expecting `(item) => void`.
+
+**Next step**: Phase 3 Plugin 1 — `obsidian-visible-cursor` (see `docs/NEXT-SESSION.md` and `docs/PLUGIN-FINDINGS.md`).
+- Work in `C:\Users\scott\repos\obsidian-visible-cursor` on branch `commons-adoption`.
+- Wire `commons`, fix bare `window.getSelection()`, popout listeners via `forEachWindow`, `flashScheduler.ts` owner-window timers, `getActiveLeafInFocusedWindow`, and 1.14 settings.
+
+**User must do**: Reload Obsidian to load the updated `property-porter` plugin with the new search/suggest completion. Start the next session with: `Read docs/NEXT-SESSION.md and follow it.`
+
+---
+
+## 2026-10-21 - Session 8: Phase 2 – obsidian-property-porter migration onto commons & File Suggester Design
+
+**Done** (obsidian-property-porter `commons-adoption` UNCOMMITTED; commons `main` UNCOMMITTED)
+
+- Migrated `obsidian-property-porter` onto `commons`:
+  1. Linked `commons` via `node scripts/consumers.mjs use-local obsidian-property-porter` (local mode, `file:../obsidian-commons`).
+  2. Pinned `minAppVersion: 1.14.0`, `obsidian: ~1.14.4` in `manifest.json` and `package.json`. Configured tsconfig `paths` and vitest aliases for `commons/*`.
+  3. Replaced local stripped navigation model (`isSidebarLeaf`, `getEditorLeafLocations`, `buildTabGroupInfos`, `buildWindowInfos`) with `commons/workspace` `buildNavigationModel(app, activeLeaf)` in `getActiveTabGroupFiles()`.
+  4. Replaced buggy `chooser.setSelectedItem(i, true)` in `src/utils/modal.ts` with `commons/modal` (`getChooser`, `setSelectedItemSafely`, `registerEmacsMotionKeys`, `renderHighlightedText`). Added test confirming fallback when `setSelectedItem` throws.
+  5. Replaced bare delayed modal focus (`window.setTimeout(() => this.inputEl?.focus(), 0)`) in `MultiSelectSuggestModal.onOpen` (`src/main.ts:695`) with `setTimeoutIn(ownerWindow(contentEl) ?? window, ...)`.
+  6. Added `AGENTS.md` commons stanza to `obsidian-property-porter/AGENTS.md`.
+  7. Fixed `commons/modal`: added `Ctrl+A` (beginning of line) and `Ctrl+E` (end of line) to `registerEmacsMotionKeys` with unit tests (113 tests passing in commons).
+  8. Fixed `commons/workspace` `FocusOptions.raiseWindow` type compatibility: typed context as `App | WorkspaceLeaf` so `raiseWindow` from `commons/os` can be passed directly as `{ raiseWindow }` without TypeScript compilation errors. Added `getAppForLeaf` in `internals.ts`.
+  9. Built production bundle `main.js` in `obsidian-property-porter` and copied runtime artifacts (`main.js`, `manifest.json`, `styles.css`) to vault directory `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter` per user selection (matching SHA-256 hashes).
+  10. Renamed command from "Clear properties" to "Clear properties clipboard" in `src/main.ts`, `tests/main.test.ts`, and `README.md` to make it clear that it empties the plugin's internal copy/paste clipboard, not the active note.
+- File Suggestion Architecture across the Suite:
+  - Investigated user report of poor completion in `paste properties into another note`: traced to `SuggestFilesModal` using `FuzzySuggestModal<TFile>` with `file.path` (stock Obsidian fuzzy search scattered characters across directory paths without basename weighting).
+  - Designed common, headless search and suggestion facility in `commons`:
+    - Matching engine (`tokenize`, `classifyLiteral`, `alignFuzzyRanges`, `searchItems`) promoted from `obsidian-file-palette` (preserves WordPrefix/WholeWord boosting, title-over-path weighting, multi-word search, noise pruning).
+    - `FileSuggestModal` / `ItemSuggestModal` in `commons/modal` providing 2-line layout, highlight spans, and pluggable slots (citekeys, badges, custom rendering) to preserve custom behaviors in `perplexity-saver`, `steady-links`, and `file-palette`.
+    - Added post-migration checklist items to revisit early consumers (`perplexity-saver`, `next-tab-group`) after initial migrations.
+- All checks green:
+  - `obsidian-commons`: `npm run check` clean (eslint 0 warnings, tsc clean, 113 tests passing).
+  - `obsidian-property-porter`: `npm run build` clean (eslint 0 warnings, tsc clean, esbuild production bundle), `npm test` clean (3 test files, 143 tests passing).
+  - `next-tab-group`: `node scripts/consumers.mjs check next-tab-group` PASS (lint, 386 tests, tsc, esbuild).
+  - `obsidian-perplexity-saver`: `node scripts/consumers.mjs check obsidian-perplexity-saver` PASS (lint, 611 tests, tsc, esbuild).
+
+**Decisions**
+- Implement the common file/item suggester in `obsidian-commons` first, and apply it directly to `obsidian-property-porter` before moving to Phase 3 plugins (`obsidian-visible-cursor`, etc.).
+- Do not touch already-migrated plugins (`next-tab-group`, `obsidian-perplexity-saver`) right now; queue them in `CHECKLIST.md` post-migration tasks.
+- Keep color picker work in Phase 4.
+
+**Next step**: Start Session 9 in `C:\Users\scott\repos\obsidian-commons`. Follow `docs/NEXT-SESSION.md`:
+1. Implement `searchItems` / matching engine in `src/search/` and `FileSuggestModal` in `src/modal/` with vitest tests.
+2. Adopt `FileSuggestModal` in `obsidian-property-porter/src/main.ts` and sync build to vault.
+3. Continue Phase 3 with `obsidian-visible-cursor`.
+
+**User must do**: Reload Obsidian to load the current `property-porter` plugin. Start the next session with: `Read docs/NEXT-SESSION.md and follow it.`
+
+---
 
 **Done** (obsidian-perplexity-saver `commons-adoption` COMMITTED & PUSHED; commons `main` COMMITTED & PUSHED; next-tab-group `commons-adoption` clean)
 

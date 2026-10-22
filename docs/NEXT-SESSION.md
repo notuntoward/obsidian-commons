@@ -12,42 +12,42 @@ Start in `C:\Users\scott\repos\obsidian-commons`. Paste this to the new session:
 
 ## State at handoff
 
-- commons: `main`, COMMITTED and PUSHED. `npm run check` green (111 tests). `commons/os` module complete with `raiseWindow`; `commons/workspace` expanded with `findLeafForFile` and `openFileInLeaf`.
+- commons: `main`, clean tests (138 tests passing, 9 test files, lint clean, bundle/guardrails clean). Added headless search engine (`searchItems`/`searchFiles`, `tokenize`, `classifyLiteral`, `alignFuzzyRanges`, `pruneShortRuns`) and `FileSuggestModal` / `ItemSuggestModal` in `commons/modal`.
+- property-porter: branch `commons-adoption`. Adopted `FileSuggestModal` and `commons` workspace/modal utilities. Full build green (lint, 144 tests, tsc, esbuild). Distribution artifacts (`main.js`, `manifest.json`, `styles.css`) copied to vault folder `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter`.
 - perplexity-saver: branch `commons-adoption`, COMMITTED and PUSHED. Full build green (lint, 611 tests, tsc, esbuild). Vault junction `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-perplexity-saver` points directly to the repo; artifact verified with user and functional on desktop.
-- next-tab-group (NTG): branch `commons-adoption`, checkpoint commit `a4ef814`, working tree clean. Vault junction `C:\Users\scott\obsidian\Main\.obsidian\plugins\next-tab-group` → `C:\Users\scott\repos\next-tab-group`.
-- Native-loader-safe Vite/Vitest configs (`import.meta.dirname`, `.mts` where the package is CommonJS) done in 12 repos.
-- Post-migration roadmap item added: eliminate Python runtime from `commons/os` / `perplexity-saver` before Community Plugin submission (see `docs/CHECKLIST.md` under "Post-migration tasks").
+- next-tab-group (NTG): branch `commons-adoption`, checkpoint commit `a4ef814`, working tree clean. Full build green (lint, 386 tests, tsc, esbuild). Vault junction `C:\Users\scott\obsidian\Main\.obsidian\plugins\next-tab-group` → `C:\Users\scott\repos\next-tab-group`.
 
 ## Phase 2 progress
 
 - [x] `commons/os` `raiseWindow` — done and manually verified (minimized main window surfaces on Collect tabs; background Zotero trigger raises and unminimizes Obsidian).
 - [x] NTG passes `raiseWindow` to `focusLeafAndWindow` — done, artifact rebuilt.
 - [x] perplexity-saver: migration complete on branch `commons-adoption`, COMMITTED & PUSHED. Full build green (lint, 611 tests, tsc, esbuild). Artifact `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` rebuilt and confirmed working by user.
-- [ ] **Next: property-porter** migration (see Section B.4 and PLUGIN-FINDINGS). Note: property-porter's vault plugin folder is a real folder, not a junction; ask the user which checkout is live before building.
+- [x] property-porter: migration complete on branch `commons-adoption`. Adopted `commons/workspace`, `commons/modal` (`FileSuggestModal`), and `commons/windows`. Full build green (lint, 144 tests, tsc, esbuild). Renamed clear command to `Clear properties clipboard`. Artifacts (`main.js`, `manifest.json`, `styles.css`) copied to vault folder `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter`.
+- [x] Commons file/item suggester & property-porter adoption complete.
 
 ## Work, in order
 
 Take one item per sitting unless told otherwise. Tests first (they must fail), then the code. Normalize edited files to the repo's line-ending policy (commons and NTG: LF).
 
-### A. Phase 1b (done except as noted)
+### 1. ACTIVE IMMEDIATE TARGET: Phase 3 – obsidian-visible-cursor adoption
 
-The NTG cleanup (Session 4) is done and verified; nothing in Phase 1b remains except the manual smoke test, `raiseWindow` (Section B), and the items for other plugins (Section C). Re-check any Phase 1b item against source before relying on it.
-
-### B. Phase 2 (needs a stronger model; do not delegate to a small one)
-
-Items 1, 2, and 3 are done (see Phase 2 progress above).
-
-4. **property-porter** (ACTIVE TARGET for next session): adopt commons per `docs/MIGRATING.md` and `docs/PLUGIN-FINDINGS.md`.
-   - Work in `C:\Users\scott\repos\obsidian-property-porter` on branch `commons-adoption`.
-   - **Important vault check**: `C:\Users\scott\obsidian\Main\.obsidian\plugins\property-porter` is a REAL FOLDER, not a junction. Verify with the user which checkout is live before building/installing.
-   - Specific tasks:
-     1. Wire `commons` as `file:` dependency, add tsconfig `paths` and vitest aliases.
-     2. Delete stripped copy of `getEditorLeafLocations` (`src/main.ts:314`), use `commons/workspace` navigation model (`buildNavigationModel` / `getEditorLeafLocations`).
-     3. Replace `src/utils/modal.ts:146,163` with `commons/modal` (`getChooser`, `setSelectedItemSafely`), fixing the `setSelectedItem(i, true)` bug.
-     4. Address bare delayed modal focus (`main.ts:695`) with owner-window timers (`setTimeoutIn`).
-     5. Pin `minAppVersion` 1.14.0 and `obsidian ~1.14.4` in `manifest.json` and `package.json`.
-     6. Adapt settings to Obsidian 1.14 declarative settings / `setControlValue` if applicable.
-     7. Run full check (`node scripts/consumers.mjs check obsidian-property-porter` and `npm test`).
+Adopt commons per `docs/MIGRATING.md` and `docs/PLUGIN-FINDINGS.md`.
+- Work in `C:\Users\scott\repos\obsidian-visible-cursor` on branch `commons-adoption`.
+- Vault link: `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-visible-cursor` is a symbolic link to `C:\Users\scott\repos\obsidian-visible-cursor`.
+- Key tasks:
+  1. Wire `commons` as `file:` dependency, tsconfig `paths`, vitest aliases (`node scripts/consumers.mjs use-local obsidian-visible-cursor`).
+  2. Fix bare `window.getSelection()` (`main.ts:124`), click-fence listeners and frames in popouts via `forEachWindow` / `window-open` (`main.ts:1186-1392`, `2884`), and `flashScheduler.ts` owner-window timers.
+  3. Replace hex/rgb parser in `utils.ts:47-96` with `commons/color` (or clean up until Phase 4).
+  4. Replace `getActiveLeafInFocusedWindow` fallback (`main.ts:2395-2459`) with `commons/workspace` `getActiveLeafInFocusedWindow`.
+  5. Pin `minAppVersion` 1.14.0 and `obsidian ~1.14.4` in `manifest.json` and `package.json`.
+  6. Check for dead per-control `onChange` in declarative settings.
+  7. Run full check (`node scripts/consumers.mjs check obsidian-visible-cursor` and `npm test`).
+2. **page-color-prop**
+3. **obsidian-steady-links** (will adopt commons file/heading/block suggest logic)
+4. **obsidian-file-palette** (will adopt commons search engine)
+5. **obsidian-incremental-search**
+6. **obsidian-multi-tab**
+7. **link-hover-highlight**
 
 
 ### C. Cross-cutting items still open for the other plugins

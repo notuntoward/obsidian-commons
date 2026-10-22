@@ -373,12 +373,37 @@ export class MockWorkspace {
     }
 }
 
+export class MockTFile {
+    parent: { path: string } | null = null;
+    constructor(
+        public path: string,
+        public basename: string = path.split('/').pop()?.replace(/\.[^/.]+$/, '') ?? '',
+        public extension: string = path.split('.').pop() ?? 'md',
+    ) {
+        const parts = path.split('/');
+        if (parts.length > 1) {
+            this.parent = { path: parts.slice(0, -1).join('/') };
+        }
+    }
+}
+
 export class MockApp {
     workspace = new MockWorkspace();
     vault = {
         adapter: {
             exists: async () => false,
             read: async () => '',
+        },
+        getRoot: () => ({ path: '/' }),
+        getMarkdownFiles: () => [] as MockTFile[],
+    };
+    metadataCache = {
+        caches: new Map<unknown, { frontmatter?: Record<string, unknown> }>(),
+        getFileCache(file: unknown) {
+            return this.caches.get(file) ?? null;
+        },
+        setFileCache(file: unknown, cache: { frontmatter?: Record<string, unknown> }) {
+            this.caches.set(file, cache);
         },
     };
 }
@@ -682,9 +707,11 @@ export const Setting = MockSetting;
 export const WorkspaceLeaf = MockWorkspaceLeaf;
 export const SuggestModal = MockSuggestModal;
 export const FuzzySuggestModal = MockFuzzySuggestModal;
+export const TFile = MockTFile;
 
 // Type aliases for type-only imports.
 export type App = MockApp;
+export type TFile = MockTFile;
 export type WorkspaceParent = MockWorkspaceParent;
 export type WorkspaceContainer = MockWorkspaceContainer;
 
