@@ -70,8 +70,8 @@ Exit: `main.ts` has no `iterateAllLeaves`, no `getContainer()`, no `(x as any).d
 ### Phase 3 - remaining plugins (any order; one at a time)
 
 `obsidian-visible-cursor`, `obsidian-incremental-search`, `obsidian-multi-tab`,
-`obsidian-file-palette`, `obsidian-steady-links`, `page-color-prop`,
-`link-hover-highlight`. Mostly: `forEachWindow`, owner-window timers/clipboard,
+`obsidian-file-palette`, `obsidian-steady-links`, `page-color-prop` (link-hover-highlight
+was deleted and removed). Mostly: `forEachWindow`, owner-window timers/clipboard,
 model for leaf lookups, bare-global fixes. Per-plugin bug lists are in
 `PLUGIN-FINDINGS.md`. Each plugin migration also fixes the bugs listed there plus
 any found during the work (record those in the file).
@@ -124,3 +124,4 @@ tell the user. Never leave the docs describing a workflow nobody follows.
   code runs in the main window); next-tab-group's `{} as Window` fallback dropped.
 - 2026-10-20: `vitest ^5` / `@types/node ^22` in commons (vitest 4 + coverage
   hit an npm peer-resolution crash).
+- 2026-10-22: `link-hover-highlight` deleted and removed from commons consumers list.

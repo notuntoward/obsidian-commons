@@ -31,7 +31,7 @@ new session by reading the top entries.
 - Kept the 15 original command IDs intact (`add-property-to-selected-tabs`, etc.) rather than modifying identifiers to maintain backward compatibility with existing user hotkeys.
 - Retained `selectTab` and `deselectTab` method names on `MultiTabPlugin` to keep plugin API backwards compatibility.
 
-**Next step**: Phase 3 Plugin 7 — `link-hover-highlight` (see `docs/NEXT-SESSION.md` and `docs/PLUGIN-FINDINGS.md`). Note that the local directory is not a git clone yet.
+**Next step**: All Phase 3 consumer plugins are adopted (`next-tab-group`, `obsidian-perplexity-saver`, `obsidian-property-porter`, `obsidian-visible-cursor`, `obsidian-incremental-search`, `obsidian-file-palette`, `obsidian-steady-links`, `page-color-prop`, `obsidian-multi-tab`). `link-hover-highlight` was deleted and removed as a consumer. Next targets: wire commons in `obsidian-plugin-template` and proceed to Phase 4 `commons/color`.
 
 **User must do**: Reload Obsidian in the `Test` vault (`Ctrl+R` or restart) to load the updated `obsidian-multi-tab` plugin.
 

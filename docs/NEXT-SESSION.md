@@ -30,18 +30,16 @@ Start in `C:\Users\scott\repos\obsidian-commons`. Paste this to the new session:
 - [x] obsidian-file-palette: adoption complete on branch `commons-adoption`. Full build green (lint, 132 tests across 2 test files, tsc, esbuild). Runtime artifact verified at `C:\Users\scott\obsidian\Main\.obsidian\plugins\file-palette\main.js`.
 - [x] obsidian-incremental-search: adoption complete on branch `commons-adoption`. Full build green (lint, 357 tests across 15 test files, tsc, esbuild). Runtime artifact verified at `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-incremental-search\main.js`.
 - [x] obsidian-multi-tab: adoption complete on branch `commons-adoption`. Full build green (24 tests across 6 test files, tsc clean, esbuild production bundle clean). Runtime artifact verified at `C:\Users\scott\obsidian\Test\.obsidian\plugins\obsidian-multi-tab\main.js`.
-- [ ] link-hover-highlight (NEXT)
+- [x] ~~link-hover-highlight~~: folder deleted; no longer a consumer of commons. All Phase 3 consumer plugin migrations are complete!
 
 ## Work, in order
 
 Take one item per sitting unless told otherwise. Tests first (they must fail), then the code. Normalize edited files to the repo's line-ending policy (commons and NTG: LF).
 
-### 1. ACTIVE IMMEDIATE TARGET: Phase 3 – link-hover-highlight adoption
+### 1. ACTIVE IMMEDIATE TARGET: Phase 3 – obsidian-plugin-template wiring & Phase 4
 
-Adopt commons per `docs/MIGRATING.md` and `docs/PLUGIN-FINDINGS.md`.
-- Note: local folder is not a git checkout: clone first.
-- Check vault linkage and branch structure.
-- Adopt commons modules.
+- Wire commons in `obsidian-plugin-template` (dependency, tsconfig `paths`, vitest alias, AGENTS stanza, 1.14 settings).
+- Next: Phase 4 `commons/color` (unify parse/format/contrast across plugins).
 
 
 ### C. Cross-cutting items still open for the other plugins

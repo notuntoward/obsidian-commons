@@ -88,9 +88,7 @@ Status of the Cross-cutting and next-tab-group items is tracked in CHECKLIST.md 
 
 ## link-hover-highlight
 
-- BUG "new split" and "new tab" both call `getLeaf(true)` (`main.ts:133-143`): no real split.
-- RISK bare document stylesheet (`:13-27`) and timers (`:232`).
-- Local folder `../link-hover-highlight` is not a git checkout.
+Deleted; folder removed and no longer a consumer of commons (2026-10-22).
 
 ## zotero-obsidian-companion
 
