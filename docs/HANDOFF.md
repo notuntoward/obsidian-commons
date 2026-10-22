@@ -8,7 +8,7 @@ new session by reading the top entries.
 
 ## 2026-10-21 - Session 13: Phase 3 – obsidian-steady-links adoption onto commons
 
-**Done** (obsidian-steady-links `commons-adoption` UNCOMMITTED; commons `main` clean)
+**Done** (obsidian-steady-links `commons-adoption` committed & pushed at `bb3bdb5`; commons `main` clean)
 
 - Migrated `obsidian-steady-links` onto `commons`:
   1. Fast-forwarded local `master` with upstream Dependabot configuration updates and branched `commons-adoption`.
