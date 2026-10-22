@@ -29,29 +29,19 @@ Start in `C:\Users\scott\repos\obsidian-commons`. Paste this to the new session:
 - [x] obsidian-steady-links: adoption complete on branch `commons-adoption`. Full build green (lint, 1228 tests across 26 test files, tsc, esbuild). Runtime artifact verified at `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-steady-links\main.js`.
 - [x] obsidian-file-palette: adoption complete on branch `commons-adoption`. Full build green (lint, 132 tests across 2 test files, tsc, esbuild). Runtime artifact verified at `C:\Users\scott\obsidian\Main\.obsidian\plugins\file-palette\main.js`.
 - [x] obsidian-incremental-search: adoption complete on branch `commons-adoption`. Full build green (lint, 357 tests across 15 test files, tsc, esbuild). Runtime artifact verified at `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-incremental-search\main.js`.
-- [ ] obsidian-multi-tab (NEXT)
-- [ ] link-hover-highlight
+- [x] obsidian-multi-tab: adoption complete on branch `commons-adoption`. Full build green (24 tests across 6 test files, tsc clean, esbuild production bundle clean). Runtime artifact verified at `C:\Users\scott\obsidian\Test\.obsidian\plugins\obsidian-multi-tab\main.js`.
+- [ ] link-hover-highlight (NEXT)
 
 ## Work, in order
 
 Take one item per sitting unless told otherwise. Tests first (they must fail), then the code. Normalize edited files to the repo's line-ending policy (commons and NTG: LF).
 
-### 1. ACTIVE IMMEDIATE TARGET: Phase 3 – obsidian-multi-tab adoption
+### 1. ACTIVE IMMEDIATE TARGET: Phase 3 – link-hover-highlight adoption
 
 Adopt commons per `docs/MIGRATING.md` and `docs/PLUGIN-FINDINGS.md`.
-- Work in `C:\Users\scott\repos\obsidian-multi-tab` on branch `commons-adoption`.
-- Vault link: linked to the `Test` vault (`C:\Users\scott\obsidian\Test\.obsidian\plugins\obsidian-multi-tab` is a symlink to `C:\Users\scott\repos\obsidian-multi-tab`). Note that `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-multi-tab` is an unlinked folder; the live/testing vault for this plugin is `Test`.
-- Key tasks:
-  1. Wire `commons` as `file:` dependency, tsconfig `paths`, vitest aliases (`node scripts/consumers.mjs use-local obsidian-multi-tab`).
-  2. Pin `minAppVersion` 1.14.0 and `obsidian ~1.14.4` in `manifest.json` and `package.json`.
-  3. Replace bare `document` listeners with `commons/windows` `forEachWindow` / `onEachDocument`.
-  4. Fix drop handler: popout drop handler opens one pop-out then repeatedly calls `openFile` on the same leaf without awaiting (`main.ts:206-211`) — files overwrite each other; guard `JSON.parse` of dropped text (`:204`).
-  5. Fix selection modifier: uses Ctrl only (`:182`); Mac needs Meta (Cmd). Use cross-platform modifier check.
-  6. Shift-select assumes undocumented `leaf.parent.children` (`:248-274`); use `commons/internals` `getGroupChildren` or navigation model.
-  7. Use `commons/internals` for undocumented tab-header access (`getTabHeaderEl`).
-  8. Add shared library stanza to `AGENTS.md`.
-  9. Run full check (`node scripts/consumers.mjs check obsidian-multi-tab` and `npm test`).
-2. **link-hover-highlight**
+- Note: local folder is not a git checkout: clone first.
+- Check vault linkage and branch structure.
+- Adopt commons modules.
 
 
 ### C. Cross-cutting items still open for the other plugins

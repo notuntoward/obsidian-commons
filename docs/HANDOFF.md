@@ -4,6 +4,39 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-22 - Session 17: Phase 3 – obsidian-multi-tab adoption onto commons
+
+**Done** (obsidian-multi-tab branch `commons-adoption`; commons `main`)
+
+- Migrated `obsidian-multi-tab` onto `commons`:
+  1. Clarified and documented vault linkage: `C:\Users\scott\obsidian\Test\.obsidian\plugins\obsidian-multi-tab` is a `SymbolicLink` pointing directly to `C:\Users\scott\repos\obsidian-multi-tab`.
+  2. Pruned obsolete test vault scripts on `master`: removed `initialize-test-vault.mjs`, `install-plugin-test.mjs`, `install-plugin-personal.mjs`, `open-personal-vault.mjs`, `scripts/run-tests.js`, `tests/scripts.test.ts`, and `error.txt`, removing the `OBSIDIAN_TEST_VAULT_PATH` environment variable requirement.
+  3. Ported test suite from Jest to Vitest: created `vitest.config.mts` (`environment: 'jsdom'`, `globals: true`, alias `obsidian` -> `tests/obsidian-mocks.ts`), migrated modal tests to `vi.fn()`, updated `package.json` (`"test": "vitest run"`). Untracked stale `node_modules` from git index. Pushed to `master` (`e10c0b9`).
+  4. Created branch `commons-adoption` and wired `commons` via `node scripts/consumers.mjs use-local obsidian-multi-tab`. Pinned `minAppVersion: 1.14.0` in `manifest.json` and `obsidian: ~1.14.4` in `package.json`. Configured `tsconfig.json` (`paths: { "obsidian": [...], "commons/*": [...] }`).
+  5. Adopted `commons/windows` and `commons/workspace`:
+     - Replaced bare `document` listeners with `forEachWindow` for mouse, drag, and drop events across main and popout windows with automatic listener teardown on window close and plugin unload.
+     - Fixed broken tab header lookup (`leaf.view.containerEl.closest('.workspace-tab-header')` always evaluated to `null` because the view container is inside `.workspace-tab-container`, not `.workspace-tab-header`); replaced with `getTabHeaderEl(leaf)` from `commons/workspace`.
+     - Retained styling classes `is-selected` and `draggable` on tab headers for selection indicators and drag-and-drop support.
+     - Fixed tab selection modifier check to support Meta (Cmd) for macOS alongside Ctrl (`Keymap.isModifier(evt, 'Mod') || evt.ctrlKey || evt.metaKey`).
+     - Fixed shift-select across sibling tabs using `getGroupChildren(parent)` from `commons/workspace` instead of undocumented `leaf.parent.children`.
+     - Scoped "All Tabs in Window" commands using `buildNavigationModel(this.app, activeLeaf)` and `getTabsInWindow(model, win)` via `getActiveLeafInFocusedWindow` and `getWindowForLeaf`, replacing naive global `getLeavesOfType('markdown')`.
+     - Fixed drop handler: guarded against invalid/empty JSON, and opened dropped files sequentially in tabs rather than repeatedly overwriting a single leaf.
+  6. Added `AGENTS.md` to `obsidian-multi-tab` with the shared library stanza and Test vault junction workflow.
+  7. Added regression tests in `tests/main.test.ts` for tab header marking/unmarking, Mac Meta modifier selection, shift-selection across siblings, drop handling of invalid JSON and multiple files, and window tab resolution.
+  8. Full check clean: 24 Vitest unit tests passing across 6 test files, tsc clean, production bundle clean (`node scripts/consumers.mjs check obsidian-multi-tab` PASS).
+  9. Runtime artifact verified: `main.js` built directly into the vault-symlinked repository at `C:\Users\scott\obsidian\Test\.obsidian\plugins\obsidian-multi-tab\main.js`.
+  10. Committed on `commons-adoption` (`dbe64ad`) and pushed to `origin/commons-adoption`.
+
+**Decisions**
+- Kept the 15 original command IDs intact (`add-property-to-selected-tabs`, etc.) rather than modifying identifiers to maintain backward compatibility with existing user hotkeys.
+- Retained `selectTab` and `deselectTab` method names on `MultiTabPlugin` to keep plugin API backwards compatibility.
+
+**Next step**: Phase 3 Plugin 7 — `link-hover-highlight` (see `docs/NEXT-SESSION.md` and `docs/PLUGIN-FINDINGS.md`). Note that the local directory is not a git clone yet.
+
+**User must do**: Reload Obsidian in the `Test` vault (`Ctrl+R` or restart) to load the updated `obsidian-multi-tab` plugin.
+
+---
+
 ## 2026-10-22 - Session 16: Phase 3 – obsidian-incremental-search adoption onto commons
 
 **Done** (obsidian-incremental-search branch `commons-adoption`; commons `main`)
