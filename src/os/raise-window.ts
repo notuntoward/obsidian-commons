@@ -15,6 +15,7 @@
 
 import type { App, WorkspaceLeaf } from 'obsidian';
 import { getAppForLeaf, getMainWindow } from '../internals';
+import { setTimeoutIn } from '../windows';
 
 // ---------------------------------------------------------------------------
 // Internal types for the undocumented Electron surface we probe at runtime
@@ -39,6 +40,8 @@ interface BrowserWindowLike {
     restore?(): void;
     show?(): void;
     focus?(): void;
+    setAlwaysOnTop?(flag: boolean, level?: string): void;
+    moveTop?(): void;
     getNativeWindowHandle?(): { length: number; readBigUInt64LE?: (offset: number) => bigint; readUInt32LE?: (offset: number) => number } | undefined;
 }
 
@@ -203,13 +206,25 @@ function findBrowserWindow(win: Window, remote: RemoteLike): BrowserWindowLike |
     return null;
 }
 
-type ExecFn = (cmd: string, cb?: (err: Error | null, stdout?: string, stderr?: string) => void) => void;
+type ExecCallback = (err: Error | null, stdout?: string, stderr?: string) => void;
 
-function getExec(win: ElectronWindow): ExecFn | null {
+type ExecFileFn = {
+    (file: string, args: string[], cb?: ExecCallback): void;
+    (file: string, args: string[], options: { windowsHide?: boolean }, cb?: ExecCallback): void;
+};
+
+type ExecFn = (cmd: string, cb?: ExecCallback) => void;
+
+interface ChildProcessLike {
+    execFile?: ExecFileFn;
+    exec?: ExecFn;
+}
+
+function getChildProcess(win: ElectronWindow): ChildProcessLike | null {
     if (typeof win.require === 'function') {
         try {
-            const cp = win.require('child_process') as { exec?: ExecFn } | null;
-            if (cp?.exec) return cp.exec;
+            const cp = win.require('child_process') as ChildProcessLike | null;
+            if (cp && (cp.execFile || cp.exec)) return cp;
         } catch {
             // ignore
         }
@@ -217,8 +232,8 @@ function getExec(win: ElectronWindow): ExecFn | null {
     const g = globalThis as unknown as { require?: (mod: string) => unknown };
     if (typeof g.require === 'function') {
         try {
-            const cp = g.require('child_process') as { exec?: ExecFn } | null;
-            if (cp?.exec) return cp.exec;
+            const cp = g.require('child_process') as ChildProcessLike | null;
+            if (cp && (cp.execFile || cp.exec)) return cp;
         } catch {
             // ignore
         }
@@ -226,18 +241,159 @@ function getExec(win: ElectronWindow): ExecFn | null {
     return null;
 }
 
+function toUtf16LeBase64(str: string): string {
+    if (typeof Buffer !== 'undefined') {
+        return Buffer.from(str, 'utf16le').toString('base64');
+    }
+    const bytes: number[] = [];
+    for (let i = 0; i < str.length; i++) {
+        const code = str.charCodeAt(i);
+        bytes.push(code & 0xff, (code >> 8) & 0xff);
+    }
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+    }
+    return typeof btoa === 'function' ? btoa(binary) : '';
+}
+
+function buildWindowsPowerShellScript(nativeHwnd: string, isPopout: boolean): string {
+    const hwndDigits = /^\d+$/.test(nativeHwnd) && nativeHwnd !== '0' ? nativeHwnd : '0';
+    const popoutBool = isPopout ? '$true' : '$false';
+
+    return [
+        "$ProgressPreference = 'SilentlyContinue'",
+        "Add-Type @'",
+        'using System;',
+        'using System.Runtime.InteropServices;',
+        'using System.Text;',
+        'using System.Threading;',
+        '',
+        'public class WinRaise {',
+        '    [DllImport("user32.dll", SetLastError = true)] public static extern IntPtr OpenDesktop(string lpszDesktop, uint dwFlags, bool fInherit, uint dwDesiredAccess);',
+        '    [DllImport("user32.dll", SetLastError = true)] public static extern bool SetThreadDesktop(IntPtr hDesktop);',
+        '    [DllImport("user32.dll", SetLastError = true)] public static extern bool EnumDesktopWindows(IntPtr hDesktop, EnumWindowsProc lpfn, IntPtr lParam);',
+        '    public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);',
+        '    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);',
+        '    [DllImport("user32.dll")] public static extern int GetClassName(IntPtr hWnd, StringBuilder lpString, int nMaxCount);',
+        '    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);',
+        '    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool IsWindow(IntPtr hWnd);',
+        '    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool IsIconic(IntPtr hWnd);',
+        '    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);',
+        '    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);',
+        '    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool SetForegroundWindow(IntPtr hWnd);',
+        '    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool BringWindowToTop(IntPtr hWnd);',
+        '    [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);',
+        '    [DllImport("user32.dll")] public static extern void SwitchToThisWindow(IntPtr hWnd, [MarshalAs(UnmanagedType.Bool)] bool fAltTab);',
+        '    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();',
+        '    [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);',
+        '    [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();',
+        '',
+        '    public static IntPtr FindObsidianHwnd(IntPtr desk) {',
+        '        var pids = new HashSet<uint>();',
+        '        try {',
+        '            foreach (var p in System.Diagnostics.Process.GetProcessesByName("Obsidian")) {',
+        '                pids.Add((uint)p.Id);',
+        '            }',
+        '        } catch {}',
+        '        IntPtr found = IntPtr.Zero;',
+        '        EnumDesktopWindows(desk, (hWnd, lParam) => {',
+        '            uint pid;',
+        '            GetWindowThreadProcessId(hWnd, out pid);',
+        '            if (pids.Contains(pid)) {',
+        '                var sb = new StringBuilder(256);',
+        '                GetClassName(hWnd, sb, 256);',
+        '                if (sb.ToString() == "Chrome_WidgetWin_1") {',
+        '                    found = hWnd;',
+        '                    return false;',
+        '                }',
+        '            }',
+        '            return true;',
+        '        }, IntPtr.Zero);',
+        '        return found;',
+        '    }',
+        '',
+        '    public static bool Raise(long hwndVal, bool isPopout) {',
+        '        bool success = false;',
+        '        Thread t = new Thread(() => {',
+        '            IntPtr desk = OpenDesktop("Default", 0, false, 0x01FF);',
+        '            if (desk != IntPtr.Zero) {',
+        '                SetThreadDesktop(desk);',
+        '            }',
+        '            IntPtr h = IntPtr.Zero;',
+        '            if (hwndVal > 0) {',
+        '                h = new IntPtr(hwndVal);',
+        '                if (!IsWindow(h)) h = IntPtr.Zero;',
+        '            }',
+        '            if (h == IntPtr.Zero && !isPopout) {',
+        '                h = FindObsidianHwnd(desk);',
+        '            }',
+        '            if (h == IntPtr.Zero) return;',
+        '            if (IsIconic(h)) {',
+        '                ShowWindow(h, 9);',
+        '            } else {',
+        '                ShowWindow(h, 5);',
+        '            }',
+        '',
+        '            uint dummy;',
+        '            uint fgThread = GetWindowThreadProcessId(GetForegroundWindow(), out dummy);',
+        '            uint curThread = GetCurrentThreadId();',
+        '            if (fgThread != 0 && fgThread != curThread) {',
+        '                AttachThreadInput(curThread, fgThread, true);',
+        '            }',
+        '',
+        '            SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 3);',
+        '            keybd_event(0x12, 0, 0, UIntPtr.Zero);',
+        '            keybd_event(0x12, 0, 2, UIntPtr.Zero);',
+        '            bool ret = SetForegroundWindow(h);',
+        '            BringWindowToTop(h);',
+        '            SwitchToThisWindow(h, true);',
+        '',
+        '            Thread.Sleep(80);',
+        '            SetWindowPos(h, new IntPtr(-2), 0, 0, 0, 0, 3);',
+        '            SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, 3);',
+        '',
+        '            if (fgThread != 0 && fgThread != curThread) {',
+        '                AttachThreadInput(curThread, fgThread, false);',
+        '            }',
+        '',
+        '            for (int i = 0; i < 15; i++) {',
+        '                if (GetForegroundWindow() == h) {',
+        '                    success = true;',
+        '                    break;',
+        '                }',
+        '                Thread.Sleep(20);',
+        '            }',
+        '            if (ret) success = true;',
+        '        });',
+        '        t.Start();',
+        '        t.Join();',
+        '        return success;',
+        '    }',
+        '}',
+        "'@",
+        '',
+        `$h = ${hwndDigits}L`,
+        `$pop = ${popoutBool}`,
+        'if ([WinRaise]::Raise($h, $pop)) { exit 0 } else { exit 1 }',
+    ].join('\n');
+}
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
+
+const recentRaises = new WeakMap<Window, number>();
 
 /**
  * Bring `win` to the foreground, restoring it from minimized if necessary.
  *
  * Uses Electron's `BrowserWindow` API (via `@electron/remote`) to restore
  * and focus the window, and supplements with OS-level focus/unminimize
- * (Win32 Alt-key bypass / desktop attachment / ShowWindow, macOS osascript,
- * Linux wmctrl/xdotool) to reliably bypass the Windows Foreground Lock when
- * requests arrive while Obsidian is in the background (e.g. from Zotero).
+ * (Windows PowerShell Win32 Alt-key bypass / desktop attachment / ShowWindow,
+ * macOS osascript, Linux wmctrl/xdotool) to reliably bypass the Windows
+ * Foreground Lock when requests arrive while Obsidian is in the background
+ * (e.g. from Zotero).
  *
  * @param win - The native `Window` to raise (typically from `getWindowForLeaf`).
  * @param context - Optional Obsidian `App` or `WorkspaceLeaf` instance used for protocol fallback URI.
@@ -277,6 +433,24 @@ export function raiseWindow(win: Window | null | undefined, context?: App | Work
             if (typeof bw.isMinimized === 'function' && bw.isMinimized()) {
                 bw.restore?.();
             }
+            try {
+                bw.setAlwaysOnTop?.(true);
+                if (typeof win.setTimeout === 'function') {
+                    setTimeoutIn(win, () => {
+                        try {
+                            if (!bw.isDestroyed?.()) {
+                                bw.setAlwaysOnTop?.(false);
+                            }
+                        } catch {
+                            // ignore
+                        }
+                    }, 300);
+                } else {
+                    bw.setAlwaysOnTop?.(false);
+                }
+            } catch {
+                // ignore
+            }
             bw.show?.();
             bw.focus?.();
 
@@ -305,9 +479,16 @@ export function raiseWindow(win: Window | null | undefined, context?: App | Work
     // --- OS-level Foreground Lock bypass ---
     try {
         if (typeof process !== 'undefined' && process.platform) {
+            const lastRaise = recentRaises.get(win) ?? 0;
+            const now = Date.now();
+            if (now - lastRaise < 500) {
+                return;
+            }
+            recentRaises.set(win, now);
+
             const platform = process.platform;
-            const exec = getExec(ew);
-            if (exec) {
+            const cp = getChildProcess(ew);
+            if (cp) {
                 const resolvedApp =
                     app ??
                     (win as { app?: App } | undefined)?.app;
@@ -316,93 +497,65 @@ export function raiseWindow(win: Window | null | undefined, context?: App | Work
                     ? `obsidian://open?vault=${encodeURIComponent(vaultName)}`
                     : 'obsidian://';
 
+                const { exec, execFile } = cp;
+
                 if (platform === 'win32') {
-                    const pyScript = [
-                        'import ctypes, sys',
-                        'u = ctypes.windll.user32',
-                        'k = ctypes.windll.kernel32',
-                        'u.IsWindow.argtypes = [ctypes.c_void_p]',
-                        'u.IsIconic.argtypes = [ctypes.c_void_p]',
-                        'u.ShowWindow.argtypes = [ctypes.c_void_p, ctypes.c_int]',
-                        'u.SetWindowPos.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint]',
-                        'u.SetForegroundWindow.argtypes = [ctypes.c_void_p]',
-                        'u.BringWindowToTop.argtypes = [ctypes.c_void_p]',
-                        'u.SwitchToThisWindow.argtypes = [ctypes.c_void_p, ctypes.c_bool]',
-                        'u.GetForegroundWindow.restype = ctypes.c_void_p',
-                        'd = u.OpenDesktopW("Default", 0, False, 0x01FF)',
-                        'if d: u.SetThreadDesktop(d)',
-                        'obs_hwnd = None',
-                        'if len(sys.argv) > 1 and sys.argv[1].isdigit() and int(sys.argv[1]) != 0:',
-                        ' h = int(sys.argv[1])',
-                        ' if u.IsWindow(h): obs_hwnd = h',
-                        'is_popout = len(sys.argv) > 2 and sys.argv[2] == "1"',
-                        'if not obs_hwnd and not is_popout:',
-                        ' def cb(h, l):',
-                        '  global obs_hwnd',
-                        '  if not u.IsWindowVisible(h) and not u.IsIconic(h): return True',
-                        '  pid = ctypes.c_ulong()',
-                        '  u.GetWindowThreadProcessId(h, ctypes.byref(pid))',
-                        '  hp = k.OpenProcess(0x1000, False, pid.value)',
-                        '  if hp:',
-                        '   n = ctypes.create_unicode_buffer(512)',
-                        '   k.QueryFullProcessImageNameW(hp, 0, n, ctypes.byref(ctypes.c_ulong(512)))',
-                        '   k.CloseHandle(hp)',
-                        '   if n.value.lower().endswith("obsidian.exe"):',
-                        '    c = ctypes.create_unicode_buffer(256)',
-                        '    u.GetClassNameW(h, c, 256)',
-                        '    if c.value == "Chrome_WidgetWin_1":',
-                        '     obs_hwnd = h',
-                        '     return False',
-                        '  return True',
-                        ' u.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(cb), 0)',
-                        'if not obs_hwnd: sys.exit(1)',
-                        'if u.IsIconic(obs_hwnd):',
-                        ' u.ShowWindow(obs_hwnd, 9)',
-                        'else:',
-                        ' u.ShowWindow(obs_hwnd, 5)',
-                        'u.SetWindowPos(obs_hwnd, -1, 0, 0, 0, 0, 3)',
-                        'u.SetWindowPos(obs_hwnd, -2, 0, 0, 0, 0, 3)',
-                        'u.keybd_event(0x12, 0, 0, 0)',
-                        'u.keybd_event(0x12, 0, 2, 0)',
-                        'ret = u.SetForegroundWindow(obs_hwnd)',
-                        'u.BringWindowToTop(obs_hwnd)',
-                        'if not ret: u.SwitchToThisWindow(obs_hwnd, True)',
-                        'sys.exit(0 if u.GetForegroundWindow() == obs_hwnd else 1)',
-                    ].join('\n');
+                    const psScript = buildWindowsPowerShellScript(nativeHwnd, isTargetPopout);
+                    const b64 = toUtf16LeBase64(psScript);
 
-                    const b64 =
-                        typeof Buffer !== 'undefined'
-                            ? Buffer.from(pyScript).toString('base64')
-                            : typeof btoa === 'function'
-                            ? btoa(pyScript)
-                            : '';
-                    const hwndArg =
-                        /^\d+$/.test(nativeHwnd) && nativeHwnd !== '0' ? nativeHwnd : '0';
-                    const popoutArg = isTargetPopout ? '1' : '0';
-
-                    exec(
-                        `python -c "import base64; exec(base64.b64decode('${b64}').decode('utf-8'))" ${hwndArg} ${popoutArg}`,
-                        (err) => {
-                            if (err && !isTargetPopout) {
+                    const onWinError = () => {
+                        if (!isTargetPopout) {
+                            if (execFile) {
+                                execFile('cmd.exe', ['/c', 'start', '""', uri], { windowsHide: true }, () => {});
+                            } else if (exec) {
                                 exec(`start "" "${uri}"`);
                             }
-                        },
-                    );
-                } else if (platform === 'darwin') {
-                    exec('osascript -e \'tell application "Obsidian" to activate\'', (err) => {
-                        if (err && !isTargetPopout) {
-                            exec(`open "${uri}"`);
                         }
-                    });
-                } else if (platform === 'linux') {
-                    exec(
-                        'wmctrl -x -a "obsidian" || xdotool search --class "obsidian" windowactivate',
-                        (err) => {
+                    };
+
+                    if (execFile) {
+                        execFile(
+                            'powershell.exe',
+                            ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', b64],
+                            { windowsHide: true },
+                            (err) => {
+                                if (err) onWinError();
+                            },
+                        );
+                    } else if (exec) {
+                        exec(
+                            `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand ${b64}`,
+                            (err) => {
+                                if (err) onWinError();
+                            },
+                        );
+                    }
+                } else if (platform === 'darwin') {
+                    if (execFile) {
+                        execFile('osascript', ['-e', 'tell application "Obsidian" to activate'], (err) => {
                             if (err && !isTargetPopout) {
-                                exec(`xdg-open "${uri}"`);
+                                if (execFile) execFile('open', [uri], () => {});
+                                else if (exec) exec(`open "${uri}"`);
                             }
-                        },
-                    );
+                        });
+                    } else if (exec) {
+                        exec('osascript -e \'tell application "Obsidian" to activate\'', (err) => {
+                            if (err && !isTargetPopout) {
+                                exec(`open "${uri}"`);
+                            }
+                        });
+                    }
+                } else if (platform === 'linux') {
+                    const linuxCmd =
+                        'wmctrl -x -a "obsidian" || xdotool search --class "obsidian" windowactivate';
+                    if (exec) {
+                        exec(linuxCmd, (err) => {
+                            if (err && !isTargetPopout) {
+                                if (execFile) execFile('xdg-open', [uri], () => {});
+                                else if (exec) exec(`xdg-open "${uri}"`);
+                            }
+                        });
+                    }
                 }
             }
         }

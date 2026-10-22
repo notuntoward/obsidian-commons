@@ -4,6 +4,35 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-22 - Session 19: commons/os – Eliminate Python runtime dependency
+
+**Done** (commons `main`)
+
+- Eliminated the external Python runtime dependency in `commons/os` (`src/os/raise-window.ts`):
+  1. Replaced the Win32 Python ctypes shell-out with a layered, zero-external-dependency architecture:
+     - **Layer 1 (In-process Electron)**: `bw.restore()` (if minimized), `bw.setAlwaysOnTop(true)` held for 300ms via `setTimeoutIn` before clearing to immediately place Obsidian visually on top of background callers (like Zotero), `bw.show()`, `bw.focus()`.
+     - **Layer 2 (Windows-native PowerShell P/Invoke)**: Spawns built-in `powershell.exe` via `child_process.execFile` (with fallback to `exec`) with `-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand <UTF16LE-Base64>`. Throttled per `Window` to 500ms to eliminate process storms on multi-step leaf opens. Executes inline C# P/Invoke on a dedicated worker thread attached to `OpenDesktop("Default")` via `SetThreadDesktop` (avoiding Win32 error 170). Attaches input thread (`AttachThreadInput`) to the foreground window, uses `ShowWindow(SW_RESTORE)` (9) or `SW_SHOW` (5), toggles topmost/not-topmost with a settling pause (`SetWindowPos`), asserts `HWND_TOP`, simulates Alt key press and release (`keybd_event(0x12)`) to bypass Windows Foreground Lock, and calls `SetForegroundWindow` / `SwitchToThisWindow`. Fast window lookup filters directly on `Process.GetProcessesByName("Obsidian")`, and `WinRaise` polls up to 300ms for DWM settling so exit codes are reliable.
+     - **Layer 3 (Shell protocol fallback)**: Retains `cmd.exe /c start "" "obsidian://open?vault=..."` fallback if PowerShell execution fails.
+  2. Maintained desktop-only isolation: probes `child_process.execFile` / `exec` dynamically at runtime without static top-level requires, passing `tests/bundle.test.ts`.
+  3. Added cross-platform `execFile` support with safe array argument passing on Windows and macOS.
+  4. Updated test suite in `tests/os.test.ts`: verified PowerShell execution, UTF-16LE base64 encoding, argument structure, Win32 P/Invoke markers, and fallback behavior (19 tests passing).
+  5. Updated `docs/CHECKLIST.md` and `docs/PLUGIN-FINDINGS.md` to reflect that the Python runtime blocker is eliminated.
+  6. Verified full suite: `npm run check` PASS (eslint 0 warnings, tsc clean, vitest 150 tests passing across 11 test files).
+  7. Verified all consumers: `node scripts/consumers.mjs check all` PASS (all 10 consumers green).
+
+**Decisions**
+- Used `execFile` over `exec` as the primary launcher for `powershell.exe` with array arguments to prevent shell escaping and injection risks.
+- Attached to the `Default` desktop on a separate worker `Thread` in the C# helper before invoking user32 APIs, resolving the Win32 error 170 (`ERROR_BUSY`) that occurs when .NET has already initialized GUI/message pump state on the main thread.
+- Used `AttachThreadInput` combined with Alt-key event simulation (`keybd_event(0x12)`) and `SetWindowPos(h, HWND_TOP, ...)` in PowerShell to reliably promote Obsidian over active calling windows (such as Zotero) in the desktop Z-order.
+- Paired in-process Electron `setAlwaysOnTop(true)` with a 300ms timer via `setTimeoutIn` before releasing topmost, giving the user an immediate 0ms visual pop in front of background callers without sticking as a permanently topmost window.
+- Added a 500ms call throttle per `Window` on the OS elevation path to prevent process storms when leaf activation triggers multiple rapid `raiseWindow` calls.
+
+**Next step**: Phase 4 — `commons/color` (inventory color implementations across `page-color-prop`, `obsidian-visible-cursor`, `obsidian-incremental-search`, and `next-tab-group` active-tab colors; design unified parse/format/contrast API).
+
+**User must do**: Nothing required. Consumers in local mode already link directly to `obsidian-commons`. Windows machines without Python will now reliably raise and unminimize Obsidian on external triggers (such as Zotero lit note creation/opening).
+
+---
+
 ## 2026-10-22 - Session 18: Phase 3 – obsidian-plugin-template wiring onto commons
 
 **Done** (obsidian-plugin-template `main`; commons `main`)

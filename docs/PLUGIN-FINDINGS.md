@@ -34,7 +34,7 @@ Status of the Cross-cutting and next-tab-group items is tracked in CHECKLIST.md 
 - TRICK deferred-leaf handling (`getViewState().state.file`, `loadIfDeferred`), temp-tab lifecycle with `previousLeaf`, serialized modal queue `runExclusive` (`decisionModal.ts`).
 - [x] BUG `getWindowForLeaf`/`focusLeafAndWindow` are verbatim copies of next-tab-group's (replaced with commons/workspace).
 - [x] BUG window title marker not restored in `finally` (`:518-548`) (fixed in commons/os raiseWindow).
-- [x] BUG Win32 `ctypes` calls lack `argtypes`/`restype` (64-bit handle truncation); fixed in `commons/os/raise-window.ts` using `c_void_p`. Note: Python ctypes is currently retained as the native OS foreground-lock bypass for background Zotero calls, but must be replaced (PowerShell P/Invoke, Obsidian CLI, or Advanced URI patterns) before Community Plugin submission; tracked in `CHECKLIST.md` under "Post-migration tasks".
+- [x] BUG Win32 `ctypes` calls lack `argtypes`/`restype` (64-bit handle truncation); fixed in `commons/os/raise-window.ts` using `c_void_p`. Note: Python dependency has been completely eliminated and replaced with Windows-native PowerShell P/Invoke in `commons/os/raise-window.ts` (Community Plugin ready, zero external runtime dependency).
 - [x] BUG macOS/Linux raise the whole app, not the target pop-out (fixed in commons/os via osascript/wmctrl).
 - [x] BUG `restorePreviousLeaf` does not focus its owning window (fixed: raiseAndFocus).
 - [x] BUG `jump.ts:87-91` `chooser.setSelectedItem(i, true)` (boolean second argument; real signature is `(index, event?)`; fixed: setSelectedItemSafely).

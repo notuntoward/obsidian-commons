@@ -319,14 +319,66 @@ describe('raiseWindow', () => {
     // OS-level Foreground Lock bypass via child_process
     // -----------------------------------------------------------------------
 
-    it('on win32 executes python ctypes script with native HWND and falls back to start URI', () => {
-        const mockExec = vi.fn((_cmd: string, cb?: any) => {
-            if (cb) cb(new Error('python failed'));
+    it('on win32 executes powershell with encoded command and native HWND and falls back to start URI', () => {
+        const mockExecFile = vi.fn((_file: string, _args: string[], _opts?: any, cb?: any) => {
+            if (typeof _opts === 'function') _opts(new Error('powershell failed'));
+            else if (cb) cb(new Error('powershell failed'));
         });
         const bw = makeBrowserWin({
             getNativeWindowHandle: vi.fn(() => {
                 const b = Buffer.alloc(8);
                 b.writeBigUInt64LE(BigInt(0x12345), 0);
+                return b;
+            }),
+        });
+        const remote = { getCurrentWindow: vi.fn(() => bw) };
+        const win = makeWin({
+            require: vi.fn((mod: string) => {
+                if (mod === '@electron/remote') return remote;
+                if (mod === 'child_process') return { execFile: mockExecFile };
+                throw new Error('not found');
+            }),
+        });
+
+        const origPlatform = process.platform;
+        Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+        try {
+            const mockApp = { vault: { getName: () => 'TestVault' } };
+            raiseWindow(win, mockApp as unknown as App);
+
+            expect(mockExecFile).toHaveBeenCalledTimes(2);
+            expect(mockExecFile.mock.calls[0][0]).toBe('powershell.exe');
+            const args = mockExecFile.mock.calls[0][1];
+            expect(args).toContain('-NoProfile');
+            expect(args).toContain('-NonInteractive');
+            expect(args).toContain('-WindowStyle');
+            expect(args).toContain('Hidden');
+            expect(args).toContain('-EncodedCommand');
+            const encIdx = args.indexOf('-EncodedCommand');
+            const b64 = args[encIdx + 1];
+            const decoded = Buffer.from(b64, 'base64').toString('utf16le');
+            expect(decoded).toContain('74565L'); // 0x12345 in decimal
+            expect(decoded).toContain('keybd_event(0x12');
+            expect(decoded).toContain('SetForegroundWindow');
+            expect(decoded).toContain('SetWindowPos');
+            expect(decoded).not.toContain('python');
+
+            // Fallback command:
+            expect(mockExecFile.mock.calls[1][0]).toBe('cmd.exe');
+            expect(mockExecFile.mock.calls[1][1]).toEqual(['/c', 'start', '""', 'obsidian://open?vault=TestVault']);
+        } finally {
+            Object.defineProperty(process, 'platform', { value: origPlatform, configurable: true });
+        }
+    });
+
+    it('on win32 falls back to exec when execFile is not available', () => {
+        const mockExec = vi.fn((_cmd: string, cb?: any) => {
+            if (cb) cb(new Error('powershell failed'));
+        });
+        const bw = makeBrowserWin({
+            getNativeWindowHandle: vi.fn(() => {
+                const b = Buffer.alloc(4);
+                b.writeUInt32LE(0x9999, 0);
                 return b;
             }),
         });
@@ -342,13 +394,13 @@ describe('raiseWindow', () => {
         const origPlatform = process.platform;
         Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
         try {
-            const mockApp = { vault: { getName: () => 'TestVault' } };
+            const mockApp = { vault: { getName: () => 'FallbackVault' } };
             raiseWindow(win, mockApp as unknown as App);
 
             expect(mockExec).toHaveBeenCalledTimes(2);
-            expect(mockExec.mock.calls[0][0]).toContain('python -c');
-            expect(mockExec.mock.calls[0][0]).toContain('74565'); // 0x12345 in decimal
-            expect(mockExec.mock.calls[1][0]).toContain('start "" "obsidian://open?vault=TestVault"');
+            expect(mockExec.mock.calls[0][0]).toContain('powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand');
+            expect(mockExec.mock.calls[0][0]).not.toContain('python');
+            expect(mockExec.mock.calls[1][0]).toContain('start "" "obsidian://open?vault=FallbackVault"');
         } finally {
             Object.defineProperty(process, 'platform', { value: origPlatform, configurable: true });
         }
