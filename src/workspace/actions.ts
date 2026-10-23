@@ -1,6 +1,7 @@
-import type { App, Editor, OpenViewState, PaneType, TFile, WorkspaceLeaf } from 'obsidian';
+import type { App, Editor, OpenViewState, PaneType, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian';
 import {
     getActiveWindow,
+    getFileExplorerPlugin,
     getGroupChildren,
     getLeafFileKey,
     getMainWindow,
@@ -28,7 +29,13 @@ export interface FocusOptions {
 export function focusLeafAndWindow(app: App, leaf: WorkspaceLeaf, options: FocusOptions = {}): void {
     if (isLeafDetached(leaf)) return;
     const target = getWindowForLeaf(leaf);
-    app.workspace.setActiveLeaf(leaf, { focus: true });
+    try {
+        if (typeof app?.workspace?.setActiveLeaf === 'function') {
+            app.workspace.setActiveLeaf(leaf, { focus: true });
+        }
+    } catch {
+        // leaf could not be activated
+    }
     if (!target || target.closed) return;
     if (target !== getActiveWindow()) {
         try {
@@ -275,3 +282,58 @@ export function neighborInTabStrip<T>(
     }
     return null;
 }
+
+/**
+ * Reveals a file or folder in Obsidian's native File Explorer sidebar,
+ * focusing its leaf and window. Supports both native core plugin reveal
+ * and leaf-view fallback across multi-window configurations.
+ * Returns true if a reveal method was found and called, false otherwise.
+ */
+export function revealInFileExplorer(
+    app: App,
+    target: TAbstractFile,
+    options: FocusOptions & { preferredLeaf?: WorkspaceLeaf | null } = {},
+): boolean {
+    if (!target) return false;
+
+    const modalWin = options.preferredLeaf ? getWindowForLeaf(options.preferredLeaf) : undefined;
+    const fileExplorerLeaves = app.workspace?.getLeavesOfType?.('file-explorer') ?? [];
+    const fileExplorerLeaf =
+        options.preferredLeaf ??
+        (modalWin
+            ? fileExplorerLeaves.find((leaf) => !isLeafDetached(leaf) && getWindowForLeaf(leaf) === modalWin)
+            : undefined) ??
+        fileExplorerLeaves.find((leaf) => !isLeafDetached(leaf)) ??
+        fileExplorerLeaves[0];
+
+    const plugin = getFileExplorerPlugin(app)?.instance;
+    const pluginReveal =
+        typeof plugin?.revealInFolder === 'function' ? plugin.revealInFolder.bind(plugin) : undefined;
+    const viewReveal =
+        typeof (fileExplorerLeaf?.view as { revealInFolder?: (f: unknown) => void } | undefined)?.revealInFolder ===
+        'function'
+            ? (fileExplorerLeaf!.view as unknown as { revealInFolder: (f: unknown) => void }).revealInFolder.bind(
+                  fileExplorerLeaf!.view,
+              )
+            : undefined;
+
+    const revealFn = pluginReveal ?? viewReveal;
+    if (!revealFn) return false;
+
+    if (fileExplorerLeaf) {
+        focusLeafAndWindow(app, fileExplorerLeaf, options);
+        try {
+            (app.workspace as unknown as { revealLeaf?: (leaf: unknown) => void }).revealLeaf?.(fileExplorerLeaf);
+        } catch {
+            // best-effort leaf reveal
+        }
+    }
+
+    try {
+        void revealFn(target);
+        return true;
+    } catch {
+        return false;
+    }
+}
+

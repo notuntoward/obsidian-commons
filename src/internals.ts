@@ -260,3 +260,24 @@ export function getGroupRect(
     }
     return null;
 }
+
+export interface FileExplorerPluginInternal {
+    instance?: {
+        revealInFolder?: (file: unknown) => void | Promise<void>;
+    };
+}
+
+/** Access Obsidian's internal core file-explorer plugin, or undefined when missing/inaccessible. */
+export function getFileExplorerPlugin(app: App): FileExplorerPluginInternal | undefined {
+    try {
+        const internal = (
+            app as unknown as {
+                internalPlugins?: { getPluginById?: (id: string) => FileExplorerPluginInternal | null };
+            }
+        ).internalPlugins;
+        return internal?.getPluginById?.('file-explorer') ?? undefined;
+    } catch {
+        return undefined;
+    }
+}
+

@@ -4,6 +4,38 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-22 - Session 20: Fix File Palette Native File Explorer Navigation (:) and add commons/workspace revealInFileExplorer
+
+**Done** (commons `main`; obsidian-file-palette `commons-adoption`)
+
+- Fixed the file palette native file explorer reveal bug where typing `:` on a vault file or folder yielded the error toast `"The obsidian file navigator is not available"`:
+  1. Root cause identified: In real Obsidian, `fileExplorerLeaf.view.revealInFolder` is `undefined` when the leaf view is unrevealed, deferred, or collapsed. The actual native reveal mechanism used by Obsidian's own commands (`file-explorer:reveal-active-file`) is `app.internalPlugins.getPluginById('file-explorer').instance.revealInFolder(target)`. In `file-palette`, a synchronous check on `fileExplorerView?.revealInFolder` aborted immediately with an error toast before any reveal could happen.
+  2. Implemented `revealInFileExplorer` and internal plugin helper `getFileExplorerPlugin` in `obsidian-commons`:
+     - Added `getFileExplorerPlugin(app)` in `src/internals.ts` under private field access rules, safely resolving `app.internalPlugins.getPluginById('file-explorer')`.
+     - Added `revealInFileExplorer(app, target, options)` in `src/workspace/actions.ts`: prefers `getFileExplorerPlugin(app).instance.revealInFolder` with fallback to `leaf.view.revealInFolder`, focuses the leaf and its window, and triggers `workspace.revealLeaf`.
+     - Hardened `focusLeafAndWindow` to defensively check `typeof app?.workspace?.setActiveLeaf === 'function'` with try/catch, upholding its contract to never throw.
+     - Added `/\.internalPlugins\b/` to the forbidden patterns in `tests/guardrails.test.ts`.
+     - Added 4 unit tests in `tests/workspace.test.ts` covering internal plugin reveal when view method is missing, view fallback, window/leaf focus, and invalid target handling.
+  3. Adopted `revealInFileExplorer` in `obsidian-file-palette` (`src/main.ts`):
+     - Updated operator `:` handling to call `revealInFileExplorer(this.app, target, { preferredLeaf: fileExplorerLeaf })`.
+     - Added a regression unit test in `tests/commonsAdoption.test.ts` testing the exact failure scenario: `leaf.view.revealInFolder` is undefined, but `internalPlugins` is present; verified that the regression test failed against the unpatched code and passes cleanly now.
+  4. Verified full checks across both repositories:
+     - `obsidian-commons`: `npm run check` PASS (lint 0 warnings, tsc clean, 154 tests passing across 11 test files).
+     - `obsidian-file-palette`: `node scripts/consumers.mjs check obsidian-file-palette` PASS (lint 0 warnings, tsc clean, production bundle clean), `npm test` PASS (134 tests passing across 2 test files).
+     - Verified runtime artifact at `C:\Users\scott\obsidian\Main\.obsidian\plugins\file-palette\main.js` via vault junction (matching SHA-256 `45b63799d71ec050a17865986020a81f58f133dd4d8c4acef518c2a3dad21fec`).
+     - Verified `obsidian-steady-links`: `node scripts/consumers.mjs check obsidian-steady-links` PASS.
+
+**Decisions**
+- Kept `revealInFileExplorer` synchronous-first so it can be called seamlessly from keyboard event handlers and unit test harnesses while dispatching Obsidian's native async reveal.
+- Retained leaf view `revealInFolder` fallback so existing unit test mocks that do not stub `internalPlugins` remain fully supported without churn.
+- Added `focusLeafAndWindow` and `revealLeaf` ahead of `revealInFileExplorer` in `file-palette` to preserve multi-window focus transfer when the file palette is opened in a pop-out window.
+
+**Next step**: Phase 4 — `commons/color` (continue color migration).
+
+**User must do**: Reload Obsidian (`Ctrl+R` or restart) to load the updated `file-palette` plugin. Typing `:` in File palette on any vault file or folder will now smoothly open and highlight the item in Obsidian's native file explorer sidebar.
+
+---
+
 ## 2026-10-22 - Session 19: commons/os – Eliminate Python runtime dependency
 
 **Done** (commons `main`)

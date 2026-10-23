@@ -19,10 +19,12 @@ export {
     getActiveLeafInFocusedWindow,
     neighborInTabStrip,
     openFileInLeaf,
+    revealInFileExplorer,
     type FocusOptions,
     type OpenFileOptions,
 } from './actions';
 export {
+    getFileExplorerPlugin,
     getGroupChildren,
     getGroupRect,
     getLeafFileKey,

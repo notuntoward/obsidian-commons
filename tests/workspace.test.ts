@@ -17,6 +17,7 @@ import {
     isSidebarLeaf,
     neighborInTabStrip,
     openFileInLeaf,
+    revealInFileExplorer,
 } from '../src/workspace';
 import { forEachWindow, setTimeoutIn, ownerWindow } from '../src/windows';
 
@@ -217,6 +218,63 @@ describe('actions', () => {
         expect(neighborInTabStrip(items, get, b, -1)).toBe(a);
         expect(neighborInTabStrip(items, get, c, 1)).toBe(a);
         expect(neighborInTabStrip([a, c], get, a, 1)).toBe(c);
+    });
+
+    describe('revealInFileExplorer', () => {
+        it('reveals via internalPlugins when leaf.view.revealInFolder is missing', () => {
+            const leaf = fw.addLeaf(fw.addGroup(fw.main), 'test.md');
+            (leaf as any).view = { getViewType: () => 'file-explorer' }; // no revealInFolder on view
+            const internalReveal = vi.fn();
+            (fw.app as any).internalPlugins = {
+                getPluginById: (id: string) => (id === 'file-explorer' ? { instance: { revealInFolder: internalReveal } } : null),
+            };
+            (fw.workspace as any).getLeavesOfType = vi.fn((type: string) => (type === 'file-explorer' ? [leaf] : []));
+
+            const targetFile = { path: 'folder/note.md', name: 'note.md' } as any;
+            const res = revealInFileExplorer(asApp(fw), targetFile);
+
+            expect(res).toBe(true);
+            expect(internalReveal).toHaveBeenCalledWith(targetFile);
+        });
+
+        it('falls back to leaf.view.revealInFolder when internalPlugins is unavailable', () => {
+            const leaf = fw.addLeaf(fw.addGroup(fw.main), 'test.md');
+            const viewReveal = vi.fn();
+            (leaf as any).view = { getViewType: () => 'file-explorer', revealInFolder: viewReveal };
+            delete (fw.app as any).internalPlugins;
+            (fw.workspace as any).getLeavesOfType = vi.fn((type: string) => (type === 'file-explorer' ? [leaf] : []));
+
+            const targetFile = { path: 'folder/note.md', name: 'note.md' } as any;
+            const res = revealInFileExplorer(asApp(fw), targetFile);
+
+            expect(res).toBe(true);
+            expect(viewReveal).toHaveBeenCalledWith(targetFile);
+        });
+
+        it('focuses the file-explorer leaf and window upon revealing', () => {
+            const pop = fw.addPopout();
+            const leaf = fw.addLeaf(fw.addGroup(pop), 'test.md');
+            const internalReveal = vi.fn();
+            (fw.app as any).internalPlugins = {
+                getPluginById: (id: string) => (id === 'file-explorer' ? { instance: { revealInFolder: internalReveal } } : null),
+            };
+            (fw.workspace as any).getLeavesOfType = vi.fn((type: string) => (type === 'file-explorer' ? [leaf] : []));
+
+            const targetFile = { path: 'note.md' } as any;
+            const raiseWindow = vi.fn();
+            revealInFileExplorer(asApp(fw), targetFile, { raiseWindow });
+
+            expect(internalReveal).toHaveBeenCalledWith(targetFile);
+            expect(fw.workspace.activeLeaf).toBe(leaf);
+            expect(raiseWindow).toHaveBeenCalledWith(pop.win, leaf);
+        });
+
+        it('returns false when no reveal mechanism is found or target is invalid', () => {
+            delete (fw.app as any).internalPlugins;
+            (fw.workspace as any).getLeavesOfType = vi.fn(() => []);
+            expect(revealInFileExplorer(asApp(fw), { path: 'note.md' } as any)).toBe(false);
+            expect(revealInFileExplorer(asApp(fw), null as any)).toBe(false);
+        });
     });
 });
 

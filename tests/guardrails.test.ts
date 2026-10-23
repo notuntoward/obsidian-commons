@@ -42,6 +42,7 @@ describe('commons guardrails', () => {
             /\.winType\b/,
             /\.children\b/,
             /\.getContainer\b/,
+            /\.internalPlugins\b/,
         ];
         const offenders = library
             .filter((f) => f.rel !== 'internals.ts')
