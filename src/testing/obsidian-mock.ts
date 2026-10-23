@@ -415,11 +415,14 @@ export class MockApp {
         getMarkdownFiles: () => [] as MockTFile[],
     };
     metadataCache = {
-        caches: new Map<unknown, { frontmatter?: Record<string, unknown> }>(),
+        caches: new Map<unknown, { frontmatter?: Record<string, unknown>; tags?: Array<{ tag?: string }> }>(),
         getFileCache(file: unknown) {
             return this.caches.get(file) ?? null;
         },
-        setFileCache(file: unknown, cache: { frontmatter?: Record<string, unknown> }) {
+        setFileCache(
+            file: unknown,
+            cache: { frontmatter?: Record<string, unknown>; tags?: Array<{ tag?: string }> },
+        ) {
             this.caches.set(file, cache);
         },
     };
@@ -719,6 +722,39 @@ export class MockNotice {
 }
 export const Notice = MockNotice;
 
+export class MockAbstractInputSuggest<T> {
+    static instances: MockAbstractInputSuggest<any>[] = [];
+    private selectCallback: ((value: T, evt: MouseEvent | KeyboardEvent) => any) | null = null;
+
+    constructor(public app: any, public inputEl: HTMLInputElement) {
+        MockAbstractInputSuggest.instances.push(this as MockAbstractInputSuggest<unknown>);
+    }
+
+    onSelect(callback: (value: T, evt: MouseEvent | KeyboardEvent) => any): this {
+        this.selectCallback = callback;
+        return this;
+    }
+
+    protected getSuggestions(_query: string): T[] {
+        return [];
+    }
+
+    suggestions(query = this.inputEl.value): T[] {
+        return this.getSuggestions(query);
+    }
+
+    renderSuggestion(_value: T, _element: HTMLElement): void {}
+
+    selectSuggestion(value: T, evt: MouseEvent | KeyboardEvent): void {
+        this.selectCallback?.(value, evt);
+    }
+
+    select(value: T): void {
+        this.selectSuggestion(value, new KeyboardEvent('keydown'));
+    }
+
+    close(): void {}
+}
 export class MockFuzzySuggestModal<T> extends MockSuggestModal<T> {}
 
 // Export aliases so that `import { Plugin, Modal, ... } from 'obsidian'` works.
@@ -730,6 +766,7 @@ export const Setting = MockSetting;
 export const WorkspaceLeaf = MockWorkspaceLeaf;
 export const SuggestModal = MockSuggestModal;
 export const FuzzySuggestModal = MockFuzzySuggestModal;
+export const AbstractInputSuggest = MockAbstractInputSuggest;
 export const TFile = MockTFile;
 export const TFolder = MockTFolder;
 
@@ -739,6 +776,35 @@ export type TFile = MockTFile;
 export type TFolder = MockTFolder;
 export type WorkspaceParent = MockWorkspaceParent;
 export type WorkspaceContainer = MockWorkspaceContainer;
+
+export function getAllTags(
+    cache: { frontmatter?: Record<string, unknown>; tags?: Array<{ tag?: string }> } | null | undefined,
+): string[] | null {
+    if (!cache) return null;
+    const tags = new Set<string>();
+    const addTag = (value: unknown) => {
+        if (typeof value !== 'string') return;
+        for (const part of value.split(',')) {
+            const trimmed = part.trim();
+            if (trimmed) tags.add(trimmed.startsWith('#') ? trimmed : `#${trimmed}`);
+        }
+    };
+
+    for (const item of cache.tags ?? []) {
+        addTag(item.tag);
+    }
+    const frontmatter = cache.frontmatter ?? {};
+    for (const key of ['tags', 'tag']) {
+        const value = frontmatter[key];
+        if (Array.isArray(value)) {
+            for (const item of value) addTag(item);
+        } else {
+            addTag(value);
+        }
+    }
+
+    return tags.size > 0 ? [...tags] : null;
+}
 
 export function setIcon(el: HTMLElement, iconId: string): void {
     el.setAttribute('data-icon', iconId);

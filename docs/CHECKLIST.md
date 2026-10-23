@@ -112,6 +112,17 @@ Source-checked 2026-10-20. Items marked done are verified; open items are the wo
 - [x] Fix: page-color-prop theme-switch and `showPicker` restore in `finally`
 - [x] Fix: page-color-prop deferred metadata false-negative cache poisoning & `metadataCache` resolved re-indexing
 
+## Phase 4b - commons/properties
+
+- [x] Add a public vault metadata catalog for property names, observed value kinds, scalar/list suggestions, and tags
+- [x] Add a compact accessible picker supporting single values, multi-value chips, fuzzy suggestions, custom values, and normalization
+- [x] Test mixed scalar/list/object metadata, tag normalization, caller-scoped scans, picker selection/removal, single mode, and custom-value policy
+- [x] Reset multi-value chip remove buttons against Obsidian Settings button styles, with compact hit targets and visible keyboard focus
+- [x] Adopt `commons/properties` in `obsidian-file-palette` for search-property settings (chips replace comma-separated input; persisted values remain a string array)
+- [ ] Adopt property-name and value pickers in `page-color-prop`, `obsidian-property-porter`, and `obsidian-multi-tab`
+- [ ] Evaluate `obsidian-perplexity-saver`'s simple AI-generated tag setting as a small follow-on adoption
+- [ ] Run each attached consumer's full checks and manual Obsidian checks after adoption
+
 ## Phase 5 - release and guard
 
 - [ ] Real-Obsidian smoke test for popouts

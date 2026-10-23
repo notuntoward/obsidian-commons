@@ -1,0 +1,224 @@
+import { describe, expect, it, vi } from 'vitest';
+import { collectVaultMetadata, getPropertySuggestions, normalizeTag, ValuePicker } from '../src/properties';
+import { MockAbstractInputSuggest, MockApp, MockTFile } from '../src/testing/obsidian-mock';
+
+describe('vault metadata catalog', () => {
+    it('collects properties, scalar and list values, and vault tags', () => {
+        const app = new MockApp();
+        const file = new MockTFile('Notes/example.md');
+        app.vault.getMarkdownFiles = () => [file];
+        app.metadataCache.setFileCache(file, {
+            frontmatter: {
+                title: 'Example',
+                tags: ['#project', 'research'],
+                category: ['notes', 'reference'],
+                priority: 2,
+                archived: false,
+                metadata: { nested: true },
+                position: { start: 0, end: 1 },
+            },
+            tags: [{ tag: '#inline-tag' }],
+        });
+
+        const catalog = collectVaultMetadata(app as any);
+
+        expect(catalog.properties.find(({ name }) => name === 'title')).toMatchObject({
+            name: 'title',
+            kinds: ['string'],
+            values: ['Example'],
+        });
+        expect(catalog.properties.find(({ name }) => name === 'category')).toMatchObject({
+            name: 'category',
+            kinds: ['string-list'],
+            values: ['notes', 'reference'],
+        });
+        expect(catalog.properties.find(({ name }) => name === 'priority')).toMatchObject({
+            kinds: ['number'],
+            values: ['2'],
+        });
+        expect(catalog.properties.find(({ name }) => name === 'archived')).toMatchObject({
+            kinds: ['boolean'],
+            values: ['false'],
+        });
+        expect(catalog.properties.find(({ name }) => name === 'metadata')).toMatchObject({
+            kinds: ['object'],
+            values: [],
+        });
+        expect(catalog.properties.some(({ name }) => name === 'position')).toBe(false);
+        expect(catalog.tags).toEqual(['inline-tag', 'project', 'research']);
+        expect(getPropertySuggestions(catalog, 'tags')).toEqual(catalog.tags);
+        expect(getPropertySuggestions(catalog, 'title')).toEqual(['Example']);
+    });
+
+    it('aggregates mixed observed types and values without coercing objects', () => {
+        const app = new MockApp();
+        const first = new MockTFile('first.md');
+        const second = new MockTFile('second.md');
+        app.vault.getMarkdownFiles = () => [first, second];
+        app.metadataCache.setFileCache(first, {
+            frontmatter: { status: 'ready', labels: ['one', 'two'] },
+        });
+        app.metadataCache.setFileCache(second, {
+            frontmatter: { status: 3, labels: ['three', 4] },
+        });
+
+        const catalog = collectVaultMetadata(app as any);
+
+        expect(catalog.properties.find(({ name }) => name === 'status')).toMatchObject({
+            kinds: ['string', 'number'],
+            values: ['3', 'ready'],
+        });
+        expect(catalog.properties.find(({ name }) => name === 'labels')).toMatchObject({
+            kinds: ['string-list', 'list'],
+            values: ['4', 'one', 'three', 'two'],
+        });
+    });
+
+    it('can collect metadata from a caller-provided file scope', () => {
+        const app = new MockApp();
+        const visible = new MockTFile('visible.md');
+        const elsewhere = new MockTFile('elsewhere.md');
+        app.vault.getMarkdownFiles = () => [visible, elsewhere];
+        app.metadataCache.setFileCache(visible, { frontmatter: { selected: 'yes' } });
+        app.metadataCache.setFileCache(elsewhere, { frontmatter: { hidden: 'no' } });
+
+        expect(
+            collectVaultMetadata(app as any, [visible as any]).properties.map(({ name }) => name),
+        ).toEqual(['selected']);
+    });
+
+    it('normalizes the leading hash from tag values', () => {
+        expect(normalizeTag('  ##topic/subtopic  ')).toBe('topic/subtopic');
+        expect(normalizeTag('  ')).toBe('');
+    });
+});
+
+describe('ValuePicker', () => {
+    it('keeps chip remove controls compact inside Obsidian settings styles', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        container.className = 'setting-item-control';
+        const themeStyle = document.createElement('style');
+        themeStyle.textContent = `
+            .setting-item-control button {
+                min-width: 2.5rem;
+                min-height: 2.5rem;
+                padding: 0.5rem 1rem;
+                background: white;
+            }
+        `;
+        document.head.appendChild(themeStyle);
+        document.body.appendChild(container);
+
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: [],
+            value: ['tags'],
+        });
+        const removeButton = picker.rootEl.querySelector<HTMLButtonElement>(
+            'button[aria-label="Remove tags"]',
+        );
+        const computed = container.ownerDocument.defaultView!.getComputedStyle(removeButton!);
+
+        expect(computed.minWidth).toBe('0px');
+        expect(computed.minHeight).toBe('0px');
+        expect(computed.padding).toBe('0px');
+        expect(computed.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+
+        picker.destroy();
+        container.remove();
+        themeStyle.remove();
+    });
+    it('uses Obsidian suggestions for property values and multi-value chips', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const onChange = vi.fn();
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: ['status', 'tags'],
+            value: ['title'],
+            onChange,
+        });
+        const input = picker.inputEl;
+        const suggest = MockAbstractInputSuggest.instances.at(-1)!;
+
+        input.value = 'tag';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        const tagOption = suggest
+            .suggestions()
+            .find((option) => option.kind === 'suggestion' && option.value === 'tags');
+        expect(tagOption).toBeDefined();
+        suggest.select(tagOption!);
+        expect(picker.getValue()).toEqual(['title', 'tags']);
+        expect(onChange).toHaveBeenLastCalledWith(['title', 'tags']);
+
+        const remove = picker.rootEl.querySelector<HTMLButtonElement>(
+            'button[aria-label="Remove title"]',
+        );
+        remove!.click();
+        expect(picker.getValue()).toEqual(['tags']);
+
+        input.value = 'custom-field';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        const createOption = suggest.suggestions().find((option) => option.kind === 'create');
+        expect(createOption?.value).toBe('custom-field');
+        suggest.select(createOption!);
+        expect(picker.getValue()).toEqual(['tags', 'custom-field']);
+        picker.destroy();
+        expect(container.childElementCount).toBe(0);
+    });
+
+    it('supports a single value without rendering chips', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const onChange = vi.fn();
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: ['completed', 'urgent'],
+            value: 'completed',
+            multiple: false,
+            onChange,
+        });
+
+        expect(picker.getValue()).toEqual(['completed']);
+        expect(picker.rootEl.querySelector<HTMLElement>('[data-selected-values]')?.hidden).toBe(true);
+
+        const input = picker.inputEl;
+        input.value = 'urgent';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(picker.getValue()).toEqual(['urgent']);
+        expect(onChange).toHaveBeenLastCalledWith(['urgent']);
+    });
+
+    it('does not offer custom values when custom values are disabled', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: ['existing'],
+            allowCustom: false,
+        });
+        const input = picker.inputEl;
+        const suggest = MockAbstractInputSuggest.instances.at(-1)!;
+
+        input.value = 'new';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(suggest.suggestions()).toEqual([]);
+        expect(picker.getValue()).toEqual([]);
+    });
+
+    it('requires a suggested value in single mode when custom values are disabled', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: ['urgent'],
+            multiple: false,
+            allowCustom: false,
+        });
+        const input = picker.inputEl;
+
+        input.value = 'custom';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(picker.getValue()).toEqual([]);
+
+        input.value = 'URGENT';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(picker.getValue()).toEqual(['urgent']);
+    });
+});

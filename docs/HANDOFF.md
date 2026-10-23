@@ -4,6 +4,109 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-22 - Session 23: Fix property picker chip styling in Obsidian settings
+
+**Done** (commons `main`; rebuilt `obsidian-file-palette`)
+
+- Fixed the remove button styles in `commons/properties` so Obsidian's generic
+  Settings button rules no longer inflate each chip or paint a white bar behind
+  its ×. The shared control now resets button dimensions, padding, background,
+  and appearance while retaining a visible keyboard-focus outline.
+- Added a regression test that reproduces the Settings button selector and checks
+  computed remove-button sizing/background. Confirmed it failed before the style
+  change and passes afterward.
+- Rebuilt file-palette in its existing repo checkout, which remains the target of
+  the Main vault plugin junction. No vault links changed.
+
+**Checks**: commons `npm run check` PASS (163 tests); file-palette
+`npm run build` PASS; `npm run test:run` PASS (134 tests);
+`node scripts/consumers.mjs check obsidian-file-palette` PASS. Confirmed the
+built bundle includes `commons-property-picker` and matches the junction target's
+SHA-256. `git diff --check` PASS.
+
+**Next step**: Reload the Main vault and confirm the chips are compact and each
+remove × has no opaque background. Continue with `page-color-prop` only after
+confirming which existing checkout is its live build source.
+
+**User must do**: Reload the Main vault to see the refreshed file-palette bundle.
+
+---
+## 2026-10-22 - Session 22: Adopt commons property picker in file palette
+
+**Done** (commons `main`; `obsidian-file-palette` `commons-adoption`)
+
+- Replaced file palette's comma-separated search-property textbox with
+  `commons/properties` `ValuePicker`; selections remain persisted as `string[]`.
+- Property suggestions come from a vault metadata snapshot when settings render,
+  are limited to observed string/string-list properties, and allow custom names.
+- The shared picker uses Obsidian's public `AbstractInputSuggest` for its native
+  suggestion behavior; plugin settings continue to own persistence and policy.
+- Updated file-palette tests to exercise chips, observed suggestions, custom
+  values, and existing property-search behavior.
+- Updated the architecture guide, adoption checklist, and consumer findings.
+
+**Checks**: `obsidian-file-palette` `npm run build` PASS; `npm run test:run` PASS
+(134 tests). `obsidian-commons` `npm run check` PASS (lint, typecheck, 162 tests).
+Built from the existing repo checkout that is the Main vault plugin junction's
+target; the vault link itself was not changed. Manual Obsidian smoke testing is
+still pending.
+
+**Decisions**
+
+- Keep the picker generic and use only Obsidian's public suggestion API rather
+  than coupling commons to private Properties-view UI internals.
+- Keep file palette's existing string-array setting schema and restrict only
+  catalog suggestions; typed custom property names remain available.
+
+**Next step**: Ask which `page-color-prop` checkout is live before building there,
+then consider its property/value mapping controls. Do not change any vault links.
+
+**User must do**: Reload the Main vault to smoke-test search-property selection,
+custom property entry, and persistence in the Search settings group.
+
+---
+## 2026-10-22 - Session 21: Add commons/properties metadata catalog and picker
+
+**Done** (commons only; consumer repositories were audited read-only)
+
+- Added `commons/properties` with:
+  - A vault metadata catalog of frontmatter property names, observed value
+    kinds, scalar/list value suggestions, and normalized vault tags.
+  - Helpers for property-value suggestions and tag normalization.
+  - A compact, theme-aware `ValuePicker` for single values or multi-value chips,
+    including fuzzy suggestions, keyboard support, custom-value policy, and
+    caller-supplied normalization.
+- Exported the sub-path in `package.json` and added coverage for catalog
+  aggregation, mixed property kinds, file-scoped scans, tags, and picker behavior.
+- Audited property/tag UI consumers and recorded the findings in
+  `PLUGIN-FINDINGS.md`: first adopters should be `obsidian-file-palette`,
+  `page-color-prop`, `obsidian-property-porter`, and `obsidian-multi-tab`;
+  `obsidian-perplexity-saver` is a smaller optional follow-up.
+- No consumer repository was edited or checked because only commons is attached
+  as a Delta worktree.
+
+**Decisions**
+
+- Keep the catalog and picker generic: consumers continue to own persistence,
+  allowed property kinds, and feature-specific match/command behavior.
+- Use Obsidian's public vault and metadata-cache APIs rather than reproducing or
+  depending on the core Properties view's UI implementation.
+- The catalog is a snapshot and can accept a narrower file list; callers should
+  collect on opening the relevant settings view or command, not per keystroke.
+
+**Checks**: `npm run check` PASS (lint, typecheck, 162 tests). A Prettier check
+was also attempted; the new module/tests were formatted, but the broad check
+still reports pre-existing formatting differences in package/docs/mock files.
+
+**Next step**: Attach the first consumer repositories as Delta worktrees and
+adopt `commons/properties`, starting with the file-palette comma-separated
+property setting and page-color-prop mapping rules.
+
+**User must do**: Nothing to use the commons library itself. Attach the consumer
+repositories when ready to migrate their plugin UIs.
+
+---
+
 ## 2026-10-22 - Session 20: Fix File Palette Native File Explorer Navigation (:) and add commons/workspace revealInFileExplorer
 
 **Done** (commons `main`; obsidian-file-palette `commons-adoption`)

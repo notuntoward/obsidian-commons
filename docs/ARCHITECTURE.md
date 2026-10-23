@@ -28,12 +28,54 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 | `commons/modal` | safe chooser helpers, `registerEmacsMotionKeys`, `addPickerHeader`, `closeOnEscapeFromOtherWindows`, fuzzy-highlight helpers | |
 | `commons/search` | orderless picker search (`matchParts`, `joinedSearch`) | |
 | `commons/geometry` | `ringOrder`, `cyclicNeighbor`, `relativeDirection`, `windowScreenRect` | pure, no Obsidian |
+| `commons/properties` | vault property/tag catalog, property-value suggestions, compact single/multi-value picker | public metadata APIs only |
 | `commons/testing` | `FakeWorkspace`, Obsidian mock (`commons/testing/obsidian-mock`) | for plugin tests |
 | `commons/os` (planned) | OS-level raise of a specific window (Electron/Win32/macOS/Linux) | desktop only; isolated so other plugins never bundle it |
 | `commons/color` (planned) | color parsing, contrast, light/dark pairs, picker helpers | phase 4 |
 
 `src/internals.ts` is **the only file allowed to read undocumented Obsidian
 structure**. `tests/guardrails.test.ts` enforces that.
+
+## Property metadata and pickers
+
+`commons/properties` provides primitives for plugin settings and commands that
+ask users to specify property names, property values, or tags. It does not own
+plugin settings persistence or impose a property-specific policy.
+
+```ts
+import {
+    collectVaultMetadata,
+    getPropertySuggestions,
+    ValuePicker,
+} from 'commons/properties';
+
+const catalog = collectVaultMetadata(app);
+const picker = new ValuePicker(app, setting.controlEl, {
+    suggestions: catalog.properties.map(({ name }) => name),
+    value: settings.searchProperties,
+    multiple: true,
+    onChange: (values) => {
+        settings.searchProperties = values;
+        void plugin.saveSettings();
+    },
+});
+```
+
+Use `catalog.tags` for a tag picker and
+`getPropertySuggestions(catalog, propertyName)` for values observed on a
+property. `FrontmatterPropertyInfo.kinds` distinguishes scalar strings, numbers,
+booleans, nulls, string lists, mixed lists, objects, and other values; suggestions
+are strings, so callers can decide which kinds make sense for their feature.
+`collectVaultMetadata(app, files)` can be restricted to a known file scope. The
+catalog is a snapshot: collect it when opening a settings view or command rather
+than rescanning on each keystroke.
+
+`ValuePicker` defaults to multi-select with removable chips and supports
+single-value mode, fuzzy suggestions, optional custom values, and a caller
+provided normalizer. Suggestions use Obsidian's public `AbstractInputSuggest` API;
+the picker does not depend on private Properties-view internals. Its chip styles
+use the containing element's document and Obsidian theme variables, so they are
+scoped per main or pop-out document.
 
 ## Navigation model rules (from next-tab-group's hard-won history)
 

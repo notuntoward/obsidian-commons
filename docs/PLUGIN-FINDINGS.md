@@ -90,6 +90,30 @@ Status of the Cross-cutting and next-tab-group items is tracked in CHECKLIST.md 
 
 Deleted; folder removed and no longer a consumer of commons (2026-10-22).
 
+## Property and tag specification controls (audit 2026-10-22)
+
+These consumers were identified in the audit. `obsidian-file-palette` is the first
+adopter; the remaining candidates still need migration and full checks.
+
+- [x] **obsidian-file-palette**: `searchProperties` remains a string array, but the
+  comma-separated setting is now `commons/properties`' multi-value picker. It uses
+  observed string/string-list property names as suggestions and still allows a
+  user to add a custom property name.
+- **page-color-prop**: color mapping rules accept plain-text property and value
+  inputs plus an exact/contains mode. Add property-name/value suggestions, while
+  keeping the mapping rule and match-mode UI plugin-specific.
+- **obsidian-property-porter**: include/exclude property keys use comma-separated
+  text, while tag selection already has a capable but large custom modal. Replace
+  these with the shared picker where practical; preserve tag filtering, custom
+  values, and current selection behavior.
+- **obsidian-multi-tab**: add/remove/rename tag and add/remove property commands
+  use free-text modal inputs. Use tags or property names as suggestions, keeping
+  command-specific confirmation and rename behavior local.
+- **obsidian-perplexity-saver**: the configurable AI-generated tag is a small,
+  optional single-value adoption.
+- **Other audited plugins**: no comparable UI for users to specify frontmatter
+  properties or tags was found; several read metadata only for internal behavior.
+
 ## zotero-obsidian-companion
 
 Out of scope: it is a Zotero extension, not an Obsidian plugin.

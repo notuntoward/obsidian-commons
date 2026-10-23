@@ -1,0 +1,163 @@
+import { getAllTags, type App, type TFile } from 'obsidian';
+
+/** Frontmatter value shapes that the shared property controls may encounter. */
+export type FrontmatterValueKind =
+    'string' | 'number' | 'boolean' | 'null' | 'string-list' | 'list' | 'object' | 'other';
+
+export interface FrontmatterPropertyInfo {
+    name: string;
+    /** All value kinds observed for this property across the inspected files. */
+    kinds: FrontmatterValueKind[];
+    /** Distinct scalar values that are useful as suggestions. */
+    values: string[];
+}
+
+export interface VaultMetadataCatalog {
+    properties: FrontmatterPropertyInfo[];
+    /** Vault tags, normalized without the leading `#` used by Obsidian's API. */
+    tags: string[];
+}
+
+interface MutablePropertyInfo {
+    kinds: Set<FrontmatterValueKind>;
+    values: Set<string>;
+}
+
+const KIND_ORDER: FrontmatterValueKind[] = [
+    'string',
+    'number',
+    'boolean',
+    'null',
+    'string-list',
+    'list',
+    'object',
+    'other',
+];
+
+/**
+ * Removes Obsidian's tag marker and surrounding whitespace for display and
+ * selection. Tag hierarchy separators are preserved.
+ */
+export function normalizeTag(value: string): string {
+    return value.trim().replace(/^#+/, '');
+}
+
+/**
+ * Reads vault property names, scalar/list values, and tags using Obsidian's
+ * public metadata APIs. Callers may pass a narrower file set, for example the
+ * files currently selected in a multi-file command.
+ *
+ * Metadata that is not indexed yet is skipped for this snapshot; callers can
+ * call again after indexing or when reopening their picker.
+ */
+export function collectVaultMetadata(app: App, files?: readonly TFile[]): VaultMetadataCatalog {
+    let filesToInspect: readonly TFile[];
+    try {
+        filesToInspect = files ?? app.vault.getMarkdownFiles();
+    } catch {
+        filesToInspect = [];
+    }
+
+    const properties = new Map<string, MutablePropertyInfo>();
+    const tags = new Set<string>();
+
+    for (const file of filesToInspect) {
+        let cache;
+        try {
+            cache = app.metadataCache.getFileCache(file);
+        } catch {
+            continue;
+        }
+        if (!cache) continue;
+
+        const frontmatter = cache.frontmatter as Record<string, unknown> | undefined;
+        if (frontmatter) {
+            for (const [name, value] of Object.entries(frontmatter)) {
+                // Obsidian adds this positional cache record; it is not a
+                // user-authored frontmatter property.
+                if (name === 'position' || value === undefined) continue;
+
+                let info = properties.get(name);
+                if (!info) {
+                    info = { kinds: new Set(), values: new Set() };
+                    properties.set(name, info);
+                }
+
+                info.kinds.add(getFrontmatterValueKind(value));
+                for (const suggestion of getScalarSuggestions(value)) {
+                    info.values.add(suggestion);
+                }
+            }
+        }
+
+        try {
+            for (const tag of getAllTags(cache) ?? []) {
+                const normalized = normalizeTag(tag);
+                if (normalized) tags.add(normalized);
+            }
+        } catch {
+            // A bad metadata cache should not prevent property suggestions.
+        }
+    }
+
+    const orderedProperties = [...properties.entries()]
+        .sort(([left], [right]) => compareText(left, right))
+        .map(([name, info]) => ({
+            name,
+            kinds: KIND_ORDER.filter((kind) => info.kinds.has(kind)),
+            values: [...info.values].sort(compareText),
+        }));
+
+    return {
+        properties: orderedProperties,
+        tags: [...tags].sort(compareText),
+    };
+}
+
+/**
+ * Returns values suitable for a property-value suggester. Obsidian tags are
+ * special: use the complete vault tag catalog, which also includes inline tags.
+ */
+export function getPropertySuggestions(catalog: VaultMetadataCatalog, property: string): string[] {
+    const propertyName = property.trim();
+    const normalizedProperty = propertyName.toLowerCase();
+    if (normalizedProperty === 'tag' || normalizedProperty === 'tags') {
+        return [...catalog.tags];
+    }
+
+    const info =
+        catalog.properties.find((candidate) => candidate.name === propertyName) ??
+        catalog.properties.find((candidate) => candidate.name.toLowerCase() === normalizedProperty);
+    return info ? [...info.values] : [];
+}
+
+function getFrontmatterValueKind(value: unknown): FrontmatterValueKind {
+    if (value === null) return 'null';
+    if (Array.isArray(value)) {
+        return value.every((item) => typeof item === 'string') ? 'string-list' : 'list';
+    }
+    if (typeof value === 'string') return 'string';
+    if (typeof value === 'number') return 'number';
+    if (typeof value === 'boolean') return 'boolean';
+    if (typeof value === 'object') return 'object';
+    return 'other';
+}
+
+function getScalarSuggestions(value: unknown): string[] {
+    const values = Array.isArray(value) ? value : [value];
+    const suggestions: string[] = [];
+
+    for (const item of values) {
+        if (typeof item === 'string') {
+            if (item.trim()) suggestions.push(item);
+        } else if (typeof item === 'number' || typeof item === 'boolean') {
+            suggestions.push(String(item));
+        }
+    }
+
+    return suggestions;
+}
+
+function compareText(left: string, right: string): number {
+    return left.toLowerCase().localeCompare(right.toLowerCase()) || left.localeCompare(right);
+}

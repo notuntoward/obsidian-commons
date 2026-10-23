@@ -6,11 +6,11 @@ Living document. Edit it when circumstances change and record the change in
 
 ## Goal
 
-DRY the window / tab group / tab / OS-focus / modal-chooser (and later color)
-code across the Notuntoward Obsidian plugins into this one library so that (1)
-an Obsidian API change is fixed in one place and (2) AI edits in different
-plugins cannot drift apart. Plugins that are forks of other developers' work are
-out of scope.
+DRY the window / tab group / tab / OS-focus / modal-chooser / color and
+property/tag picker code across the Notuntoward Obsidian plugins into this one
+library so that (1) an Obsidian API change is fixed in one place and (2) AI edits
+in different plugins cannot drift apart. Plugins that are forks of other
+developers' work are out of scope.
 
 ## Decisions
 
@@ -24,6 +24,7 @@ out of scope.
 | D6 | Colors are a separate sub-path (`commons/color`), phase 4 | several plugins are starting to duplicate it; do window/tab first |
 | D7 | OS raising is a separate sub-path (`commons/os`), desktop-only | keep Electron/child_process out of plugins that do not need it (community review) |
 | D8 | Style: prettier 4 spaces/single quotes in commons (differs from template tabs, because the code being moved is 4-space) | avoid reformat churn |
+| D9 | Property metadata and picker controls live in a separate `commons/properties` sub-path | property/tag controls recur across plugins, but settings persistence and feature-specific property policies stay with each consumer |
 
 ## How a work session goes (any AI, any IDE)
 
@@ -85,13 +86,24 @@ trick. Sources: incremental-search `utils/colors.ts` + `adaptive-highlight.ts`
 visible-cursor `colorProvider.ts`/`utils.ts` (replace its weaker parser). Tests
 first; then migrate the four plugins and the next-tab-group active-tab colors.
 
+### Phase 4b - `commons/properties`
+
+Add public-API-only helpers to discover frontmatter property names, observed
+value kinds, scalar/list value suggestions, and vault tags; provide a compact
+single/multi-value picker so consumers no longer hand-edit comma-separated
+lists. Migrate `obsidian-file-palette`, `page-color-prop`,
+`obsidian-property-porter`, and `obsidian-multi-tab` first. Evaluate the simpler
+AI-generated tag setting in `obsidian-perplexity-saver` as a follow-on. The
+commons implementation is complete; consumer migrations remain pending.
+
 ### Phase 5 - release and guard
 
 - Real-Obsidian smoke test (Playwright from the template drives a real vault
   with popouts) so `FakeWorkspace` stays honest as Obsidian updates.
-- The GitHub repo exists (private, created 2026-10-20). Decide with the user whether to
-  make it public or give consumer CI a token. Tag `v0.1.0`, run `consumers.mjs use-tag all v0.1.0`
-  and each plugin's full check; update plugin READMEs/manifests as needed.
+- The GitHub repo exists (private, created 2026-10-20). Decide with the user
+  whether to make it public or give consumer CI a token. Tag `v0.1.0`, run
+  `consumers.mjs use-tag all v0.1.0` and each plugin's full check; update plugin
+  READMEs/manifests as needed.
 - Decide on Renovate/Dependabot for tag bumps (only if there are many consumers).
 
 ## Releasing and "making it available" (AI does this)
@@ -125,3 +137,4 @@ tell the user. Never leave the docs describing a workflow nobody follows.
 - 2026-10-20: `vitest ^5` / `@types/node ^22` in commons (vitest 4 + coverage
   hit an npm peer-resolution crash).
 - 2026-10-22: `link-hover-highlight` deleted and removed from commons consumers list.
+- 2026-10-22: Added `commons/properties` after an audit found repeated property/tag settings and command inputs. Keep the catalog and picker generic; each plugin owns persistence, allowed value kinds, and feature-specific controls. Use only Obsidian's public vault/metadata APIs; do not depend on the core Properties view's undocumented UI implementation.
