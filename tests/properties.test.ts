@@ -126,6 +126,8 @@ describe('vault metadata catalog', () => {
         expect(getPropertyType(catalog, 'modified')).toBe('date');
         expect(getPropertyType(catalog, 'created')).toBe('datetime');
         expect(getPropertyType(catalog, 'missing')).toBeUndefined();
+        expect(getPropertyType(catalog, 'raw', ['2026-10-24T12:47:41Z'])).toBe('datetime');
+        expect(getPropertyType(catalog, 'unknown', ['ordinary text'])).toBeUndefined();
     });
 
     it('normalizes the leading hash from tag values', () => {
@@ -204,6 +206,27 @@ describe('ValuePicker', () => {
 
         expect(picker.getValue()).toEqual(['2026-10-24']);
         expect(MockModal.instances).toHaveLength(modalCount);
+        picker.destroy();
+    });
+
+    it('uses a native date-time input and preserves the stored offset through input parsing', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: ['2026-10-24T10:00:00-07:00'],
+            multiple: false,
+            showSingleValueChip: true,
+            inputType: 'datetime-local',
+            parseInputValue: (value) => `${value}-07:00`,
+        });
+
+        expect(picker.inputEl.type).toBe('datetime-local');
+        expect(MockAbstractInputSuggest.instances.at(-1)?.suggestions('2026-10-24T10:00')).toEqual([]);
+        picker.inputEl.value = '2026-10-24T11:30';
+        picker.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+
+        expect(picker.getValue()).toEqual(['2026-10-24T11:30-07:00']);
+        expect(picker.inputEl.value).toBe('');
         picker.destroy();
     });
 

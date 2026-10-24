@@ -118,6 +118,7 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
 - [x] Add a public vault metadata catalog for property names, observed value kinds, scalar/list suggestions, and tags
 - [x] Add a compact accessible picker supporting single values, multi-value chips, fuzzy suggestions, confirmed new entries, and normalization
 - [x] Track extra known values and optionally suppress new-entry presentation; infer date/datetime types for date-specific picker behavior (2026-10-24)
+- [x] Add native date/datetime picker inputs with caller-provided parsing for stored representations (2026-10-24)
 - [x] Test mixed scalar/list/object metadata, tag normalization, caller-scoped scans, picker selection/removal, single mode, and new-entry confirmation/cancellation
 - [x] Reset multi-value chip remove buttons against Obsidian Settings button styles, with compact hit targets and visible keyboard focus
 - [x] Add keyboard-first `ConfirmNewEntryModal` with ranked candidates, exact-input confirmation, keyboard navigation, and accessible announcements
@@ -125,6 +126,7 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
 - [x] Adopt `commons/properties` in `obsidian-file-palette` for search-property settings (chips replace comma-separated input; persisted values remain a string array)
 - [x] Adopt `commons/properties` in `page-color-prop` for property/value suggestions and opt-in single-value chips (mapping schema remains string-valued; suggestions refresh after metadata resolves)
 - [x] Adopt `commons/properties` in `obsidian-property-porter` (settings pickers and `SelectPropertiesModal` for all frontmatter properties, multi-value list picking, and scalar conflict resolution)
+  - 2026-10-24: Extended the consumer editor to use `ValuePicker` for property search/creation and native date/datetime inputs for custom conflict values; added selected-candidate type inference to the catalog API.
 - [ ] Adopt property/tag pickers in `obsidian-multi-tab`
 - [ ] Evaluate `obsidian-perplexity-saver`'s simple AI-generated tag setting as a small follow-on adoption
 - [x] Run full automated checks for `page-color-prop` and `obsidian-file-palette` after adoption
@@ -137,8 +139,8 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
 
 - [ ] Real-Obsidian smoke test for popouts
 - [x] GitHub repo created (private) and pushed (2026-10-20)
-- [ ] Tag `v0.2.0` once Phase 1 is merged
-- [ ] `consumers.mjs use-tag all v0.2.0`, full check in each, release gate (no `file:` left)
+- [ ] Tag `v0.3.0` once Phase 1 is merged
+- [ ] `consumers.mjs use-tag all v0.3.0`, full check in each, release gate (no `file:` left)
 - [ ] Decide on Renovate/Dependabot for tag bumps
 
 ## Candidates for later modules (harvest, do not lose)

@@ -32,6 +32,10 @@ export interface ValuePickerOptions {
     suppressNewBadge?: boolean;
     /** Defaults to true; date entries may be accepted without confirmation. */
     confirmNewEntries?: boolean;
+    /** Use the browser's native date/time control instead of a text input. */
+    inputType?: 'text' | 'date' | 'datetime-local';
+    /** Converts native date/time input text to the value stored by the picker. */
+    parseInputValue?: (value: string) => string;
     placeholder?: string;
     ariaLabel?: string;
     maxSuggestions?: number;
@@ -78,7 +82,7 @@ export class ValuePicker {
         this.selectedEl.hidden = !this.multiple && !this.showSingleValueChip;
 
         this.inputEl = doc.createElement('input');
-        this.inputEl.type = 'text';
+        this.inputEl.type = options.inputType ?? 'text';
         this.inputEl.className = 'commons-property-picker-input';
         this.inputEl.autocomplete = 'off';
         this.inputEl.placeholder = options.placeholder ?? '';
@@ -135,6 +139,14 @@ export class ValuePicker {
     }
 
     private bindEvents(): void {
+        if (this.options.inputType === 'date' || this.options.inputType === 'datetime-local') {
+            this.inputEl.addEventListener('change', () => {
+                const inputValue = this.inputEl.value;
+                if (!inputValue) return;
+                this.commitValue(this.options.parseInputValue?.(inputValue) ?? inputValue);
+                if (this.multiple || this.showSingleValueChip) this.inputEl.value = '';
+            });
+        }
         if (!this.multiple && !this.showSingleValueChip) {
             this.inputEl.addEventListener('input', () => {
                 this.setSingleInputValue(this.inputEl.value);
@@ -341,6 +353,7 @@ class ValuePickerSuggest extends AbstractInputSuggest<PickerOption> {
     }
 
     protected override getSuggestions(query: string): PickerOption[] {
+        if (this.options.inputType === 'date' || this.options.inputType === 'datetime-local') return [];
         const normalizedQuery = query.trim();
         const allCandidates = this.getAllCandidates();
         const selected = new Set(this.getSelectedValues());

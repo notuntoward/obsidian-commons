@@ -4,6 +4,39 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-24 - Unify clipboard editing and date conflict resolution
+
+**Done** (commons `main` `0.3.0`; Property Porter local consumer checkout)
+
+- Added native `date`/`datetime-local` input support and a stored-value parser
+  callback to `ValuePicker`; candidate values can also inform `getPropertyType`
+  when the catalog does not contain them. Bumped the package and lockfile to
+  `0.3.0`.
+- Reworked Property Porter's clipboard editor into one **Edit property
+  clipboard** command. Copy and paste conflicts now show all selected clipboard
+  properties alongside a dedicated conflict section; date candidates are sorted
+  newest-first, Enter accepts the default, and custom datetime edits preserve
+  the chosen timestamp offset.
+- Switched property-name search/creation to commons `ValuePicker`, made source
+  repair the focused primary action with singular wording for one note, improved
+  paste-count notices, and recovered the active tab group from the active file
+  when `workspace.activeLeaf` is missing or stale.
+- Updated Property Porter documentation and added regression coverage for the
+  unified editor, date handling, duplicate selections, notices, and active-group
+  fallback.
+
+**Checks**: commons `npm run check` PASS (185 tests); Property Porter
+`node scripts/consumers.mjs check obsidian-property-porter` PASS, `npm run
+test:run` PASS (189 tests), and `git diff --check` PASS in both repositories.
+The rebuilt artifact is `C:\Users\scott\repos\obsidian-property-porter\main.js`;
+the Main vault plugin link resolves to that exact checkout (SHA-256
+`AC9BA62D1D09E3015545A6792CDC2986BFC2FEBD1BB808ECAD953271A41D0CEF`).
+
+**Next step**: Reload Property Porter in Obsidian and manually verify the
+combined conflict editor, native datetime picker, and tab-group paste.
+
+---
+
 ## 2026-10-24 - Suppress false new-value badges for Property Porter
 
 **Done** (commons `main`, commit `ed98eff`; Property Porter `commons-adoption`, uncommitted alongside earlier work)

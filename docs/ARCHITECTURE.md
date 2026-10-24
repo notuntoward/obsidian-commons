@@ -73,9 +73,10 @@ tags and aliases) and false for scalar properties (text, number, checkbox, date)
 `FrontmatterPropertyInfo.kinds` distinguishes scalar strings, numbers,
 booleans, nulls, string lists, mixed lists, objects, and other values; suggestions
 are strings, so callers can decide which kinds make sense for their feature.
-`getPropertyType(catalog, propertyName)` infers standard text, number, checkbox,
-list, date, and datetime types from observed values; date types require all
-observed strings to use the same ISO date or datetime format.
+`getPropertyType(catalog, propertyName, observedValues?)` infers standard text,
+number, checkbox, list, date, and datetime types from catalog values or caller-
+provided candidates; date types require all observed strings to use the same ISO
+date or datetime format.
 `collectVaultMetadata(app, files)` can be restricted to a known file scope. The
 catalog is a snapshot: collect it when opening a settings view or command rather
 than rescanning on each keystroke.
@@ -87,6 +88,11 @@ existing candidate or deliberately create the exact text with Mod+Enter. Use
 `knownValues` when selected values are not included in suggestions;
 `suppressNewBadge` to hide new-entry presentation; and
 `confirmNewEntries: false` only for date-like values that should not prompt.
+For date-like editors, `inputType: 'date' | 'datetime-local'` uses the browser's
+native control, and `parseInputValue` can map its local-formatted value into the
+stored representation (for example, preserving a selected timestamp's UTC
+offset). Native date/time inputs do not show the suggestion list; typed text
+pickers continue to use the normal create-confirmation flow.
 `classPrefix` scopes the modal's plugin-specific classes and theme-aware CSS
 to the consumer. Suggestions use Obsidian's public `AbstractInputSuggest` API;
 the picker does not depend on private Properties-view internals. Its styles use

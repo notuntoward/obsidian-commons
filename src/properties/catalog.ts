@@ -149,7 +149,11 @@ export function isListProperty(catalog: VaultMetadataCatalog, property: string):
  * Infers a property type from observed frontmatter values. Date and datetime
  * are returned only when all observed string values use the same ISO format.
  */
-export function getPropertyType(catalog: VaultMetadataCatalog, property: string): VaultPropertyType | undefined {
+export function getPropertyType(
+    catalog: VaultMetadataCatalog,
+    property: string,
+    observedValues: readonly string[] = [],
+): VaultPropertyType | undefined {
     const propertyName = property.trim();
     const normalized = propertyName.toLowerCase();
     if (!propertyName) return undefined;
@@ -159,15 +163,13 @@ export function getPropertyType(catalog: VaultMetadataCatalog, property: string)
     }
 
     const info = findPropertyInfo(catalog, propertyName);
-    if (!info) return undefined;
+    if (!info) return inferStringPropertyType(observedValues);
     if (info.kinds.includes('string-list') || info.kinds.includes('list')) return 'list';
     if (info.kinds.length !== 1) return 'unknown';
 
     switch (info.kinds[0]) {
         case 'string':
-            if (info.values.length && info.values.every(isIsoDateTime)) return 'datetime';
-            if (info.values.length && info.values.every(isIsoDate)) return 'date';
-            return 'text';
+            return inferStringPropertyType(observedValues.length ? observedValues : info.values) ?? 'text';
         case 'number':
             return 'number';
         case 'boolean':
@@ -175,6 +177,13 @@ export function getPropertyType(catalog: VaultMetadataCatalog, property: string)
         default:
             return 'unknown';
     }
+}
+
+function inferStringPropertyType(values: readonly string[]): 'date' | 'datetime' | undefined {
+    if (!values.length) return undefined;
+    if (values.every(isIsoDateTime)) return 'datetime';
+    if (values.every(isIsoDate)) return 'date';
+    return undefined;
 }
 
 export function getPropertySuggestions(catalog: VaultMetadataCatalog, property: string): string[] {
