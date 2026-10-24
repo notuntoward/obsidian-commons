@@ -1,8 +1,9 @@
 import { SuggestModal, TFile, type App } from 'obsidian';
 import {
-    searchFiles,
-    searchItems,
+    createSearchIndex,
     type SearchResultItem,
+    type SearchIndex,
+    type SearchMode,
 } from '../search';
 import {
     getChooser,
@@ -17,6 +18,7 @@ export interface ItemSuggestModalOptions<T> {
     instructions?: Array<{ command: string; purpose: string }>;
     emptyStateText?: string;
     minHighlightRun?: number;
+    searchMode?: SearchMode;
     sort?: (a: SearchResultItem<T>, b: SearchResultItem<T>) => number;
     limit?: number;
     getTitle?: (item: T) => string;
@@ -30,6 +32,9 @@ export class ItemSuggestModal<T> extends SuggestModal<SearchResultItem<T>> {
     protected items: T[] | (() => T[]);
     protected onSelect?: (item: T, evt?: MouseEvent | KeyboardEvent) => void;
     protected options: ItemSuggestModalOptions<T>;
+    private indexedItems: T[] = [];
+    private itemsReference: T[] | null = null;
+    private searchIndex: SearchIndex<T> | null = null;
 
     constructor(
         app: App,
@@ -51,14 +56,27 @@ export class ItemSuggestModal<T> extends SuggestModal<SearchResultItem<T>> {
     }
 
     getSuggestions(query: string): SearchResultItem<T>[] {
-        return searchItems(this.getItems(), query, {
-            getTitle: this.options.getTitle,
-            getSubtitle: this.options.getSubtitle,
-            getAliases: this.options.getAliases,
-            minHighlightRun: this.options.minHighlightRun,
-            sort: this.options.sort,
-            limit: this.options.limit,
-        });
+        const items = this.getItems();
+        const changedItems =
+            !this.searchIndex ||
+            items.length !== this.indexedItems.length ||
+            (items !== this.itemsReference &&
+                (typeof this.items === 'function' ||
+                    items.some((item, index) => item !== this.indexedItems[index])));
+        if (changedItems) {
+            this.indexedItems = [...items];
+            this.searchIndex = createSearchIndex(this.indexedItems, {
+                getTitle: this.options.getTitle,
+                getSubtitle: this.options.getSubtitle,
+                getAliases: this.options.getAliases,
+                minHighlightRun: this.options.minHighlightRun,
+                sort: this.options.sort,
+                limit: this.options.limit,
+            });
+        }
+        this.itemsReference = items;
+        if (!this.searchIndex) throw new Error('Search index was not initialized');
+        return this.searchIndex.search(query, this.options.searchMode);
     }
 
     renderSuggestion(match: SearchResultItem<T>, el: HTMLElement): void {
@@ -183,14 +201,5 @@ export class FileSuggestModal extends ItemSuggestModal<TFile> {
 
     getItemText(file: TFile): string {
         return file.path;
-    }
-
-    override getSuggestions(query: string): SearchResultItem<TFile>[] {
-        return searchFiles(this.app, this.getItems(), query, {
-            minHighlightRun: this.options.minHighlightRun,
-            sort: this.options.sort,
-            limit: this.options.limit,
-            searchAliases: (this.options as FileSuggestModalOptions).searchAliases ?? true,
-        });
     }
 }

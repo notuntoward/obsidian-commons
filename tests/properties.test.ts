@@ -230,6 +230,71 @@ describe('ValuePicker', () => {
         picker.destroy();
     });
 
+    it('keeps the selected native date visible and formats stored values back to the input', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: [],
+            multiple: false,
+            inputType: 'datetime-local',
+            parseInputValue: (value) => `${value}-07:00`,
+            formatInputValue: (value) => value.replace(/(?:Z|[+-]\d{2}:\d{2})$/i, ''),
+        });
+
+        picker.inputEl.value = '2026-10-24T11:30';
+        picker.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+
+        expect(picker.getValue()).toEqual(['2026-10-24T11:30-07:00']);
+        expect(picker.inputEl.value).toBe('2026-10-24T11:30');
+
+        picker.inputEl.value = '2026-10-25T09:15';
+        picker.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+
+        expect(picker.getValue()).toEqual(['2026-10-25T09:15-07:00']);
+        expect(picker.inputEl.value).toBe('2026-10-25T09:15');
+        picker.destroy();
+    });
+
+    it('does not refocus the input after removing a value when configured', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: ['alpha', 'beta'],
+            multiple: true,
+            value: ['alpha'],
+            focusInputAfterRemove: false,
+        });
+        const removeButton = picker.rootEl.querySelector<HTMLButtonElement>(
+            '.commons-property-picker-remove',
+        )!;
+
+        removeButton.focus();
+        removeButton.click();
+
+        expect(picker.getValue()).toEqual([]);
+        expect(document.activeElement).not.toBe(picker.inputEl);
+        picker.destroy();
+        container.remove();
+    });
+
+    it('can render selected values as plain text instead of tag bubbles', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: [],
+            multiple: true,
+            value: ['topic-note'],
+            selectedValueStyle: 'plain',
+        });
+
+        expect(
+            picker.rootEl.querySelector('.commons-property-picker-chip')?.classList.contains('is-plain'),
+        ).toBe(true);
+
+        picker.destroy();
+    });
+
     it('keeps chip remove controls compact inside Obsidian settings styles', () => {
         const app = new MockApp();
         const container = document.createElement('div');

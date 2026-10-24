@@ -81,6 +81,7 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
   - 2026-10-20: Adopted `commons/workspace` (`getWindowForLeaf`, `focusLeafAndWindow`, `getMainWindow`), `commons/windows` (`setTimeoutIn`, `readClipboardIn`, `writeClipboardIn`), `commons/os` (`raiseWindow`), `commons/modal` (`getChooser`, `setSelectedItemSafely`). Replaced copied `focusObsidianWindow` shell-outs with `raiseAndFocus` / `raiseWindow`. Fixed `restorePreviousLeaf` window focus, `InlineInputWidget` editor document/window, and bare timers in `getLitNoteLink`, `relink`, `writeLitNote`, `relinker`. Pinned `minAppVersion` 1.14.0, `obsidian ~1.14.4`. Build clean (lint, 611 tests, tsc, esbuild). Artifact `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` rebuilt (fingerprint `__commons_foc_` present; identical SHA-256 via vault symlink).
 - [x] property-porter: delete its stripped model copy, use commons model; replace `utils/modal.ts` with `commons/modal` (fixes `setSelectedItem(i, true)`), then 1.14 settings
   - 2026-10-21: Adopted `commons/workspace` (`buildNavigationModel`), `commons/modal` (`getChooser`, `setSelectedItemSafely`, `registerEmacsMotionKeys`, `renderHighlightedText`, `FileSuggestModal`), and `commons/windows` (`setTimeoutIn`, `ownerWindow`). Replaced stripped copy of `getEditorLeafLocations` and navigation model. Replaced buggy `chooser.setSelectedItem(i, true)` with `commons/modal`'s safe, single-index implementation and added safety test. Replaced bare modal focus timer (`main.ts:695`) with `setTimeoutIn(ownerWindow(contentEl) ?? window, ...)`. Replaced naive `SuggestFilesModal` with `commons/modal` `FileSuggestModal` backed by `commons/search` (`searchItems`/`searchFiles`, `tokenize`, `classifyLiteral`, `alignFuzzyRanges`, `pruneShortRuns`) with multi-token matching, basename-over-path prioritization, and noise reduction. Pinned `minAppVersion: 1.14.0`, `obsidian: ~1.14.4`. Build clean (lint, 144 tests, tsc, esbuild). Artifacts (`main.js`, `manifest.json`, `styles.css`) verified and copied to vault folder `C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter`.
+  - 2026-10-24: Added opt-in literal substring mode and a 20-result cap for **Copy properties from another note**. This skips per-keystroke fuzzy scoring and full-result sorting; aliases remain searchable from the per-modal search index.
 
 ## Phase 3 - other plugins (see PLUGIN-FINDINGS.md for each)
 
@@ -117,8 +118,9 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
 
 - [x] Add a public vault metadata catalog for property names, observed value kinds, scalar/list suggestions, and tags
 - [x] Add a compact accessible picker supporting single values, multi-value chips, fuzzy suggestions, confirmed new entries, and normalization
+- [x] Support plain selected-value display and non-refocusing removal for list editors (2026-10-24)
 - [x] Track extra known values and optionally suppress new-entry presentation; infer date/datetime types for date-specific picker behavior (2026-10-24)
-- [x] Add native date/datetime picker inputs with caller-provided parsing for stored representations (2026-10-24)
+- [x] Add native date/datetime picker inputs with caller-provided parsing and formatting for stored representations (2026-10-24)
 - [x] Test mixed scalar/list/object metadata, tag normalization, caller-scoped scans, picker selection/removal, single mode, and new-entry confirmation/cancellation
 - [x] Reset multi-value chip remove buttons against Obsidian Settings button styles, with compact hit targets and visible keyboard focus
 - [x] Add keyboard-first `ConfirmNewEntryModal` with ranked candidates, exact-input confirmation, keyboard navigation, and accessible announcements
@@ -127,6 +129,8 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
 - [x] Adopt `commons/properties` in `page-color-prop` for property/value suggestions and opt-in single-value chips (mapping schema remains string-valued; suggestions refresh after metadata resolves)
 - [x] Adopt `commons/properties` in `obsidian-property-porter` (settings pickers and `SelectPropertiesModal` for all frontmatter properties, multi-value list picking, and scalar conflict resolution)
   - 2026-10-24: Extended the consumer editor to use `ValuePicker` for property search/creation and native date/datetime inputs for custom conflict values; added selected-candidate type inference to the catalog API.
+  - 2026-10-24: Conflict editor uses plain list-value rendering, tag bubbles, non-refocusing removal, Escape cancel, and a sticky accept action guarded against unresolved conflicts.
+  - 2026-10-24: Conflict warnings no longer repeat source names; names remain alongside their matching choices. The modal distinguishes required conflict resolution from optional reference properties.
 - [ ] Adopt property/tag pickers in `obsidian-multi-tab`
 - [ ] Evaluate `obsidian-perplexity-saver`'s simple AI-generated tag setting as a small follow-on adoption
 - [x] Run full automated checks for `page-color-prop` and `obsidian-file-palette` after adoption

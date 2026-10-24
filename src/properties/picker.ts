@@ -26,6 +26,10 @@ export interface ValuePickerOptions {
     context?: string | (() => string);
     /** In single mode, show the chosen value as a removable chip beside the search input. */
     showSingleValueChip?: boolean;
+    /** Display selected values as tag bubbles or plain text; defaults to tag bubbles. */
+    selectedValueStyle?: 'tag' | 'plain';
+    /** Refocus the input after removing a selected value. Defaults to true. */
+    focusInputAfterRemove?: boolean;
     /** Additional existing values that are not present in the suggestion source. */
     knownValues?: readonly string[];
     /** Hide new-entry badges and status for all selected values. */
@@ -36,6 +40,8 @@ export interface ValuePickerOptions {
     inputType?: 'text' | 'date' | 'datetime-local';
     /** Converts native date/time input text to the value stored by the picker. */
     parseInputValue?: (value: string) => string;
+    /** Converts a stored value to the text displayed by a native date/time input. */
+    formatInputValue?: (value: string) => string;
     placeholder?: string;
     ariaLabel?: string;
     maxSuggestions?: number;
@@ -74,6 +80,7 @@ export class ValuePicker {
         this.rootEl = doc.createElement('div');
         this.rootEl.className = 'commons-property-picker';
         this.rootEl.dataset.multiple = String(this.multiple);
+        this.rootEl.dataset.valueStyle = options.selectedValueStyle ?? 'tag';
 
         this.selectedEl = doc.createElement('div');
         this.selectedEl.className = 'commons-property-picker-selected';
@@ -121,7 +128,10 @@ export class ValuePicker {
             this.multiple ? undefined : 1,
         );
 
-        this.inputEl.value = this.multiple || this.showSingleValueChip ? '' : (this.selectedValues[0] ?? '');
+        this.inputEl.value =
+            this.multiple || this.showSingleValueChip
+                ? ''
+                : this.formatInputValue(this.selectedValues[0] ?? '');
         this.renderSelected();
         this.suggester.close();
     }
@@ -179,6 +189,7 @@ export class ValuePicker {
             const isNew = !this.options.suppressNewBadge && !knownEntries.has(value);
             const chip = doc.createElement('span');
             chip.className = 'commons-property-picker-chip';
+            if (this.options.selectedValueStyle === 'plain') chip.classList.add('is-plain');
             if (isNew) {
                 chip.dataset.entry = 'new';
                 chip.setAttribute('aria-label', `${value}, new ${this.options.kind ?? 'value'}`);
@@ -202,7 +213,8 @@ export class ValuePicker {
             removeButton.setAttribute('aria-label', `Remove ${value}`);
             removeButton.addEventListener('click', () => {
                 this.removeValue(value);
-                this.inputEl.focus();
+                this.suggester.close();
+                if (this.options.focusInputAfterRemove ?? true) this.inputEl.focus();
             });
             chip.appendChild(removeButton);
             this.selectedEl.appendChild(chip);
@@ -254,7 +266,7 @@ export class ValuePicker {
         }
 
         this.setSingleValue(normalized);
-        this.inputEl.value = this.showSingleValueChip ? '' : normalized;
+        this.inputEl.value = this.showSingleValueChip ? '' : this.formatInputValue(normalized);
         this.suggester.close();
     }
 
@@ -300,6 +312,10 @@ export class ValuePicker {
 
     private normalize(value: string): string {
         return normalizeValue(this.options, value);
+    }
+
+    private formatInputValue(value: string): string {
+        return this.options.formatInputValue?.(value) ?? value;
     }
 }
 
@@ -446,6 +462,17 @@ function installPickerStyles(doc: Document): void {
         .commons-property-picker-chip[data-entry="new"] {
             border: 1px dashed var(--text-muted);
             background: var(--background-primary);
+        }
+        .commons-property-picker-chip.is-plain {
+            gap: 0.1rem;
+            padding: 0;
+            border-radius: 0;
+            color: var(--text-normal);
+            background: transparent;
+        }
+        .commons-property-picker-chip.is-plain[data-entry="new"] {
+            border: 0;
+            background: transparent;
         }
         .commons-property-picker-new-badge {
             border: 1px solid currentColor;

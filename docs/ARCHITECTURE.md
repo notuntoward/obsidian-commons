@@ -87,12 +87,17 @@ single-value mode, fuzzy suggestions, and explicit creation of new entries. A
 existing candidate or deliberately create the exact text with Mod+Enter. Use
 `knownValues` when selected values are not included in suggestions;
 `suppressNewBadge` to hide new-entry presentation; and
+`selectedValueStyle: 'plain'` for list values that should be rendered as text
+with remove controls rather than tag bubbles. `focusInputAfterRemove: false`
+keeps focus away from the entry field after deletion and closes open suggestions.
 `confirmNewEntries: false` only for date-like values that should not prompt.
 For date-like editors, `inputType: 'date' | 'datetime-local'` uses the browser's
 native control, and `parseInputValue` can map its local-formatted value into the
 stored representation (for example, preserving a selected timestamp's UTC
-offset). Native date/time inputs do not show the suggestion list; typed text
-pickers continue to use the normal create-confirmation flow.
+offset). `formatInputValue` maps a stored value back to the native control's
+display format when that differs from the stored representation. Native
+date/time inputs do not show the suggestion list; typed text pickers continue to
+use the normal create-confirmation flow.
 `classPrefix` scopes the modal's plugin-specific classes and theme-aware CSS
 to the consumer. Suggestions use Obsidian's public `AbstractInputSuggest` API;
 the picker does not depend on private Properties-view internals. Its styles use

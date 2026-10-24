@@ -4,6 +4,125 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-24 - Speed up repeated file-picker searches
+
+**Done** (commons; Property Porter local consumer checkout)
+
+- Added reusable `SearchIndex` snapshots so suggest modals tokenize titles,
+  paths, and aliases once per item-list snapshot instead of rebuilding searchable
+  fields on each keystroke.
+- `ItemSuggestModal` refreshes that snapshot when the ordered item list changes.
+  `FileSuggestModal` supports opt-in literal substring matching; Property
+  Porter uses it with a 20-result cap, avoiding fuzzy scoring on every
+  keystroke while preserving name, path, and alias searches. Stable item arrays
+  are not rescanned to detect changes per key.
+- Added a regression proving file aliases are read once across successive
+  queries and that fast mode rejects fuzzy-only matches. Property Porter’s
+  README no longer contains developer/install/release instructions or badges,
+  and documents its fast name/path/alias picker.
+
+**Checks**: commons `npm run check` PASS (189 tests); Property Porter full suite
+PASS (212 tests); `node scripts/consumers.mjs check obsidian-property-porter`
+PASS; `git diff --check` PASS in both repositories. The rebuilt bundle
+`C:\Users\scott\repos\obsidian-property-porter\main.js` matches the Main vault
+plugin artifact
+`C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter\main.js`
+(SHA-256 `AC338A1BBD743DDBAA6D4E2481609A35CEF69A074A7545CB6D03C93591D082E0`).
+
+**Next step**: Reload Property Porter and try typing into **Copy properties
+from another note**; confirm the picker stays responsive in a large vault.
+
+## 2026-10-24 - Clarify resolver conflict choices
+
+**Done** (Property Porter local consumer checkout)
+
+- Removed source-note names from the orange conflict warning; each candidate
+  continues to show its own source notes on its radio row.
+- Made the required conflict section visually prominent and labeled its action
+  as required. The separate optional section now explains that non-conflicting
+  properties are only shown for reference and need no action.
+- Updated Property Porter regression tests and README guidance.
+
+**Checks**: commons `npm run check` PASS (188 tests); Property Porter full
+suite PASS (202 tests); `node scripts/consumers.mjs check obsidian-property-porter`
+PASS; `git diff --check` PASS. The rebuilt artifact
+`C:\Users\scott\repos\obsidian-property-porter\main.js` matches the Main vault
+plugin artifact at
+`C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter\main.js`
+(SHA-256 `90BE01FCCA2BC626A20947ECF9149E536679BEEC4C391FFD64F96210B3C92696`).
+
+**Next step**: Reload Property Porter and confirm the conflict section reads as
+the required action, source names appear beside only their corresponding
+candidate values, and other properties are clearly optional.
+
+---
+
+## 2026-10-24 - Simplify list editing and conflict modal actions
+
+**Done** (commons `0.5.0`; Property Porter local consumer checkout)
+
+- Extended `ValuePicker` with reusable `selectedValueStyle` and
+  `focusInputAfterRemove` options. Plain style renders list values without tag
+  bubbles; removing an item can close suggestions without focusing the entry
+  input. Existing consumers keep tag-bubble and focus defaults.
+- Removed the redundant list-candidate buttons and Select all/Clear controls
+  from Property Porter's conflict/clipboard editor. The selected-value picker
+  is now the only list display. Tags retain bubbles; other list values use
+  plain text with remove controls.
+- Made the editor body scroll independently of a persistent action bar.
+  Escape cancels, Ctrl/⌘+Enter accepts, and both acceptance paths reject
+  unresolved conflicts. Renamed the ambiguous property action to **Exclude**.
+- Centralized the conflict validation and selected-value reads so button state
+  and submission apply the same rule. Updated Property Porter docs and tests.
+- Bumped commons to `0.5.0` and refreshed Property Porter's local lockfile. The
+  previous uncommitted date-picker and provenance changes remain in the
+  worktree.
+
+**Checks**: commons `npm run check` PASS (188 tests); Property Porter
+`node scripts/consumers.mjs check obsidian-property-porter` PASS and full suite
+PASS (194 tests); `git diff --check` PASS in both repositories. The rebuilt
+artifact `C:\Users\scott\repos\obsidian-property-porter\main.js` matches the
+Main vault plugin at
+`C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter\main.js`
+(SHA-256 `40DE3B9152A81A7B55050AB4DA9FE974C7DA6C913D94B811C2D79525181A0A84`).
+
+**Next step**: Reload Property Porter in Obsidian and manually check tag/list
+rendering, deleting without opening/focusing suggestions, sticky actions,
+Escape cancel, and acceptance after resolving conflicts.
+
+---
+
+## 2026-10-24 - Keep custom conflict dates visible while editing
+
+**Done** (commons `0.4.0`; Property Porter local consumer checkout)
+
+- Added `ValuePickerOptions.formatInputValue` so native date/time controls can
+  display a formatted version of their stored selection without changing the
+  stored value.
+- Property Porter's custom date conflict editor now keeps the selected date in
+  the native input. Datetime values omit their timezone suffix for display and
+  preserve the selected candidate's offset when edited. A hint clarifies that
+  editing replaces the one property value; it does not add a second date.
+- Added commons and Property Porter regressions proving the input stays
+  populated, edits replace the scalar selection, and the modal submits exactly
+  one selected value. Updated the picker API docs and Property Porter README.
+- Bumped commons to `0.4.0` and refreshed Property Porter's local dependency
+  lockfile. The earlier uncommitted source-in-destination provenance fix is
+  preserved in Property Porter.
+
+**Checks**: commons `npm run check` PASS (lint, typecheck, 186 tests);
+Property Porter consumer build PASS and full test suite PASS (191 tests);
+`git diff --check` PASS in both repositories. Rebuilt
+`C:\Users\scott\repos\obsidian-property-porter\main.js`; it matches the Main
+vault plugin artifact at
+`C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter\main.js`
+(SHA-256 `E78DD464625F2D05553565B844622B10640D13852041B7EBB892249B7EE3F89E`).
+
+**Next step**: Reload Property Porter in Obsidian and confirm date and datetime
+conflict editing in the real modal.
+
+---
+
 ## 2026-10-24 - Unify clipboard editing and date conflict resolution
 
 **Done** (commons `main` `0.3.0`; Property Porter local consumer checkout)

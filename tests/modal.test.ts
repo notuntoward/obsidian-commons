@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { registerEmacsMotionKeys } from '../src/modal';
 
 interface MockScope {
@@ -366,6 +366,50 @@ describe('ItemSuggestModal & FileSuggestModal', () => {
         expect(onSelect).toHaveBeenCalledWith(file1);
     });
 
+    it('caches file aliases across successive queries in one picker', async () => {
+        const { FileSuggestModal } = await import('../src/modal');
+        const { MockApp, MockTFile } = await import('../src/testing/obsidian-mock');
+        const app = new MockApp();
+        const file = new MockTFile('notes/Meeting.md', 'Meeting');
+        app.metadataCache.setFileCache(file as any, {
+            frontmatter: { aliases: ['Weekly Sync'] },
+        } as any);
+        const files = [file as any];
+        const getFileCache = vi.spyOn(app.metadataCache, 'getFileCache');
+        const scanItems = vi.spyOn(files, 'some');
+        const modal = new FileSuggestModal(app as any, files);
+
+        expect(modal.getSuggestions('weekly')).toHaveLength(1);
+        expect(modal.getSuggestions('sync')).toHaveLength(1);
+
+        expect(getFileCache).toHaveBeenCalledTimes(1);
+        expect(scanItems).not.toHaveBeenCalled();
+    });
+
+    it('supports fast substring matching with a capped result list', async () => {
+        const { FileSuggestModal } = await import('../src/modal');
+        const { MockApp, MockTFile } = await import('../src/testing/obsidian-mock');
+        const app = new MockApp();
+        const files = [
+            new MockTFile('notes/Meeting.md', 'Meeting'),
+            new MockTFile('archive/Team Meeting Notes.md', 'Team Meeting Notes'),
+            new MockTFile('notes/Metting.md', 'Metting'),
+            ...Array.from({ length: 25 }, (_, index) =>
+                new MockTFile(`notes/Meeting ${index}.md`, `Meeting ${index}`),
+            ),
+        ];
+        const modal = new FileSuggestModal(app as any, files as any, undefined, {
+            searchMode: 'substring',
+            limit: 20,
+        });
+
+        const suggestions = modal.getSuggestions('meeting');
+        expect(suggestions).toHaveLength(20);
+        expect(suggestions.map(({ item }) => item.basename)).not.toContain('Metting');
+        expect(suggestions[0].item.basename).toBe('Meeting');
+        expect(modal.getSuggestions('meting')).toEqual([]);
+    });
+
     it('FileSuggestModal colors file suggestion using page color props and sets data-path', async () => {
         const { FileSuggestModal } = await import('../src/modal');
         const { MockApp, MockTFile } = await import('../src/testing/obsidian-mock');
@@ -389,4 +433,3 @@ describe('ItemSuggestModal & FileSuggestModal', () => {
         expect(el.getAttribute('data-path')).toBe('notes/todo.md');
     });
 });
-
