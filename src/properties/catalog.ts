@@ -18,6 +18,8 @@ export interface VaultMetadataCatalog {
     tags: string[];
 }
 
+export type VaultPropertyType = 'text' | 'number' | 'checkbox' | 'date' | 'datetime' | 'list' | 'unknown';
+
 interface MutablePropertyInfo {
     kinds: Set<FrontmatterValueKind>;
     values: Set<string>;
@@ -40,6 +42,15 @@ const KIND_ORDER: FrontmatterValueKind[] = [
  */
 export function normalizeTag(value: string): string {
     return value.trim().replace(/^#+/, '');
+}
+
+function findPropertyInfo(catalog: VaultMetadataCatalog, property: string): FrontmatterPropertyInfo | undefined {
+    const propertyName = property.trim();
+    const normalized = propertyName.toLowerCase();
+    return (
+        catalog.properties.find((candidate) => candidate.name === propertyName) ??
+        catalog.properties.find((candidate) => candidate.name.toLowerCase() === normalized)
+    );
 }
 
 /**
@@ -126,14 +137,44 @@ export function isListProperty(catalog: VaultMetadataCatalog, property: string):
         return true;
     }
 
-    const info =
-        catalog.properties.find((candidate) => candidate.name === propertyName) ??
-        catalog.properties.find((candidate) => candidate.name.toLowerCase() === normalized);
+    const info = findPropertyInfo(catalog, propertyName);
     if (!info) {
         return false;
     }
 
     return info.kinds.includes('string-list') || info.kinds.includes('list');
+}
+
+/**
+ * Infers a property type from observed frontmatter values. Date and datetime
+ * are returned only when all observed string values use the same ISO format.
+ */
+export function getPropertyType(catalog: VaultMetadataCatalog, property: string): VaultPropertyType | undefined {
+    const propertyName = property.trim();
+    const normalized = propertyName.toLowerCase();
+    if (!propertyName) return undefined;
+
+    if (normalized === 'tag' || normalized === 'tags' || normalized === 'alias' || normalized === 'aliases') {
+        return 'list';
+    }
+
+    const info = findPropertyInfo(catalog, propertyName);
+    if (!info) return undefined;
+    if (info.kinds.includes('string-list') || info.kinds.includes('list')) return 'list';
+    if (info.kinds.length !== 1) return 'unknown';
+
+    switch (info.kinds[0]) {
+        case 'string':
+            if (info.values.length && info.values.every(isIsoDateTime)) return 'datetime';
+            if (info.values.length && info.values.every(isIsoDate)) return 'date';
+            return 'text';
+        case 'number':
+            return 'number';
+        case 'boolean':
+            return 'checkbox';
+        default:
+            return 'unknown';
+    }
 }
 
 export function getPropertySuggestions(catalog: VaultMetadataCatalog, property: string): string[] {
@@ -143,10 +184,21 @@ export function getPropertySuggestions(catalog: VaultMetadataCatalog, property: 
         return [...catalog.tags];
     }
 
-    const info =
-        catalog.properties.find((candidate) => candidate.name === propertyName) ??
-        catalog.properties.find((candidate) => candidate.name.toLowerCase() === normalizedProperty);
+    const info = findPropertyInfo(catalog, propertyName);
     return info ? [...info.values] : [];
+}
+
+function isIsoDate(value: string): boolean {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+}
+
+function isIsoDateTime(value: string): boolean {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?$/i.test(value)) {
+        return false;
+    }
+    return !Number.isNaN(Date.parse(value));
 }
 
 function getFrontmatterValueKind(value: unknown): FrontmatterValueKind {

@@ -26,6 +26,12 @@ export interface ValuePickerOptions {
     context?: string | (() => string);
     /** In single mode, show the chosen value as a removable chip beside the search input. */
     showSingleValueChip?: boolean;
+    /** Additional existing values that are not present in the suggestion source. */
+    knownValues?: readonly string[];
+    /** Hide new-entry badges and status for all selected values. */
+    suppressNewBadge?: boolean;
+    /** Defaults to true; date entries may be accepted without confirmation. */
+    confirmNewEntries?: boolean;
     placeholder?: string;
     ariaLabel?: string;
     maxSuggestions?: number;
@@ -153,9 +159,12 @@ export class ValuePicker {
             !this.multiple && (!this.showSingleValueChip || this.selectedValues.length === 0);
 
         const doc = this.selectedEl.ownerDocument;
-        const knownEntries = new Set(this.getSuggestionValues());
+        const knownEntries = new Set([
+            ...this.getSuggestionValues(),
+            ...(this.options.knownValues ?? []).map((value) => this.normalize(value)).filter(Boolean),
+        ]);
         for (const value of this.selectedValues) {
-            const isNew = !knownEntries.has(value);
+            const isNew = !this.options.suppressNewBadge && !knownEntries.has(value);
             const chip = doc.createElement('span');
             chip.className = 'commons-property-picker-chip';
             if (isNew) {
@@ -190,6 +199,11 @@ export class ValuePicker {
     }
 
     private renderStatus(knownEntries: ReadonlySet<string>): void {
+        if (this.options.suppressNewBadge) {
+            this.statusEl.hidden = true;
+            this.statusEl.textContent = '';
+            return;
+        }
         const unrecognized = this.selectedValues.filter((value) => !knownEntries.has(value));
         this.statusEl.hidden = unrecognized.length === 0;
         if (!unrecognized.length) {
@@ -295,6 +309,11 @@ class ValuePickerSuggest extends AbstractInputSuggest<PickerOption> {
 
     private choose(option: PickerOption, onChoose: (value: string) => void): void {
         if (option.kind === 'suggestion') {
+            onChoose(option.value);
+            return;
+        }
+
+        if (this.options.confirmNewEntries === false) {
             onChoose(option.value);
             return;
         }

@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { collectVaultMetadata, getPropertySuggestions, isListProperty, normalizeTag, ValuePicker } from '../src/properties';
+import {
+    collectVaultMetadata,
+    getPropertySuggestions,
+    getPropertyType,
+    isListProperty,
+    normalizeTag,
+    ValuePicker,
+} from '../src/properties';
 import { MockAbstractInputSuggest, MockApp, MockModal, MockTFile } from '../src/testing/obsidian-mock';
 
 function pressConfirmationKey(modal: MockModal, key: string, init: KeyboardEventInit = {}): void {
@@ -56,6 +63,7 @@ describe('vault metadata catalog', () => {
         expect(catalog.tags).toEqual(['inline-tag', 'project', 'research']);
         expect(getPropertySuggestions(catalog, 'tags')).toEqual(catalog.tags);
         expect(getPropertySuggestions(catalog, 'title')).toEqual(['Example']);
+        expect(getPropertyType(catalog, 'title')).toBe('text');
         expect(isListProperty(catalog, 'priority')).toBe(false);
         expect(isListProperty(catalog, 'title')).toBe(false);
         expect(isListProperty(catalog, 'category')).toBe(true);
@@ -85,6 +93,7 @@ describe('vault metadata catalog', () => {
             kinds: ['string-list', 'list'],
             values: ['4', 'one', 'three', 'two'],
         });
+        expect(getPropertyType(catalog, 'status')).toBe('unknown');
     });
 
     it('can collect metadata from a caller-provided file scope', () => {
@@ -100,6 +109,25 @@ describe('vault metadata catalog', () => {
         ).toEqual(['selected']);
     });
 
+    it('infers date and datetime property types from consistently formatted values', () => {
+        const app = new MockApp();
+        const date = new MockTFile('date.md');
+        const datetime = new MockTFile('datetime.md');
+        app.vault.getMarkdownFiles = () => [date, datetime];
+        app.metadataCache.setFileCache(date, {
+            frontmatter: { modified: '2026-10-24' },
+        });
+        app.metadataCache.setFileCache(datetime, {
+            frontmatter: { created: '2026-10-24T12:47:41Z' },
+        });
+
+        const catalog = collectVaultMetadata(app as any);
+
+        expect(getPropertyType(catalog, 'modified')).toBe('date');
+        expect(getPropertyType(catalog, 'created')).toBe('datetime');
+        expect(getPropertyType(catalog, 'missing')).toBeUndefined();
+    });
+
     it('normalizes the leading hash from tag values', () => {
         expect(normalizeTag('  ##topic/subtopic  ')).toBe('topic/subtopic');
         expect(normalizeTag('  ')).toBe('');
@@ -107,6 +135,78 @@ describe('vault metadata catalog', () => {
 });
 
 describe('ValuePicker', () => {
+    it('treats knownValues as existing entries even when they are not suggestions', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: ['catalog-value'],
+            knownValues: ['copied-value'],
+            value: 'copied-value',
+            multiple: false,
+            showSingleValueChip: true,
+        });
+
+        const chip = picker.rootEl.querySelector<HTMLElement>('.commons-property-picker-chip');
+        expect(chip?.dataset.entry).toBeUndefined();
+        expect(chip?.querySelector('.commons-property-picker-new-badge')).toBeNull();
+        expect(picker.rootEl.querySelector<HTMLElement>('.commons-property-picker-status')?.hidden).toBe(true);
+        picker.destroy();
+    });
+
+    it('suppresses new badges and status for every value when requested', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: [],
+            value: 'unlisted-date',
+            multiple: false,
+            showSingleValueChip: true,
+            suppressNewBadge: true,
+        });
+
+        const chip = picker.rootEl.querySelector<HTMLElement>('.commons-property-picker-chip');
+        expect(chip?.dataset.entry).toBeUndefined();
+        expect(chip?.querySelector('.commons-property-picker-new-badge')).toBeNull();
+        expect(picker.rootEl.querySelector<HTMLElement>('.commons-property-picker-status')?.hidden).toBe(true);
+        picker.destroy();
+    });
+
+    it('still requires confirmation for a typed value when new badges are suppressed', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: ['existing'],
+            suppressNewBadge: true,
+        });
+        const suggest = MockAbstractInputSuggest.instances.at(-1)!;
+        const createOption = suggest.suggestions('typed-value').find((option) => option.kind === 'create');
+
+        expect(createOption).toBeDefined();
+        suggest.select(createOption!);
+
+        expect(picker.getValue()).toEqual([]);
+        expect(MockModal.instances.at(-1)?.titleEl.textContent).toBe('No value named "typed-value".');
+        picker.destroy();
+    });
+
+    it('can accept typed date values without confirmation', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: [],
+            confirmNewEntries: false,
+        });
+        const suggest = MockAbstractInputSuggest.instances.at(-1)!;
+        const createOption = suggest.suggestions('2026-10-24').find((option) => option.kind === 'create');
+        const modalCount = MockModal.instances.length;
+
+        suggest.select(createOption!);
+
+        expect(picker.getValue()).toEqual(['2026-10-24']);
+        expect(MockModal.instances).toHaveLength(modalCount);
+        picker.destroy();
+    });
+
     it('keeps chip remove controls compact inside Obsidian settings styles', () => {
         const app = new MockApp();
         const container = document.createElement('div');
