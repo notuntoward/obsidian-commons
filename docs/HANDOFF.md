@@ -4,6 +4,31 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-24 - Extract Property Porter value and datetime helpers
+
+**Done** (commons `0.6.0`; Property Porter local consumer checkout)
+
+- Moved `collectValueSources`, `mergeValueSources`,
+  `mergeValueSourcesByMaximumCount`, and `FrontmatterValueSources` into
+  `commons/properties`; moved their provenance tests with them.
+- Added shared datetime offset and native picker helpers. Property Porter now
+  imports both APIs from `commons/properties`, and its scalar, conflict-other,
+  and list `ValuePicker` options are built in one helper.
+- Preserved candidate-specific datetime offsets while editing custom values,
+  including after switching to a conflict candidate with a different offset.
+
+**Checks**: commons `npm run check` PASS (194 tests); Property Porter full test
+suite PASS (212 tests); `node scripts/consumers.mjs check
+obsidian-property-porter` PASS; `git diff --check` PASS in both repositories.
+The rebuilt bundle
+`C:\Users\scott\repos\obsidian-property-porter\main.js` matches the Main vault
+plugin artifact
+`C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter\main.js`
+(SHA-256 `C791F0A899CBA588A536120FCE54837B6F5503619FA1D57E4070F6435A460D7C`).
+
+**Next step**: Reload Property Porter in Obsidian and verify custom datetime
+editing keeps the selected candidate's timezone offset.
+
 ## 2026-10-24 - Speed up repeated file-picker searches
 
 **Done** (commons; Property Porter local consumer checkout)

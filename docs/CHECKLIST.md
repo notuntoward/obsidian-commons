@@ -118,6 +118,7 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
 
 - [x] Add a public vault metadata catalog for property names, observed value kinds, scalar/list suggestions, and tags
 - [x] Add a compact accessible picker supporting single values, multi-value chips, fuzzy suggestions, confirmed new entries, and normalization
+- [x] Extract frontmatter value-source aggregation and datetime-local offset helpers for reuse in Property Porter (2026-10-24; commons 0.6.0)
 - [x] Support plain selected-value display and non-refocusing removal for list editors (2026-10-24)
 - [x] Track extra known values and optionally suppress new-entry presentation; infer date/datetime types for date-specific picker behavior (2026-10-24)
 - [x] Add native date/datetime picker inputs with caller-provided parsing and formatting for stored representations (2026-10-24)
@@ -129,6 +130,7 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
 - [x] Adopt `commons/properties` in `page-color-prop` for property/value suggestions and opt-in single-value chips (mapping schema remains string-valued; suggestions refresh after metadata resolves)
 - [x] Adopt `commons/properties` in `obsidian-property-porter` (settings pickers and `SelectPropertiesModal` for all frontmatter properties, multi-value list picking, and scalar conflict resolution)
   - 2026-10-24: Extended the consumer editor to use `ValuePicker` for property search/creation and native date/datetime inputs for custom conflict values; added selected-candidate type inference to the catalog API.
+  - 2026-10-24: Moved frontmatter value provenance and datetime offset helpers into `commons/properties`; centralized scalar, conflict-other, and list picker options.
   - 2026-10-24: Conflict editor uses plain list-value rendering, tag bubbles, non-refocusing removal, Escape cancel, and a sticky accept action guarded against unresolved conflicts.
   - 2026-10-24: Conflict warnings no longer repeat source names; names remain alongside their matching choices. The modal distinguishes required conflict resolution from optional reference properties.
 - [ ] Adopt property/tag pickers in `obsidian-multi-tab`
