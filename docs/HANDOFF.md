@@ -4,6 +4,52 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-24 - Suppress false new-value badges for Property Porter
+
+**Done** (commons `main`, commit `ed98eff`; Property Porter `commons-adoption`, uncommitted alongside earlier work)
+
+- Added `knownValues` and `suppressNewBadge` to `ValuePicker`. Existing candidates
+  from clipboard/paste state are no longer mislabeled as new. Suppression hides
+  the badge and status only; confirmation remains the default for typed values.
+- Added `getPropertyType(catalog, name)` to infer date/datetime from consistently
+  observed ISO values. Property Porter suppresses badges for those types and
+  accepts typed dates without the create-confirmation modal.
+- Passed candidate values through every `SelectPropertiesModal` picker and added
+  commons/catalog and Property Porter integration tests.
+- Bumped commons to `0.2.0` and refreshed Property Porter's local-file dependency
+  lock entry; its manifest remains on `file:../obsidian-commons` per local mode.
+
+**Checks**: commons `npm run check` PASS (184 tests); Property Porter
+`npm run build` PASS, `npm run test:run` PASS (182 tests), and
+`git diff --check` PASS in both repositories. The consumer build refreshed
+`C:\Users\scott\repos\obsidian-property-porter\main.js`.
+
+**Next step**: Commit the Property Porter adoption after separating it from the
+earlier uncommitted picker work. Reload Property Porter in Obsidian to load the
+rebuilt bundle.
+
+---
+
+## 2026-10-24 - Clarify consumer inventory and operations utility
+
+**Done** (commons documentation)
+
+- Made `scripts/consumers.json` the explicit first stop and source of truth for
+  consumer discovery in `AGENTS.md`, `docs/PLAN.md`, and `docs/MIGRATING.md`.
+- Reviewed `scripts/consumers.mjs`: it provides `status` (live state),
+  `use-local` / `use-tag` (dependency switching plus `npm install`), and `check`
+  (run configured consumer checks). It is useful and should not be deleted.
+- Clarified that the script is not the inventory or the starting point for
+  consumer discovery, but should be inspected when a task relies on or changes
+  one of its command behaviors. `status` checks live state, not the consumer list.
+- Documented the distinction in `AGENTS.md`, `docs/PLAN.md`, `docs/MIGRATING.md`,
+  and `docs/ARCHITECTURE.md`; recorded it in `docs/CHECKLIST.md`.
+
+**Next step**: Continue with the requested Property Porter audit/refactor; use
+`scripts/consumers.json` to identify its configured repository and check.
+
+---
+
 ## 2026-10-23 - Session 28: Save WIP progress across commons and consumer plugins
 
 **Done** (commons `main` and consumers committed and pushed as WIP)

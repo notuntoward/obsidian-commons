@@ -5,6 +5,12 @@ Do ONE plugin per sitting, as its own branch, in small verified steps. next-tab-
 
 ## Before you start
 
+- Read `scripts/consumers.json` to identify the consumer, its repository path, and
+  configured check. `scripts/consumers.mjs` is not the inventory or the starting
+  point for consumer discovery. After identifying the target, inspect it when
+  needed to understand an operation (for example dependency switching or invoking
+  the configured check); `status` is for checking live dependency/repository state,
+  not discovering the consumer list.
 - Read `PLUGIN-FINDINGS.md` for the plugin; those bugs are part of the job.
 - Resolve the plugin's vault-linked checkout (global rule) and work in it.
 - `git switch -c commons-adoption`; run the plugin's full check once and note the
@@ -72,4 +78,3 @@ Do ONE plugin per sitting, as its own branch, in small verified steps. next-tab-
   and `activeWindow`/`activeDocument` (see `tests/setup.ts`, `FakeWorkspace`).
 - Deleting a plugin's guardrail test is never the fix; move or restate it.
 - A plugin whose dependency is `file:` must not be released (`consumers.mjs status`).
-

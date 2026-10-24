@@ -14,7 +14,10 @@ How a plugin consumes it:
 | Local (migration) | `"commons": "file:../obsidian-commons"` | npm makes a junction; edits in commons are visible at once |
 | Tag (release/CI) | `"commons": "github:notuntoward/obsidian-commons#vX.Y.Z"` | pinned, reproducible; needs the GitHub repo |
 
-`node scripts/consumers.mjs status|use-local|use-tag|check` manages this.
+`scripts/consumers.json` is the consumer inventory (names, paths, and check
+commands). `scripts/consumers.mjs` implements operational commands for checking
+live state, switching dependency modes, and running configured checks; consult
+its implementation when changing or relying on those command behaviors.
 Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 `"paths": { "obsidian": ["./node_modules/obsidian"] }` (else two copies of the
 `obsidian` types and bogus "unrelated types" errors). Verified with next-tab-group.
@@ -45,6 +48,7 @@ plugin settings persistence or impose a property-specific policy.
 ```ts
 import {
     collectVaultMetadata,
+    getPropertyType,
     getPropertySuggestions,
     ValuePicker,
 } from 'commons/properties';
@@ -69,6 +73,9 @@ tags and aliases) and false for scalar properties (text, number, checkbox, date)
 `FrontmatterPropertyInfo.kinds` distinguishes scalar strings, numbers,
 booleans, nulls, string lists, mixed lists, objects, and other values; suggestions
 are strings, so callers can decide which kinds make sense for their feature.
+`getPropertyType(catalog, propertyName)` infers standard text, number, checkbox,
+list, date, and datetime types from observed values; date types require all
+observed strings to use the same ISO date or datetime format.
 `collectVaultMetadata(app, files)` can be restricted to a known file scope. The
 catalog is a snapshot: collect it when opening a settings view or command rather
 than rescanning on each keystroke.
@@ -77,7 +84,10 @@ than rescanning on each keystroke.
 single-value mode, fuzzy suggestions, and explicit creation of new entries. A
 `Create new …` row opens `ConfirmNewEntryModal`: users can select a ranked
 existing candidate or deliberately create the exact text with Mod+Enter. Use
-`classPrefix` to scope the modal's plugin-specific classes and theme-aware CSS
+`knownValues` when selected values are not included in suggestions;
+`suppressNewBadge` to hide new-entry presentation; and
+`confirmNewEntries: false` only for date-like values that should not prompt.
+`classPrefix` scopes the modal's plugin-specific classes and theme-aware CSS
 to the consumer. Suggestions use Obsidian's public `AbstractInputSuggest` API;
 the picker does not depend on private Properties-view internals. Its styles use
 the containing element's document and Obsidian theme variables, so they are

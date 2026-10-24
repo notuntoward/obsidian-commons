@@ -17,6 +17,7 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 - [x] Guardrail test (internals-only private fields, leaf-only detach, no layout APIs, `setSelectedItem` signature, no bare window globals) - proven to fail on violations
 - [x] Bundle test (every entry bundles with `obsidian` external and no node/electron code)
 - [x] `scripts/consumers.mjs` + `consumers.json`
+- [x] Consumer discovery uses `scripts/consumers.json`; `scripts/consumers.mjs` is operations-only
 - [x] Docs: ARCHITECTURE, PLAN, CHECKLIST, MIGRATING, PLUGIN-FINDINGS, IDE-SETUP, HANDOFF
 - [x] Global rule `Rule: Obsidian shared library (commons)` in chezmoi source, applied to Kilo/Delta/Gemini
 - [x] IDE/harness config files in the repo (see IDE-SETUP.md)
@@ -116,6 +117,7 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
 
 - [x] Add a public vault metadata catalog for property names, observed value kinds, scalar/list suggestions, and tags
 - [x] Add a compact accessible picker supporting single values, multi-value chips, fuzzy suggestions, confirmed new entries, and normalization
+- [x] Track extra known values and optionally suppress new-entry presentation; infer date/datetime types for date-specific picker behavior (2026-10-24)
 - [x] Test mixed scalar/list/object metadata, tag normalization, caller-scoped scans, picker selection/removal, single mode, and new-entry confirmation/cancellation
 - [x] Reset multi-value chip remove buttons against Obsidian Settings button styles, with compact hit targets and visible keyboard focus
 - [x] Add keyboard-first `ConfirmNewEntryModal` with ranked candidates, exact-input confirmation, keyboard navigation, and accessible announcements
@@ -135,8 +137,8 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
 
 - [ ] Real-Obsidian smoke test for popouts
 - [x] GitHub repo created (private) and pushed (2026-10-20)
-- [ ] Tag `v0.1.0` once Phase 1 is merged
-- [ ] `consumers.mjs use-tag all v0.1.0`, full check in each, release gate (no `file:` left)
+- [ ] Tag `v0.2.0` once Phase 1 is merged
+- [ ] `consumers.mjs use-tag all v0.2.0`, full check in each, release gate (no `file:` left)
 - [ ] Decide on Renovate/Dependabot for tag bumps
 
 ## Candidates for later modules (harvest, do not lose)
@@ -167,5 +169,3 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
   - [x] **Windows-native PowerShell P/Invoke**: Implemented and benchmarked (sub-500ms execution, runs on clean worker thread to attach `Default` desktop, works with explicit HWND and auto-discovery fallback).
   - [x] **Pure shell URI protocol handler (`obsidian://open?vault=...`)**: Retained as final fallback if PowerShell execution fails.
   - [x] **Electron main-process foreground acquisition**: Integrated `setAlwaysOnTop(true)` / `setAlwaysOnTop(false)` toggle into initial BrowserWindow raise.
-
-

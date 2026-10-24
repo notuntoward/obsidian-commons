@@ -29,6 +29,9 @@ developers' work are out of scope.
 ## How a work session goes (any AI, any IDE)
 
 1. Read, in order: `AGENTS.md`, `docs/HANDOFF.md` (top entries), `docs/CHECKLIST.md`.
+   For consumer discovery, read `scripts/consumers.json`. `scripts/consumers.mjs`
+   is the operations utility, not the inventory; inspect it when you need to
+   understand or modify the behavior of one of its commands.
 2. Take the first unchecked item of the earliest incomplete phase, unless the
    user directed otherwise. One focused item per sitting.
 3. Work. Keep commons green: `npm run check`. For a consumer, run its full
@@ -139,3 +142,4 @@ tell the user. Never leave the docs describing a workflow nobody follows.
 - 2026-10-22: `link-hover-highlight` deleted and removed from commons consumers list.
 - 2026-10-22: Added `commons/properties` after an audit found repeated property/tag settings and command inputs. Keep the catalog and picker generic; each plugin owns persistence, allowed value kinds, and feature-specific controls. Use only Obsidian's public vault/metadata APIs; do not depend on the core Properties view's undocumented UI implementation.
 - 2026-10-23: `ValuePicker` requires explicit confirmation before creating any entry outside existing suggestions; consumers supply property/value catalogs and plugin-specific modal CSS prefixes. Page Color Prop refreshes suggestions when Obsidian resolves vault metadata.
+- 2026-10-24: Consumer discovery starts from `scripts/consumers.json`; `scripts/consumers.mjs` implements operational commands and should be inspected when their behavior matters.

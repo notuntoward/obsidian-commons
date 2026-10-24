@@ -28,6 +28,18 @@ GitHub repo public, or dropping a supported Obsidian version).
 - Line endings: LF everywhere (`.gitattributes`, `core.autocrlf=input` set locally).
   Kilo's file tools may write CRLF on Windows; normalize before committing.
 
+## Consumer discovery
+
+Start consumer discovery by reading `scripts/consumers.json`. It is the source of
+truth for which plugins consume commons and their configured paths and checks.
+Do not use `scripts/consumers.mjs` as the consumer inventory or as the first step
+in understanding a consumer task. It is an operational utility with `status`,
+`use-local`, `use-tag`, and `check` commands. Once the inventory identifies the
+target, inspect the script when its behavior matters to the operation you plan
+to run; use `status` to check live dependency/repository state, dependency
+switching commands to change modes, and `check` to run configured consumer
+checks.
+
 ## Hard rules
 
 1. `src/internals.ts` is the only place that reads undocumented Obsidian fields
