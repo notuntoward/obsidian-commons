@@ -535,12 +535,65 @@ export class MockSetting {
     ): this {
         return this;
     }
+    addButton(
+        cb: (btn: {
+            setButtonText: (text: string) => any;
+            onClick: (cb: () => void) => any;
+            setCta: () => any;
+            setWarning: () => any;
+        }) => void,
+    ): this {
+        const btn = {
+            setButtonText: () => btn,
+            onClick: () => btn,
+            setCta: () => btn,
+            setWarning: () => btn,
+        };
+        cb(btn);
+        return this;
+    }
+    addText(
+        _cb: (text: {
+            setValue: (v: string) => unknown;
+            onChange: (cb: (v: string) => void) => unknown;
+            setPlaceholder: (p: string) => unknown;
+        }) => void,
+    ): this {
+        return this;
+    }
+    addDropdown(
+        _cb: (dropdown: {
+            addOption: (val: string, display: string) => unknown;
+            setValue: (v: string) => unknown;
+            onChange: (cb: (v: string) => void) => unknown;
+        }) => void,
+    ): this {
+        return this;
+    }
 }
 
 export class MockModal {
+    static instances: MockModal[] = [];
+    containerEl = document.createElement('div');
+    modalEl = document.createElement('div');
     titleEl = document.createElement('div');
     contentEl = document.createElement('div');
-    scope = { register: () => ({}) };
+    scope = {
+        registrations: [] as Array<{
+            modifiers: string[] | null;
+            key: string | null;
+            func: (event: KeyboardEvent) => false | void;
+        }>,
+        register: (
+            modifiers: string[] | null,
+            key: string | null,
+            func: (event: KeyboardEvent) => false | void,
+        ) => {
+            const handler = { modifiers, key, func };
+            this.scope.registrations.push(handler);
+            return handler;
+        },
+    };
     private resolve?: (ok: boolean) => void;
 
     constructor(
@@ -550,14 +603,15 @@ export class MockModal {
         resolve?: (ok: boolean) => void,
     ) {
         this.resolve = resolve;
+        MockModal.instances.push(this);
     }
 
     open(): void {
-        // Tests can call confirm() / cancel() to resolve the modal.
+        (this as any).onOpen?.();
     }
 
     close(): void {
-        /* no-op */
+        (this as any).onClose?.();
     }
 
     confirm(): void {
@@ -745,12 +799,12 @@ export class MockAbstractInputSuggest<T> {
 
     renderSuggestion(_value: T, _element: HTMLElement): void {}
 
-    selectSuggestion(value: T, evt: MouseEvent | KeyboardEvent): void {
-        this.selectCallback?.(value, evt);
+    selectSuggestion(value: T, evt: MouseEvent | KeyboardEvent): any {
+        return this.selectCallback?.(value, evt);
     }
 
-    select(value: T): void {
-        this.selectSuggestion(value, new KeyboardEvent('keydown'));
+    select(value: T): any {
+        return this.selectSuggestion(value, new KeyboardEvent('keydown'));
     }
 
     close(): void {}
@@ -758,6 +812,14 @@ export class MockAbstractInputSuggest<T> {
 export class MockFuzzySuggestModal<T> extends MockSuggestModal<T> {}
 
 // Export aliases so that `import { Plugin, Modal, ... } from 'obsidian'` works.
+export const Platform = {
+    isDesktop: true,
+    isMobile: false,
+    isMacOS: false,
+    isWin: true,
+    isLinux: false,
+};
+
 export const App = MockApp;
 export const Plugin = MockPlugin;
 export const Modal = MockModal;

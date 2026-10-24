@@ -1,5 +1,11 @@
 import { AbstractInputSuggest, type App } from 'obsidian';
 import { searchItems } from '../search';
+import {
+    ConfirmNewEntryModal,
+    type NewEntryKind,
+    type NewEntryResolution,
+} from './confirm-new-entry-modal';
+import { rankCandidates } from './rank-candidates';
 
 export interface ValuePickerOptions {
     /** Static suggestions or a callback for values that should be read lazily. */
@@ -8,8 +14,18 @@ export interface ValuePickerOptions {
     value?: string | readonly string[];
     /** Defaults to multiple selection. */
     multiple?: boolean;
-    /** Allow values that are not in the suggestions. Defaults to true. */
+    /** Allow explicitly confirmed entries that are not in the suggestions. Defaults to true. */
+    allowCreate?: boolean;
+    /** @deprecated Use allowCreate. */
     allowCustom?: boolean;
+    /** Describes the kind of entry being selected. Defaults to `value`. */
+    kind?: NewEntryKind;
+    /** CSS class prefix for the confirmation modal; defaults to commons. */
+    classPrefix?: string;
+    /** Optional property name that provides context when selecting a value. */
+    context?: string | (() => string);
+    /** In single mode, show the chosen value as a removable chip beside the search input. */
+    showSingleValueChip?: boolean;
     placeholder?: string;
     ariaLabel?: string;
     maxSuggestions?: number;
@@ -30,9 +46,11 @@ export class ValuePicker {
     readonly inputEl: HTMLInputElement;
 
     private readonly selectedEl: HTMLDivElement;
+    private readonly statusEl: HTMLDivElement;
     private readonly suggester: ValuePickerSuggest;
     private readonly options: ValuePickerOptions;
     private readonly multiple: boolean;
+    private readonly showSingleValueChip: boolean;
     private selectedValues: string[] = [];
 
     constructor(app: App, containerEl: HTMLElement, options: ValuePickerOptions) {
@@ -41,6 +59,7 @@ export class ValuePicker {
 
         this.options = options;
         this.multiple = options.multiple ?? true;
+        this.showSingleValueChip = !this.multiple && (options.showSingleValueChip ?? false);
 
         this.rootEl = doc.createElement('div');
         this.rootEl.className = 'commons-property-picker';
@@ -50,7 +69,7 @@ export class ValuePicker {
         this.selectedEl.className = 'commons-property-picker-selected';
         this.selectedEl.dataset.selectedValues = '';
         this.selectedEl.setAttribute('aria-label', 'Selected values');
-        this.selectedEl.hidden = !this.multiple;
+        this.selectedEl.hidden = !this.multiple && !this.showSingleValueChip;
 
         this.inputEl = doc.createElement('input');
         this.inputEl.type = 'text';
@@ -61,7 +80,12 @@ export class ValuePicker {
         this.inputEl.setAttribute('aria-autocomplete', 'list');
         this.inputEl.setAttribute('aria-label', options.ariaLabel ?? 'Choose a value');
 
-        this.rootEl.append(this.selectedEl, this.inputEl);
+        this.statusEl = doc.createElement('div');
+        this.statusEl.className = 'commons-property-picker-status';
+        this.statusEl.setAttribute('role', 'status');
+        this.statusEl.hidden = true;
+
+        this.rootEl.append(this.selectedEl, this.inputEl, this.statusEl);
         containerEl.appendChild(this.rootEl);
         this.suggester = new ValuePickerSuggest(
             app,
@@ -82,12 +106,20 @@ export class ValuePicker {
     /** Updates the selection without firing `onChange`. */
     setValue(value: string | readonly string[]): void {
         const values = Array.isArray(value) ? value : [value];
-        const normalized = values.map((item) => this.normalize(item)).filter(Boolean);
-        this.selectedValues = unique(normalized).slice(0, this.multiple ? undefined : 1);
+        this.selectedValues = unique(values.map((item) => this.normalize(item)).filter(Boolean)).slice(
+            0,
+            this.multiple ? undefined : 1,
+        );
 
-        this.inputEl.value = this.multiple ? '' : (this.selectedValues[0] ?? '');
+        this.inputEl.value = this.multiple || this.showSingleValueChip ? '' : (this.selectedValues[0] ?? '');
         this.renderSelected();
         this.suggester.close();
+    }
+
+    /** Re-evaluates selected entries against the current suggestion source. */
+    refresh(): void {
+        this.suggester.close();
+        this.renderSelected();
     }
 
     /** Removes the control from its host element and closes its native suggester. */
@@ -97,9 +129,11 @@ export class ValuePicker {
     }
 
     private bindEvents(): void {
-        this.inputEl.addEventListener('input', () => {
-            if (!this.multiple) this.setSingleInputValue(this.inputEl.value);
-        });
+        if (!this.multiple && !this.showSingleValueChip) {
+            this.inputEl.addEventListener('input', () => {
+                this.setSingleInputValue(this.inputEl.value);
+            });
+        }
         this.inputEl.addEventListener('keydown', (event) => {
             if (
                 event.key === 'Backspace' &&
@@ -115,16 +149,30 @@ export class ValuePicker {
 
     private renderSelected(): void {
         while (this.selectedEl.firstChild) this.selectedEl.removeChild(this.selectedEl.firstChild);
-        if (!this.multiple) return;
+        this.selectedEl.hidden =
+            !this.multiple && (!this.showSingleValueChip || this.selectedValues.length === 0);
 
         const doc = this.selectedEl.ownerDocument;
+        const knownEntries = new Set(this.getSuggestionValues());
         for (const value of this.selectedValues) {
+            const isNew = !knownEntries.has(value);
             const chip = doc.createElement('span');
             chip.className = 'commons-property-picker-chip';
+            if (isNew) {
+                chip.dataset.entry = 'new';
+                chip.setAttribute('aria-label', `${value}, new ${this.options.kind ?? 'value'}`);
+            }
 
             const label = doc.createElement('span');
             label.textContent = value;
             chip.appendChild(label);
+
+            if (isNew) {
+                const badge = doc.createElement('span');
+                badge.className = 'commons-property-picker-new-badge';
+                badge.textContent = 'New';
+                chip.appendChild(badge);
+            }
 
             const removeButton = doc.createElement('button');
             removeButton.type = 'button';
@@ -138,6 +186,29 @@ export class ValuePicker {
             chip.appendChild(removeButton);
             this.selectedEl.appendChild(chip);
         }
+        this.renderStatus(knownEntries);
+    }
+
+    private renderStatus(knownEntries: ReadonlySet<string>): void {
+        const unrecognized = this.selectedValues.filter((value) => !knownEntries.has(value));
+        this.statusEl.hidden = unrecognized.length === 0;
+        if (!unrecognized.length) {
+            this.statusEl.textContent = '';
+            return;
+        }
+
+        const kind = this.options.kind ?? 'value';
+        if (kind === 'property') {
+            this.statusEl.textContent =
+                unrecognized.length === 1
+                    ? 'New property: this name is not present in vault metadata yet.'
+                    : 'New properties: these names are not present in vault metadata yet.';
+            return;
+        }
+        const context = this.getContext();
+        this.statusEl.textContent = context
+            ? `New value: this value is not currently used for "${context}" in the vault.`
+            : 'New value: this value is not currently present in vault metadata for this property.';
     }
 
     private commitValue(value: string): void {
@@ -157,29 +228,29 @@ export class ValuePicker {
         }
 
         this.setSingleValue(normalized);
-        this.inputEl.value = normalized;
+        this.inputEl.value = this.showSingleValueChip ? '' : normalized;
         this.suggester.close();
     }
 
     private setSingleInputValue(value: string): void {
         const normalized = this.normalize(value);
-        if (!normalized || (this.options.allowCustom ?? true)) {
-            this.setSingleValue(normalized);
-            return;
-        }
-
         const matchingSuggestion = this.getSuggestionValues().find(
             (candidate) => candidate.toLowerCase() === normalized.toLowerCase(),
         );
-        this.setSingleValue(matchingSuggestion ?? '');
+        if (matchingSuggestion) {
+            this.setSingleValue(matchingSuggestion);
+        } else if (!(this.options.allowCreate ?? this.options.allowCustom ?? true)) {
+            this.setSingleValue('');
+        }
     }
 
     private setSingleValue(value: string): void {
         const normalized = this.normalize(value);
         const next = normalized ? [normalized] : [];
-        if (sameValues(this.selectedValues, next)) return;
+        const changed = !sameValues(this.selectedValues, next);
         this.selectedValues = next;
-        this.options.onChange?.(this.getValue());
+        this.renderSelected();
+        if (changed) this.options.onChange?.(this.getValue());
     }
 
     private removeValue(value: string): void {
@@ -192,10 +263,13 @@ export class ValuePicker {
 
     private getSuggestionValues(): string[] {
         const source =
-            typeof this.options.suggestions === 'function'
-                ? this.options.suggestions()
-                : this.options.suggestions;
+            typeof this.options.suggestions === 'function' ? this.options.suggestions() : this.options.suggestions;
         return unique(source.map((value) => this.normalize(value))).filter(Boolean);
+    }
+
+    private getContext(): string {
+        const context = this.options.context;
+        return (typeof context === 'function' ? context() : context)?.trim() ?? '';
     }
 
     private normalize(value: string): string {
@@ -208,7 +282,7 @@ class ValuePickerSuggest extends AbstractInputSuggest<PickerOption> {
 
     constructor(
         app: App,
-        inputEl: HTMLInputElement,
+        private readonly inputEl: HTMLInputElement,
         private readonly options: ValuePickerOptions,
         private readonly getSelectedValues: () => readonly string[],
         onChoose: (value: string) => void,
@@ -216,26 +290,50 @@ class ValuePickerSuggest extends AbstractInputSuggest<PickerOption> {
         super(app, inputEl);
         this.maxSuggestions = Math.max(1, options.maxSuggestions ?? 8);
         this.limit = this.maxSuggestions;
-        this.onSelect((option) => onChoose(option.value));
+        this.onSelect((option) => this.choose(option, onChoose));
+    }
+
+    private choose(option: PickerOption, onChoose: (value: string) => void): void {
+        if (option.kind === 'suggestion') {
+            onChoose(option.value);
+            return;
+        }
+
+        this.close();
+        const kind = this.options.kind ?? 'value';
+        const source = this.getAllCandidates();
+        const context = this.options.context;
+        const modal = new ConfirmNewEntryModal(this.app, {
+            kind,
+            input: option.value,
+            candidates: rankCandidates(option.value, source, 5),
+            context: typeof context === 'function' ? context() : context,
+            classPrefix: this.options.classPrefix,
+            onResolve: (result: NewEntryResolution) => {
+                if (result.action === 'use' || result.action === 'create') {
+                    onChoose(result.value);
+                } else {
+                    this.inputEl.value = option.value;
+                    this.inputEl.focus();
+                }
+            },
+        });
+        modal.open();
     }
 
     protected override getSuggestions(query: string): PickerOption[] {
         const normalizedQuery = query.trim();
-        const source =
-            typeof this.options.suggestions === 'function'
-                ? this.options.suggestions()
-                : this.options.suggestions;
-        const allCandidates = unique(source.map((value) => normalizeValue(this.options, value))).filter(Boolean);
+        const allCandidates = this.getAllCandidates();
         const selected = new Set(this.getSelectedValues());
         const candidates = allCandidates.filter(
             (value) => value && (!this.options.multiple || !selected.has(value)),
         );
-        const allowCustom = this.options.allowCustom ?? true;
+        const allowCreate = this.options.allowCreate ?? this.options.allowCustom ?? true;
         const hasExactMatch = allCandidates.some(
             (value) => value.toLowerCase() === normalizedQuery.toLowerCase(),
         );
-        const addCustomValue = Boolean(normalizedQuery && allowCustom && !hasExactMatch);
-        const suggestionLimit = addCustomValue ? Math.max(0, this.maxSuggestions - 1) : this.maxSuggestions;
+        const addCreateOption = Boolean(normalizedQuery && allowCreate && !hasExactMatch);
+        const suggestionLimit = addCreateOption ? Math.max(0, this.maxSuggestions - 1) : this.maxSuggestions;
         const matches = normalizedQuery
             ? searchItems(candidates, normalizedQuery, {
                   getTitle: (value) => value,
@@ -243,17 +341,24 @@ class ValuePickerSuggest extends AbstractInputSuggest<PickerOption> {
               })
             : candidates.slice(0, suggestionLimit).map((value) => ({ item: value }));
         const suggestions: PickerOption[] = matches.map(({ item }) => ({ kind: 'suggestion', value: item }));
-        if (addCustomValue) suggestions.push({ kind: 'create', value: normalizedQuery });
+        if (addCreateOption) suggestions.push({ kind: 'create', value: query });
         return suggestions;
     }
 
     override renderSuggestion(option: PickerOption, element: HTMLElement): void {
         if (option.kind === 'create') {
             element.addClass('commons-property-picker-create');
-            element.setText(this.options.getCreateLabel?.(option.value) ?? `Add "${option.value}"`);
+            const kind = this.options.kind ?? 'value';
+            element.setText(this.options.getCreateLabel?.(option.value) ?? `Create new ${kind} "${option.value}"…`);
         } else {
             element.setText(option.value);
         }
+    }
+
+    private getAllCandidates(): string[] {
+        const source =
+            typeof this.options.suggestions === 'function' ? this.options.suggestions() : this.options.suggestions;
+        return unique(source.map((value) => normalizeValue(this.options, value))).filter(Boolean);
     }
 }
 
@@ -305,6 +410,30 @@ function installPickerStyles(doc: Document): void {
             color: var(--tag-color, var(--text-accent));
             background: var(--tag-background, var(--background-modifier-hover));
             overflow-wrap: anywhere;
+        }
+        .commons-property-picker-chip[data-entry="new"] {
+            border: 1px dashed var(--text-muted);
+            background: var(--background-primary);
+        }
+        .commons-property-picker-new-badge {
+            border: 1px solid currentColor;
+            border-radius: 3px;
+            padding: 0.05rem 0.2rem;
+            color: var(--text-muted);
+            font-size: 0.65em;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+        .commons-property-picker-status {
+            flex: 1 0 100%;
+            margin: 0;
+            color: var(--text-muted);
+            font-size: 0.8em;
+            line-height: 1.35;
+        }
+        .commons-property-picker-status[hidden] {
+            display: none;
         }
         .commons-property-picker .commons-property-picker-remove {
             display: inline-flex;

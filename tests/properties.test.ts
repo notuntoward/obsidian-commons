@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { collectVaultMetadata, getPropertySuggestions, normalizeTag, ValuePicker } from '../src/properties';
-import { MockAbstractInputSuggest, MockApp, MockTFile } from '../src/testing/obsidian-mock';
+import { collectVaultMetadata, getPropertySuggestions, isListProperty, normalizeTag, ValuePicker } from '../src/properties';
+import { MockAbstractInputSuggest, MockApp, MockModal, MockTFile } from '../src/testing/obsidian-mock';
+
+function pressConfirmationKey(modal: MockModal, key: string, init: KeyboardEventInit = {}): void {
+    const registration = (modal.scope as any).registrations.find(
+        (entry: any) => entry.key === key && entry.modifiers === null,
+    );
+    expect(registration, 'key registration').toBeDefined();
+    registration.func(new KeyboardEvent('keydown', { key, ...init }));
+}
 
 describe('vault metadata catalog', () => {
     it('collects properties, scalar and list values, and vault tags', () => {
@@ -48,6 +56,11 @@ describe('vault metadata catalog', () => {
         expect(catalog.tags).toEqual(['inline-tag', 'project', 'research']);
         expect(getPropertySuggestions(catalog, 'tags')).toEqual(catalog.tags);
         expect(getPropertySuggestions(catalog, 'title')).toEqual(['Example']);
+        expect(isListProperty(catalog, 'priority')).toBe(false);
+        expect(isListProperty(catalog, 'title')).toBe(false);
+        expect(isListProperty(catalog, 'category')).toBe(true);
+        expect(isListProperty(catalog, 'tags')).toBe(true);
+        expect(isListProperty(catalog, 'unindexed')).toBe(false);
     });
 
     it('aggregates mixed observed types and values without coercing objects', () => {
@@ -128,13 +141,14 @@ describe('ValuePicker', () => {
         container.remove();
         themeStyle.remove();
     });
-    it('uses Obsidian suggestions for property values and multi-value chips', () => {
+    it('uses Obsidian suggestions for property values and multi-value chips', async () => {
         const app = new MockApp();
         const container = document.createElement('div');
         const onChange = vi.fn();
         const picker = new ValuePicker(app as any, container, {
             suggestions: ['status', 'tags'],
             value: ['title'],
+            kind: 'property',
             onChange,
         });
         const input = picker.inputEl;
@@ -146,7 +160,7 @@ describe('ValuePicker', () => {
             .suggestions()
             .find((option) => option.kind === 'suggestion' && option.value === 'tags');
         expect(tagOption).toBeDefined();
-        suggest.select(tagOption!);
+        await suggest.select(tagOption!);
         expect(picker.getValue()).toEqual(['title', 'tags']);
         expect(onChange).toHaveBeenLastCalledWith(['title', 'tags']);
 
@@ -156,12 +170,17 @@ describe('ValuePicker', () => {
         remove!.click();
         expect(picker.getValue()).toEqual(['tags']);
 
-        input.value = 'custom-field';
+        input.value = 'new-field';
         input.dispatchEvent(new Event('input', { bubbles: true }));
         const createOption = suggest.suggestions().find((option) => option.kind === 'create');
-        expect(createOption?.value).toBe('custom-field');
+        expect(createOption?.value).toBe('new-field');
         suggest.select(createOption!);
-        expect(picker.getValue()).toEqual(['tags', 'custom-field']);
+        const modal = MockModal.instances.at(-1)!;
+        expect(modal.titleEl.textContent).toBe('No property named "new-field".');
+        expect(picker.getValue()).toEqual(['tags']);
+        (modal as any).openedAt -= 151;
+        pressConfirmationKey(modal, 'Enter', { ctrlKey: true });
+        expect(picker.getValue()).toEqual(['tags', 'new-field']);
         picker.destroy();
         expect(container.childElementCount).toBe(0);
     });
@@ -187,12 +206,150 @@ describe('ValuePicker', () => {
         expect(onChange).toHaveBeenLastCalledWith(['urgent']);
     });
 
-    it('does not offer custom values when custom values are disabled', () => {
+    it('shows a selected single value as a removable chip when enabled', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const onChange = vi.fn();
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: ['completed', 'urgent'],
+            value: 'completed',
+            multiple: false,
+            showSingleValueChip: true,
+            onChange,
+        });
+        const input = picker.inputEl;
+        const suggest = MockAbstractInputSuggest.instances.at(-1)!;
+
+        expect(picker.getValue()).toEqual(['completed']);
+        expect(input.value).toBe('');
+        expect(picker.rootEl.querySelector('.commons-property-picker-chip')?.textContent).toContain('completed');
+
+        input.value = 'urgent';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(picker.getValue()).toEqual(['completed']);
+        const urgent = suggest.suggestions().find((option) => option.value === 'urgent');
+        expect(urgent).toBeDefined();
+        suggest.select(urgent!);
+        expect(picker.getValue()).toEqual(['urgent']);
+        expect(onChange).toHaveBeenLastCalledWith(['urgent']);
+
+        picker.rootEl.querySelector<HTMLButtonElement>('button[aria-label="Remove urgent"]')!.click();
+        expect(picker.getValue()).toEqual([]);
+        expect(picker.rootEl.querySelector<HTMLElement>('[data-selected-values]')?.hidden).toBe(true);
+        picker.destroy();
+    });
+
+    it('offers existing candidates before allowing a new value', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const onChange = vi.fn();
+        const picker = new ValuePicker(app as any, container, {
+            kind: 'value',
+            context: 'tags',
+            suggestions: ['politics'],
+            onChange,
+        });
+        const input = picker.inputEl;
+        const suggest = MockAbstractInputSuggest.instances.at(-1)!;
+        const createOption = suggest.suggestions('politcs').find((option) => option.kind === 'create');
+        expect(createOption).toMatchObject({ kind: 'create', value: 'politcs' });
+
+        suggest.select(createOption!);
+        const modal = MockModal.instances.at(-1)!;
+        expect(modal.titleEl.textContent).toBe('No value "politcs" for property "tags".');
+        expect(modal.contentEl.textContent).toContain('politics');
+        expect(picker.getValue()).toEqual([]);
+        (modal as any).openedAt -= 151;
+        pressConfirmationKey(modal, 'Enter');
+
+        expect(picker.getValue()).toEqual(['politics']);
+        expect(onChange).toHaveBeenLastCalledWith(['politics']);
+        expect(input.value).toBe('');
+        picker.destroy();
+    });
+
+    it('keeps the typed text and selection unchanged when backing out', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const onChange = vi.fn();
+        const picker = new ValuePicker(app as any, container, {
+            kind: 'value',
+            suggestions: ['politics'],
+            onChange,
+        });
+        const input = picker.inputEl;
+        const suggest = MockAbstractInputSuggest.instances.at(-1)!;
+        input.value = '  politcS  ';
+        const createOption = suggest.suggestions(input.value).find((option) => option.kind === 'create');
+        expect(createOption?.value).toBe('  politcS  ');
+
+        suggest.select(createOption!);
+        const modal = MockModal.instances.at(-1)!;
+        expect(modal.titleEl.textContent).toBe('No value named "  politcS  ".');
+        modal.contentEl.querySelector<HTMLButtonElement>('button[aria-keyshortcuts="Escape"]')!.click();
+
+        expect(picker.getValue()).toEqual([]);
+        expect(onChange).not.toHaveBeenCalled();
+        expect(input.value).toBe('  politcS  ');
+        expect(document.activeElement).toBe(input);
+        picker.destroy();
+        container.remove();
+    });
+
+    it('marks a confirmed property name as new and explains that it is absent from vault metadata', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const picker = new ValuePicker(app as any, container, {
+            kind: 'property',
+            suggestions: ['status'],
+            multiple: false,
+            showSingleValueChip: true,
+        });
+        const suggest = MockAbstractInputSuggest.instances.at(-1)!;
+
+        suggest.select(suggest.suggestions('state').find((option) => option.kind === 'create')!);
+        const modal = MockModal.instances.at(-1)!;
+        (modal as any).openedAt -= 151;
+        pressConfirmationKey(modal, 'Enter', { ctrlKey: true });
+
+        const chip = picker.rootEl.querySelector<HTMLElement>('.commons-property-picker-chip');
+        expect(chip?.dataset.entry).toBe('new');
+        expect(chip?.querySelector('.commons-property-picker-new-badge')?.textContent).toBe('New');
+        expect(picker.rootEl.querySelector('.commons-property-picker-status')?.textContent).toContain(
+            'not present in vault metadata',
+        );
+        picker.destroy();
+    });
+    it('marks an explicitly created value and explains that it is not yet in the property', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const picker = new ValuePicker(app as any, container, {
+            kind: 'value',
+            context: 'tags',
+            suggestions: ['politics'],
+        });
+        const suggest = MockAbstractInputSuggest.instances.at(-1)!;
+        const createOption = suggest.suggestions('poitics').find((option) => option.kind === 'create');
+        suggest.select(createOption!);
+        const modal = MockModal.instances.at(-1)!;
+        (modal as any).openedAt -= 151;
+        pressConfirmationKey(modal, 'Enter', { ctrlKey: true });
+
+        const chip = picker.rootEl.querySelector<HTMLElement>('.commons-property-picker-chip');
+        expect(chip?.dataset.entry).toBe('new');
+        expect(chip?.querySelector('.commons-property-picker-new-badge')?.textContent).toBe('New');
+        expect(picker.rootEl.querySelector('.commons-property-picker-status')?.textContent).toContain(
+            'not currently used for "tags"',
+        );
+        picker.destroy();
+    });
+    it('does not offer new entries when creation is disabled', () => {
         const app = new MockApp();
         const container = document.createElement('div');
         const picker = new ValuePicker(app as any, container, {
             suggestions: ['existing'],
-            allowCustom: false,
+            allowCreate: false,
         });
         const input = picker.inputEl;
         const suggest = MockAbstractInputSuggest.instances.at(-1)!;
@@ -203,17 +360,30 @@ describe('ValuePicker', () => {
         expect(picker.getValue()).toEqual([]);
     });
 
-    it('requires a suggested value in single mode when custom values are disabled', () => {
+    it('supports the deprecated allowCustom alias for disabling creation', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: ['existing'],
+            allowCustom: false,
+        });
+        const suggest = MockAbstractInputSuggest.instances.find(({ inputEl }) => inputEl === picker.inputEl)!;
+
+        expect(suggest.suggestions('new')).toEqual([]);
+        picker.destroy();
+    });
+
+    it('requires a suggested value in single mode when creation is disabled', () => {
         const app = new MockApp();
         const container = document.createElement('div');
         const picker = new ValuePicker(app as any, container, {
             suggestions: ['urgent'],
             multiple: false,
-            allowCustom: false,
+            allowCreate: false,
         });
         const input = picker.inputEl;
 
-        input.value = 'custom';
+        input.value = 'new-entry';
         input.dispatchEvent(new Event('input', { bubbles: true }));
         expect(picker.getValue()).toEqual([]);
 

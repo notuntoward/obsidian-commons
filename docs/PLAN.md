@@ -138,3 +138,4 @@ tell the user. Never leave the docs describing a workflow nobody follows.
   hit an npm peer-resolution crash).
 - 2026-10-22: `link-hover-highlight` deleted and removed from commons consumers list.
 - 2026-10-22: Added `commons/properties` after an audit found repeated property/tag settings and command inputs. Keep the catalog and picker generic; each plugin owns persistence, allowed value kinds, and feature-specific controls. Use only Obsidian's public vault/metadata APIs; do not depend on the core Properties view's undocumented UI implementation.
+- 2026-10-23: `ValuePicker` requires explicit confirmation before creating any entry outside existing suggestions; consumers supply property/value catalogs and plugin-specific modal CSS prefixes. Page Color Prop refreshes suggestions when Obsidian resolves vault metadata.

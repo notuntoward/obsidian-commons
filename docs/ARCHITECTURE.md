@@ -63,7 +63,10 @@ const picker = new ValuePicker(app, setting.controlEl, {
 
 Use `catalog.tags` for a tag picker and
 `getPropertySuggestions(catalog, propertyName)` for values observed on a
-property. `FrontmatterPropertyInfo.kinds` distinguishes scalar strings, numbers,
+property. `isListProperty(catalog, propertyName)` returns true when a property
+is observed as a list property (multiple values, one per line in YAML, including
+tags and aliases) and false for scalar properties (text, number, checkbox, date).
+`FrontmatterPropertyInfo.kinds` distinguishes scalar strings, numbers,
 booleans, nulls, string lists, mixed lists, objects, and other values; suggestions
 are strings, so callers can decide which kinds make sense for their feature.
 `collectVaultMetadata(app, files)` can be restricted to a known file scope. The
@@ -71,10 +74,13 @@ catalog is a snapshot: collect it when opening a settings view or command rather
 than rescanning on each keystroke.
 
 `ValuePicker` defaults to multi-select with removable chips and supports
-single-value mode, fuzzy suggestions, optional custom values, and a caller
-provided normalizer. Suggestions use Obsidian's public `AbstractInputSuggest` API;
-the picker does not depend on private Properties-view internals. Its chip styles
-use the containing element's document and Obsidian theme variables, so they are
+single-value mode, fuzzy suggestions, and explicit creation of new entries. A
+`Create new …` row opens `ConfirmNewEntryModal`: users can select a ranked
+existing candidate or deliberately create the exact text with Mod+Enter. Use
+`classPrefix` to scope the modal's plugin-specific classes and theme-aware CSS
+to the consumer. Suggestions use Obsidian's public `AbstractInputSuggest` API;
+the picker does not depend on private Properties-view internals. Its styles use
+the containing element's document and Obsidian theme variables, so they are
 scoped per main or pop-out document.
 
 ## Navigation model rules (from next-tab-group's hard-won history)

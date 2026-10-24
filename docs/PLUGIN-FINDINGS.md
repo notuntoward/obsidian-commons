@@ -90,22 +90,25 @@ Status of the Cross-cutting and next-tab-group items is tracked in CHECKLIST.md 
 
 Deleted; folder removed and no longer a consumer of commons (2026-10-22).
 
-## Property and tag specification controls (audit 2026-10-22)
+## Property and tag specification controls (audit 2026-10-23)
 
-These consumers were identified in the audit. `obsidian-file-palette` is the first
-adopter; the remaining candidates still need migration and full checks.
+The audit found several settings and commands that ask users to type property names or
+tags. `commons/properties` now provides a metadata catalog, candidate completions, and
+an explicit confirmation flow for entries not yet present in the vault.
 
 - [x] **obsidian-file-palette**: `searchProperties` remains a string array, but the
-  comma-separated setting is now `commons/properties`' multi-value picker. It uses
-  observed string/string-list property names as suggestions and still allows a
-  user to add a custom property name.
-- **page-color-prop**: color mapping rules accept plain-text property and value
-  inputs plus an exact/contains mode. Add property-name/value suggestions, while
-  keeping the mapping rule and match-mode UI plugin-specific.
-- **obsidian-property-porter**: include/exclude property keys use comma-separated
-  text, while tag selection already has a capable but large custom modal. Replace
-  these with the shared picker where practical; preserve tag filtering, custom
-  values, and current selection behavior.
+  comma-separated setting is now `commons/properties`' multi-value picker. It offers
+  observed string/string-list property names and requires explicit confirmation to
+  create a new name.
+- [x] **page-color-prop**: each mapping rule now has shared property and value pickers
+  backed by refreshed vault metadata. The plugin keeps its mapping schema, match mode,
+  color controls, and rule ordering; new names and values require explicit confirmation.
+- [x] **obsidian-property-porter**: settings include/exclude property keys use
+  `commons/properties` `ValuePicker`. Extended tag-only modal into `SelectPropertiesModal`
+  and added `select-properties-to-paste` command for all properties: multi-value list
+  selection ("Select all", "Clear", candidate pills) and scalar conflict resolution
+  where users must choose one of the conflicting options. Tag filtering and backwards
+  compatibility preserved.
 - **obsidian-multi-tab**: add/remove/rename tag and add/remove property commands
   use free-text modal inputs. Use tags or property names as suggestions, keeping
   command-specific confirmation and rename behavior local.

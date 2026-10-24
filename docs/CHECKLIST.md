@@ -47,7 +47,7 @@ Branch `commons-adoption` in `../next-tab-group`.
 
 ## Phase 1b - residual findings from PLUGIN-FINDINGS (Cross-cutting, next-tab-group)
 
-Source-checked 2026-10-20. Items marked done are verified; open items are the work still owed. Line numbers are approximate.
+Source-checked 2026-10-23. Items marked done are verified; open items are the work still owed. Line numbers are approximate.
 
 - [x] Main-window identity via commons `isMain` (commons + NTG model)
 - [x] NTG: replaced remaining bare `window`/`activeWindow` main-window comparisons (`main.ts` ~965, ~1002, ~1935, ~2396; `collect-tabs-modal.ts` ~66, ~916) with the model's `isMainWindow`/passed-in window
@@ -115,13 +115,21 @@ Source-checked 2026-10-20. Items marked done are verified; open items are the wo
 ## Phase 4b - commons/properties
 
 - [x] Add a public vault metadata catalog for property names, observed value kinds, scalar/list suggestions, and tags
-- [x] Add a compact accessible picker supporting single values, multi-value chips, fuzzy suggestions, custom values, and normalization
-- [x] Test mixed scalar/list/object metadata, tag normalization, caller-scoped scans, picker selection/removal, single mode, and custom-value policy
+- [x] Add a compact accessible picker supporting single values, multi-value chips, fuzzy suggestions, confirmed new entries, and normalization
+- [x] Test mixed scalar/list/object metadata, tag normalization, caller-scoped scans, picker selection/removal, single mode, and new-entry confirmation/cancellation
 - [x] Reset multi-value chip remove buttons against Obsidian Settings button styles, with compact hit targets and visible keyboard focus
+- [x] Add keyboard-first `ConfirmNewEntryModal` with ranked candidates, exact-input confirmation, keyboard navigation, and accessible announcements
+- [x] Rank candidate names with case-insensitive exact matching and Damerau-Levenshtein distance, with focused unit coverage
 - [x] Adopt `commons/properties` in `obsidian-file-palette` for search-property settings (chips replace comma-separated input; persisted values remain a string array)
-- [ ] Adopt property-name and value pickers in `page-color-prop`, `obsidian-property-porter`, and `obsidian-multi-tab`
+- [x] Adopt `commons/properties` in `page-color-prop` for property/value suggestions and opt-in single-value chips (mapping schema remains string-valued; suggestions refresh after metadata resolves)
+- [x] Adopt `commons/properties` in `obsidian-property-porter` (settings pickers and `SelectPropertiesModal` for all frontmatter properties, multi-value list picking, and scalar conflict resolution)
+- [ ] Adopt property/tag pickers in `obsidian-multi-tab`
 - [ ] Evaluate `obsidian-perplexity-saver`'s simple AI-generated tag setting as a small follow-on adoption
-- [ ] Run each attached consumer's full checks and manual Obsidian checks after adoption
+- [x] Run full automated checks for `page-color-prop` and `obsidian-file-palette` after adoption
+- [ ] Manually verify the shared new-entry flow in Obsidian: completion selection,
+  immediate double-Enter protection, Escape focus/text restoration, Ctrl/⌘+Enter
+  creation, IME/repeated-key handling, distinct new-entry styling, and screen-reader
+  announcements.
 
 ## Phase 5 - release and guard
 

@@ -4,6 +4,99 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-23 - Session 28: Save WIP progress across commons and consumer plugins
+
+**Done** (commons `main` and consumers committed and pushed as WIP)
+
+- Extended `MockModal` with `modalEl` and `containerEl` and `MockSetting` with `addButton`, `addText`, and `addDropdown` in `commons/testing/obsidian-mock.ts` so all consumer test suites pass against the updated mock.
+- Verified test suite and build across commons and all 10 consumers: `npm run check` PASS (179 tests in commons), `node scripts/consumers.mjs check all` PASS (all 10 consumer plugins pass build and tests).
+- Committed and pushed WIP progress across `obsidian-commons` and associated dirty consumer plugins (`obsidian-property-porter`, `obsidian-file-palette`, `obsidian-visible-cursor`, `obsidian-perplexity-saver`, `obsidian-steady-links`, `obsidian-incremental-search`, `next-tab-group`, `obsidian-multi-tab`).
+
+**Checks**:
+- commons: `npm run check` PASS (lint, typecheck, 179 tests).
+- all 10 consumers: `node scripts/consumers.mjs check all` PASS.
+
+**Next step**: Continue the remaining property/tag picker audit with `obsidian-multi-tab`.
+
+---
+
+## 2026-10-23 - Session 27: Extend Property Porter for all properties and align with Obsidian property types
+
+**Done** (commons `main`; `obsidian-property-porter` `commons-adoption`)
+
+- Replaced "categorical" terminology in `commons/properties` with stock Obsidian property models: List & Tags (multi-value) versus scalar properties (Text, Number, Checkbox, Date, Date & time). Added `isListProperty(catalog, propertyName)` to `commons/properties` and removed `isCategoricalProperty`.
+- Documented `isListProperty` and property type distinctions in `docs/ARCHITECTURE.md`, `docs/CHECKLIST.md`, and `docs/PLUGIN-FINDINGS.md`.
+- Implemented `SelectPropertiesModal` and the `select-properties-to-paste` command in Property Porter (`obsidian-property-porter`), extending the previous tag-only picker to all frontmatter properties:
+  - When notes with more than one possible value are merged (list properties or multiple values), the interface provides "Select all", "Clear", and candidate toggle pills to easily select one, several, or all values, backed by `commons/properties` `ValuePicker`.
+  - When notes with a scalar property are merged and have conflicting values, the user is presented with the options (candidate pills and conflict notice) and must select exactly one.
+  - Users can search and add any property from the vault catalog or remove unwanted properties before committing.
+  - Updated `unionFrontmatter` with an optional `{ gatherConflicts: boolean }` so headless tab group union retains its first-scalar behavior by default while merge workflows gather conflicting candidate options for interactive resolution.
+- Added 10 new unit and end-to-end tests covering `SelectPropertiesModal` and `selectPropertiesToPaste` (total 132 tests in property-porter, all passing).
+
+**Checks**:
+- commons: `npm run check` PASS (lint, typecheck, 179 tests).
+- obsidian-property-porter: `npm run build` PASS (lint, tsc, esbuild production bundle), `npx vitest run` PASS (132 tests).
+- obsidian-file-palette: `npm run build` PASS.
+- page-color-prop: `npm run build` PASS.
+
+**Next step**: Continue the remaining property/tag picker audit with `obsidian-multi-tab`.
+
+---
+
+## 2026-10-23 - Session 26: Confirm new property entries and adopt Page Color Prop
+
+**Done** (commons `main` UNCOMMITTED; `page-color-prop` `commons-adoption` UNCOMMITTED; `obsidian-file-palette` `commons-adoption` UNCOMMITTED; no commits or pushes)
+
+- Added `ConfirmNewEntryModal` and ranked candidate suggestions to `commons/properties`. The shared picker now sends typed non-matches through an explicit Create row and a keyboard-first modal; the user can use a close existing candidate, create the exact input, or go back without changing the setting. New entries have a distinct chip and explanatory status. The old `allowCustom` option remains as a deprecated source-compatibility alias; it is not shown to users.
+- Adopted the shared pickers in Page Color Prop's property and value fields. Suggestions come from refreshed vault metadata (including the tag catalog for the `tags` property); each configurable mapping rule keeps its independent controls and existing persisted schema.
+- Built Page Color Prop from `C:\Users\scott\repos\page-color-prop`, the existing Main vault junction target, and bumped the linked manifest to `1.2.6`. Rebuilt File Palette from `C:\Users\scott\repos\obsidian-file-palette`. No vault junctions were changed.
+
+**Checks**: commons `npm run check` PASS (lint, typecheck, 179 tests); `node scripts/consumers.mjs check page-color-prop` PASS; `node scripts/consumers.mjs check obsidian-file-palette` PASS; Page Color Prop `npm test` PASS (93 tests) and `npm run build` PASS; File Palette `npm run test:run` PASS (134 tests) and `npm run build` PASS; `git diff --check` PASS in all three repos. Main vault junctions still point to the existing checkouts. Repo and vault `main.js` SHA-256 match: Page Color Prop `6643A008F537058ACCD72D234CD908B56E1ABB697832DCCBC0131F209A0A0A6E`; File Palette `487D8EA7D66A553F39A842D77BF8D82283E904D7DD5A47D3206E6E1BDB685BAC`.
+
+**Manual Obsidian check still needed**: I did not interact with the running Obsidian UI. After reloading Page Color Prop `1.2.6` in Main, verify existing property/value completions (including typing `politi` for the `politics` tag), the new-entry `New` treatment and explanation, and independent pickers in multiple/blank rules. Exercise Enter to open the modal, immediate double-Enter protection, number/arrow/click candidate selection, Escape returning focus with exact input intact, Ctrl+Enter on Windows and ⌘+Enter on macOS to create, repeated-key and IME handling, and screen-reader announcements of the title, candidates, and active item.
+
+**Next step**: Perform that live smoke test, then continue the remaining property/tag picker audit with `obsidian-property-porter` and `obsidian-multi-tab`. Keep using their existing repository checkouts and vault links.
+
+**User must do**: Reload or disable/enable Page Color Prop in Main so Obsidian loads manifest version `1.2.6` and its rebuilt `main.js`.
+
+---
+## 2026-10-23 - Session 25: Refresh property suggestions and confirm new entries
+
+**Done** (commons `main` UNCOMMITTED; `page-color-prop` `commons-adoption` UNCOMMITTED; `obsidian-file-palette` `commons-adoption` UNCOMMITTED)
+
+- Added a default confirmation modal to `commons/properties` `ValuePicker` for every typed entry that is not among the suggestions. Choosing an existing completion accepts it directly, while creating a new entry requires explicit confirmation. Cancel and modal dismissal leave the setting unchanged.
+- Updated Page Color Prop’s settings to query the metadata catalog dynamically and refresh it on metadata-cache `resolved`. Property-name suggestions now come from observed frontmatter properties, and value suggestions use the selected property’s scalar/list values or the vault tag catalog for `tags`.
+- Updated File Palette’s setting description and tests to exercise the explicit Create-confirmation path for new search-property names.
+- Bumped Page Color Prop to `1.2.5` and rebuilt from `C:\Users\scott\repos\page-color-prop`, which is the Main vault junction target. Rebuilt File Palette from its linked checkout as well; no vault junctions were changed.
+
+**Checks**: commons `npm run check` PASS (lint, typecheck, 166 tests); `node scripts/consumers.mjs check page-color-prop` PASS; page-color-prop `npm test` PASS (91 tests); `node scripts/consumers.mjs check obsidian-file-palette` PASS; file-palette `npm run test:run` PASS (134 tests). Verified both Main vault junction targets contain the freshly built `main.js`; SHA-256 is `83B6BD008D8D7F9987833BE18547639773C141745590D36C70C902FEF7CDD0A0` for Page Color Prop and `01F9E879406E262F16E2E0C5C722C2EB0C5F23A851C4D43A6E62A0D41BFDABF2` for File Palette. Page Color Prop’s linked manifest reports `1.2.5`.
+
+**Decision**: Keep new entries available, but require a deliberate confirmation when typed text does not match an existing completion. This allows intentional new properties/tags without silently persisting typos.
+
+**Next step**: Reload Page Color Prop in the Main vault and test an existing property-name completion and the `politics` tag completion by typing `politi`. Also choose the `Create new …` item and verify Back (or Escape) leaves the rule unchanged while Create adds the entry. Continue the remaining picker audit in `obsidian-property-porter` after this live check.
+
+**User must do**: Reload or disable/enable Page Color Prop in the Main vault to load version `1.2.5`. No Python runtime or installation is involved.
+
+---
+## 2026-10-23 - Session 24: Make Page Color Props pickers visibly selectable
+
+**Done** (commons `main` UNCOMMITTED; `page-color-prop` `commons-adoption` UNCOMMITTED)
+
+- Responded to the settings screenshot: the first integration used the shared autocomplete, but single-value mode rendered the selected item inside a plain text input, making the new control look unchanged.
+- Added an additive `showSingleValueChip` option to `commons/properties` `ValuePicker`. In opt-in single mode, the chosen value is a compact removable chip and the adjacent input stays available for fuzzy suggestions and explicit new-entry prompts. Existing single-input behavior remains the default for compatibility.
+- Enabled this mode for Page Color Props' property and value fields. Rules still store exactly one property name and one string value; chips are only the editing UI.
+- Added red-first tests in commons and page-color-prop for single-chip selection, removal, and metadata-backed rule suggestions.
+
+**Checks**: commons `npm run check` PASS (164 tests); `node scripts/consumers.mjs check page-color-prop` PASS; page-color-prop `npm test` PASS (90 tests). `git diff --check` PASS in both repos. Confirmed the production bundle contains the chip picker and the Main plugin junction target has matching SHA-256 `8137f106a199d0cdf487efdc5ebccf5306a32f70c7d48345502ce65b0f9b707c`.
+
+**Decision**: Keep the visible single-value chip mode opt-in so existing consumers that use single mode retain their current input semantics and appearance unless they choose the new affordance.
+
+**Next step**: Reload Page Color Props in the Main vault and confirm the property and value now appear as removable chips with suggestion inputs. Then continue the remaining property/tag picker audit with `obsidian-property-porter`.
+
+**User must do**: Reload the Main vault (or disable/enable Page Color Props) to load the rebuilt `main.js`; the existing junction was not changed.
+
+---
+
 ## 2026-10-22 - Session 23: Fix property picker chip styling in Obsidian settings
 
 **Done** (commons `main`; rebuilt `obsidian-file-palette`)
@@ -38,11 +131,11 @@ confirming which existing checkout is its live build source.
 - Replaced file palette's comma-separated search-property textbox with
   `commons/properties` `ValuePicker`; selections remain persisted as `string[]`.
 - Property suggestions come from a vault metadata snapshot when settings render,
-  are limited to observed string/string-list properties, and allow custom names.
+  are limited to observed string/string-list properties, and allow confirmed new names.
 - The shared picker uses Obsidian's public `AbstractInputSuggest` for its native
   suggestion behavior; plugin settings continue to own persistence and policy.
-- Updated file-palette tests to exercise chips, observed suggestions, custom
-  values, and existing property-search behavior.
+- Updated file-palette tests to exercise chips, observed suggestions, new
+  entries, and existing property-search behavior.
 - Updated the architecture guide, adoption checklist, and consumer findings.
 
 **Checks**: `obsidian-file-palette` `npm run build` PASS; `npm run test:run` PASS
@@ -56,13 +149,13 @@ still pending.
 - Keep the picker generic and use only Obsidian's public suggestion API rather
   than coupling commons to private Properties-view UI internals.
 - Keep file palette's existing string-array setting schema and restrict only
-  catalog suggestions; typed custom property names remain available.
+  catalog suggestions; typed new property names require confirmation.
 
 **Next step**: Ask which `page-color-prop` checkout is live before building there,
 then consider its property/value mapping controls. Do not change any vault links.
 
 **User must do**: Reload the Main vault to smoke-test search-property selection,
-custom property entry, and persistence in the Search settings group.
+new property entry, and persistence in the Search settings group.
 
 ---
 ## 2026-10-22 - Session 21: Add commons/properties metadata catalog and picker
@@ -74,7 +167,7 @@ custom property entry, and persistence in the Search settings group.
     kinds, scalar/list value suggestions, and normalized vault tags.
   - Helpers for property-value suggestions and tag normalization.
   - A compact, theme-aware `ValuePicker` for single values or multi-value chips,
-    including fuzzy suggestions, keyboard support, custom-value policy, and
+    including fuzzy suggestions, keyboard support, confirmed new entries, and
     caller-supplied normalization.
 - Exported the sub-path in `package.json` and added coverage for catalog
   aggregation, mixed property kinds, file-scoped scans, tags, and picker behavior.

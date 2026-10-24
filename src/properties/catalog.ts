@@ -115,9 +115,27 @@ export function collectVaultMetadata(app: App, files?: readonly TFile[]): VaultM
 }
 
 /**
- * Returns values suitable for a property-value suggester. Obsidian tags are
- * special: use the complete vault tag catalog, which also includes inline tags.
+ * Returns true if a property is observed as a list property (multiple values,
+ * one per line in YAML) rather than a scalar property across the vault.
+ * Tags and aliases are always list properties in Obsidian.
  */
+export function isListProperty(catalog: VaultMetadataCatalog, property: string): boolean {
+    const propertyName = property.trim();
+    const normalized = propertyName.toLowerCase();
+    if (normalized === 'tag' || normalized === 'tags' || normalized === 'alias' || normalized === 'aliases') {
+        return true;
+    }
+
+    const info =
+        catalog.properties.find((candidate) => candidate.name === propertyName) ??
+        catalog.properties.find((candidate) => candidate.name.toLowerCase() === normalized);
+    if (!info) {
+        return false;
+    }
+
+    return info.kinds.includes('string-list') || info.kinds.includes('list');
+}
+
 export function getPropertySuggestions(catalog: VaultMetadataCatalog, property: string): string[] {
     const propertyName = property.trim();
     const normalizedProperty = propertyName.toLowerCase();
