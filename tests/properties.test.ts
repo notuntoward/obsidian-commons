@@ -130,6 +130,45 @@ describe('vault metadata catalog', () => {
         expect(getPropertyType(catalog, 'unknown', ['ordinary text'])).toBeUndefined();
     });
 
+    it('uses the property types declared in Obsidian over inference from values', () => {
+        const app = new MockApp();
+        const note = new MockTFile('note.md');
+        app.vault.getMarkdownFiles = () => [note];
+        app.metadataCache.setFileCache(note, {
+            frontmatter: { created_date: '2025-11-13T12:40:12-08:00', mixed: '2026-07-14', plain: '2026-07-14' },
+        });
+        const declared: Record<string, { name: string; widget: string }> = {
+            created_date: { name: 'created_date', widget: 'datetime' },
+            mixed: { name: 'mixed', widget: 'date' },
+            plain: { name: 'plain', widget: 'text' },
+            bogus_date: { name: 'bogus_date', widget: 'datetime' },
+            labels: { name: 'labels', widget: 'multitext' },
+            done: { name: 'done', widget: 'checkbox' },
+        };
+        (app as any).metadataTypeManager = { getAllProperties: () => declared };
+
+        const catalog = collectVaultMetadata(app as any);
+
+        expect(getPropertyType(catalog, 'created_date', ['not a date'])).toBe('datetime');
+        expect(getPropertyType(catalog, 'Mixed')).toBe('date');
+        expect(getPropertyType(catalog, 'plain')).toBe('text');
+        expect(getPropertyType(catalog, 'bogus_date')).toBe('datetime');
+        expect(getPropertyType(catalog, 'labels')).toBe('list');
+        expect(getPropertyType(catalog, 'done')).toBe('checkbox');
+        expect(isListProperty(catalog, 'labels')).toBe(true);
+    });
+
+    it('treats a property with only date and date-time values as a date-time', () => {
+        const app = new MockApp();
+        const a = new MockTFile('a.md');
+        const b = new MockTFile('b.md');
+        app.vault.getMarkdownFiles = () => [a, b];
+        app.metadataCache.setFileCache(a, { frontmatter: { when: '2025-11-13T12:40:12-08:00' } });
+        app.metadataCache.setFileCache(b, { frontmatter: { when: '2026-07-14' } });
+
+        expect(getPropertyType(collectVaultMetadata(app as any), 'when')).toBe('datetime');
+    });
+
     it('normalizes the leading hash from tag values', () => {
         expect(normalizeTag('  ##topic/subtopic  ')).toBe('topic/subtopic');
         expect(normalizeTag('  ')).toBe('');
@@ -252,6 +291,92 @@ describe('ValuePicker', () => {
 
         expect(picker.getValue()).toEqual(['2026-10-25T09:15-07:00']);
         expect(picker.inputEl.value).toBe('2026-10-25T09:15');
+        picker.destroy();
+    });
+
+    it.each(['date', 'datetime-local'] as const)(
+        'does not commit a partially typed year in a native %s input until it is complete or blurred',
+        (inputType) => {
+            const app = new MockApp();
+            const container = document.createElement('div');
+            const onChange = vi.fn();
+            const picker = new ValuePicker(app as any, container, {
+                suggestions: [],
+                multiple: false,
+                inputType,
+                onChange,
+            });
+            const time = inputType === 'date' ? '' : 'T10:00';
+
+            for (const partial of ['0002', '0020', '0202']) {
+                picker.inputEl.value = `${partial}-02-03${time}`;
+                picker.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            expect(onChange).not.toHaveBeenCalled();
+            expect(picker.getValue()).toEqual([]);
+
+            picker.inputEl.value = `2026-02-03${time}`;
+            picker.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+            expect(onChange).toHaveBeenCalledTimes(1);
+            expect(picker.getValue()).toEqual([`2026-02-03${time}`]);
+
+            picker.inputEl.value = `0202-02-03${time}`;
+            picker.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+            picker.inputEl.dispatchEvent(new Event('blur'));
+            expect(picker.getValue()).toEqual([`0202-02-03${time}`]);
+            picker.destroy();
+        },
+    );
+
+    it('caps native date inputs at year 9999 so the year field advances after four digits', () => {
+        const app = new MockApp();
+        for (const [inputType, max] of [
+            ['date', '9999-12-31'],
+            ['datetime-local', '9999-12-31T23:59'],
+        ] as const) {
+            const picker = new ValuePicker(app as any, document.createElement('div'), {
+                suggestions: [],
+                multiple: false,
+                inputType,
+            });
+            expect(picker.inputEl.max).toBe(max);
+            picker.destroy();
+        }
+    });
+
+    it('can hold back suggestions until the user types', () => {
+        const app = new MockApp();
+        const picker = new ValuePicker(app as any, document.createElement('div'), {
+            suggestions: ['alpha', 'beta'],
+            multiple: true,
+            suggestOnEmpty: false,
+        });
+        const suggest = MockAbstractInputSuggest.instances.at(-1)!;
+        expect(suggest.suggestions('')).toEqual([]);
+        expect(suggest.suggestions('al').length).toBeGreaterThan(0);
+        picker.destroy();
+
+        const open = new ValuePicker(app as any, document.createElement('div'), {
+            suggestions: ['alpha', 'beta'],
+            multiple: true,
+        });
+        expect(MockAbstractInputSuggest.instances.at(-1)!.suggestions('').length).toBe(2);
+        open.destroy();
+    });
+
+    it('does not clear a single native date value while typing when custom values are not allowed', () => {
+        const app = new MockApp();
+        const container = document.createElement('div');
+        const picker = new ValuePicker(app as any, container, {
+            suggestions: [],
+            multiple: false,
+            inputType: 'date',
+            allowCreate: false,
+            value: ['2026-01-01'],
+        });
+        picker.inputEl.value = '0002-01-01';
+        picker.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(picker.getValue()).toEqual(['2026-01-01']);
         picker.destroy();
     });
 

@@ -7,7 +7,9 @@ export function preserveDateTimeOffset(value: string, offset: string): string {
 }
 
 export function formatDateTimeInput(value: string): string {
-    return value.replace(/(Z|[+-]\d{2}:\d{2})$/i, '');
+    const withoutOffset = value.replace(/(Z|[+-]\d{2}:\d{2})$/i, '');
+    // A date-only value is not valid for a date-time control.
+    return /^\d{4}-\d{2}-\d{2}$/.test(withoutOffset) ? `${withoutOffset}T00:00` : withoutOffset;
 }
 
 export function datetimePickerOptions(initial: string): {

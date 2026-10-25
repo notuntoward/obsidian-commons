@@ -11,8 +11,19 @@ export interface RowNavigatorOptions {
     openRow: (row: HTMLElement) => void;
     /** Enter pressed while no row or button has focus. */
     onAccept?: () => void;
-    /** While true, Enter and Escape are left to the open suggestion list. */
+    /**
+     * While true, Enter and Escape are left to the open suggestion list.
+     * Defaults to `isSuggestionListOpen(root.ownerDocument)`.
+     */
     isSuggestionOpen?: () => boolean;
+}
+
+/**
+ * True when an Obsidian input suggestion list is showing. An empty or stale
+ * `.suggestion-container` does not count, so it cannot swallow Escape.
+ */
+export function isSuggestionListOpen(doc: Document): boolean {
+    return !!doc.querySelector('.suggestion-container .suggestion-item');
 }
 
 const INTERACTIVE = 'button, input, select, textarea, a, label, [contenteditable="true"]';
@@ -30,7 +41,13 @@ const INTERACTIVE = 'button, input, select, textarea, a, label, [contenteditable
 export class RowNavigator {
     private attached = false;
 
-    constructor(private readonly options: RowNavigatorOptions) {}
+    constructor(private readonly options: RowNavigatorOptions) {
+        this.options = {
+            ...options,
+            isSuggestionOpen:
+                options.isSuggestionOpen ?? (() => isSuggestionListOpen(options.root.ownerDocument)),
+        };
+    }
 
     attach(): void {
         if (this.attached) return;

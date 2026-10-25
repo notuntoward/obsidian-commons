@@ -42,6 +42,8 @@ export interface ValuePickerOptions {
     parseInputValue?: (value: string) => string;
     /** Converts a stored value to the text displayed by a native date/time input. */
     formatInputValue?: (value: string) => string;
+    /** Defaults to true. When false, suggestions appear only after the user types. */
+    suggestOnEmpty?: boolean;
     placeholder?: string;
     ariaLabel?: string;
     maxSuggestions?: number;
@@ -92,6 +94,9 @@ export class ValuePicker {
         this.inputEl.type = options.inputType ?? 'text';
         this.inputEl.className = 'commons-property-picker-input';
         this.inputEl.autocomplete = 'off';
+        // Without a max, Chrome's year field accepts six digits and never advances.
+        if (options.inputType === 'date') this.inputEl.max = '9999-12-31';
+        if (options.inputType === 'datetime-local') this.inputEl.max = '9999-12-31T23:59';
         this.inputEl.placeholder = options.placeholder ?? '';
         this.inputEl.setAttribute('role', 'combobox');
         this.inputEl.setAttribute('aria-autocomplete', 'list');
@@ -149,15 +154,23 @@ export class ValuePicker {
     }
 
     private bindEvents(): void {
-        if (this.options.inputType === 'date' || this.options.inputType === 'datetime-local') {
-            this.inputEl.addEventListener('change', () => {
+        const nativeDate = this.options.inputType === 'date' || this.options.inputType === 'datetime-local';
+        if (nativeDate) {
+            const commitInput = (): void => {
                 const inputValue = this.inputEl.value;
                 if (!inputValue) return;
                 this.commitValue(this.options.parseInputValue?.(inputValue) ?? inputValue);
                 if (this.multiple || this.showSingleValueChip) this.inputEl.value = '';
+            };
+            // Browsers fire `change` for every valid partial year (0002, 0020...)
+            // while the user types; wait for a full year or for blur.
+            this.inputEl.addEventListener('change', () => {
+                if (hasPartialYear(this.inputEl.value)) return;
+                commitInput();
             });
+            this.inputEl.addEventListener('blur', commitInput);
         }
-        if (!this.multiple && !this.showSingleValueChip) {
+        if (!this.multiple && !this.showSingleValueChip && !nativeDate) {
             this.inputEl.addEventListener('input', () => {
                 this.setSingleInputValue(this.inputEl.value);
             });
@@ -371,6 +384,7 @@ class ValuePickerSuggest extends AbstractInputSuggest<PickerOption> {
     protected override getSuggestions(query: string): PickerOption[] {
         if (this.options.inputType === 'date' || this.options.inputType === 'datetime-local') return [];
         const normalizedQuery = query.trim();
+        if (!normalizedQuery && this.options.suggestOnEmpty === false) return [];
         const allCandidates = this.getAllCandidates();
         const selected = new Set(this.getSelectedValues());
         const candidates = allCandidates.filter(
@@ -412,6 +426,11 @@ class ValuePickerSuggest extends AbstractInputSuggest<PickerOption> {
 
 function normalizeValue(options: ValuePickerOptions, value: string): string {
     return (options.normalizeValue ?? ((item) => item.trim()))(value).trim();
+}
+
+function hasPartialYear(inputValue: string): boolean {
+    const year = inputValue.match(/^(\d{4,6})-/)?.[1];
+    return year !== undefined && Number(year) < 1000;
 }
 
 function unique(values: string[]): string[] {

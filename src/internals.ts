@@ -261,6 +261,28 @@ export function getGroupRect(
     return null;
 }
 
+/**
+ * Property widgets the user has assigned in Obsidian (Settings > Properties),
+ * keyed by lower-case property name. Empty when the manager is unavailable.
+ */
+export function getDeclaredPropertyWidgets(app: App): Record<string, string> {
+    const result: Record<string, string> = {};
+    try {
+        const manager = (
+            app as unknown as {
+                metadataTypeManager?: { getAllProperties?: () => Record<string, { widget?: unknown }> | undefined };
+            }
+        ).metadataTypeManager;
+        const all = manager?.getAllProperties?.();
+        for (const [name, info] of Object.entries(all ?? {})) {
+            if (typeof info?.widget === 'string') result[name.toLowerCase()] = info.widget;
+        }
+    } catch {
+        // fall back to inference from values
+    }
+    return result;
+}
+
 export interface FileExplorerPluginInternal {
     instance?: {
         revealInFolder?: (file: unknown) => void | Promise<void>;

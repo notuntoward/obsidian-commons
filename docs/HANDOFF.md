@@ -4,6 +4,31 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-24 - Fix date and date-time property handling
+
+**Done**
+
+- `collectVaultMetadata` now records the types the user assigned in Obsidian
+  (`metadataTypeManager.getAllProperties()`, read only in `src/internals.ts`) in
+  `catalog.declaredTypes`; `getPropertyType`/`isListProperty` prefer them over
+  value inference, so `created_date` set to Date & time is a date-time even when
+  empty or non-ISO. Mixed date and date-time values now infer `datetime`.
+- `formatDateTimeInput` turns date-only values into `T00:00` for date-time inputs.
+- `ValuePicker` native date inputs ignore partial years (<1000) on `change`
+  until blur or a full year, so typing a year no longer commits `0002-...` and
+  re-renders the control; the `input` listener no longer runs for native dates.
+- Property Porter badges show "Date" / "Date & time" instead of "Scalar".
+- `ValuePicker` sets `max` on date inputs (year field stops at 4 digits) and has
+  `suggestOnEmpty` (false: no full suggestion list on focus/Enter; tags/lists use it).
+- `commons/modal` exports `isSuggestionListOpen`; `RowNavigator` uses it by default
+  so Esc only yields to a suggestion list that has items.
+- Property Porter: add-property row above the list (never clipped), `initialFocus`
+  option, compact non-conflict cards (one line, "✕" exclude), clipboard-editor
+  values keep a source label, and only one selection modal is open at a time
+  (a new one cancels the old one).
+
+**Next**: user reloads Obsidian. Not committed or tagged.
+
 ## 2026-10-24 - Obsidian-properties-style rows in Property Porter modals
 
 **Done**

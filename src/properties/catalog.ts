@@ -1,4 +1,5 @@
 import { getAllTags, type App, type TFile } from 'obsidian';
+import { getDeclaredPropertyWidgets } from '../internals';
 
 /** Frontmatter value shapes that the shared property controls may encounter. */
 export type FrontmatterValueKind =
@@ -16,6 +17,8 @@ export interface VaultMetadataCatalog {
     properties: FrontmatterPropertyInfo[];
     /** Vault tags, normalized without the leading `#` used by Obsidian's API. */
     tags: string[];
+    /** Types assigned in Obsidian's property settings, keyed by lower-case name. */
+    declaredTypes?: Record<string, VaultPropertyType>;
 }
 
 export type VaultPropertyType = 'text' | 'number' | 'checkbox' | 'date' | 'datetime' | 'list' | 'unknown';
@@ -122,7 +125,34 @@ export function collectVaultMetadata(app: App, files?: readonly TFile[]): VaultM
     return {
         properties: orderedProperties,
         tags: [...tags].sort(compareText),
+        declaredTypes: getDeclaredTypes(app),
     };
+}
+
+const WIDGET_TYPES: Record<string, VaultPropertyType> = {
+    text: 'text',
+    number: 'number',
+    checkbox: 'checkbox',
+    date: 'date',
+    datetime: 'datetime',
+    multitext: 'list',
+    tags: 'list',
+    aliases: 'list',
+};
+
+function getDeclaredTypes(app: App): Record<string, VaultPropertyType> {
+    const types: Record<string, VaultPropertyType> = {};
+    for (const [name, widget] of Object.entries(getDeclaredPropertyWidgets(app))) {
+        const type = WIDGET_TYPES[widget];
+        if (type) types[name] = type;
+    }
+    return types;
+}
+
+function getDeclaredType(catalog: VaultMetadataCatalog, property: string): VaultPropertyType | undefined {
+    const types = catalog.declaredTypes;
+    const key = property.trim().toLowerCase();
+    return types && Object.prototype.hasOwnProperty.call(types, key) ? types[key] : undefined;
 }
 
 /**
@@ -138,10 +168,8 @@ export function isListProperty(catalog: VaultMetadataCatalog, property: string):
     }
 
     const info = findPropertyInfo(catalog, propertyName);
-    if (!info) {
-        return false;
-    }
-
+    if (getDeclaredType(catalog, propertyName) === 'list') return true;
+    if (!info) return false;
     return info.kinds.includes('string-list') || info.kinds.includes('list');
 }
 
@@ -161,6 +189,9 @@ export function getPropertyType(
     if (normalized === 'tag' || normalized === 'tags' || normalized === 'alias' || normalized === 'aliases') {
         return 'list';
     }
+
+    const declared = getDeclaredType(catalog, propertyName);
+    if (declared) return declared;
 
     const info = findPropertyInfo(catalog, propertyName);
     if (!info) return inferStringPropertyType(observedValues);
@@ -183,6 +214,7 @@ function inferStringPropertyType(values: readonly string[]): 'date' | 'datetime'
     if (!values.length) return undefined;
     if (values.every(isIsoDateTime)) return 'datetime';
     if (values.every(isIsoDate)) return 'date';
+    if (values.every((value) => isIsoDate(value) || isIsoDateTime(value))) return 'datetime';
     return undefined;
 }
 

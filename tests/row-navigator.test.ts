@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { RowNavigator } from '../src/modal/row-navigator';
+import { RowNavigator, isSuggestionListOpen } from '../src/modal/row-navigator';
 
 function key(target: HTMLElement, name: string, init: KeyboardEventInit = {}): KeyboardEvent {
     const event = new KeyboardEvent('keydown', {
@@ -103,6 +103,25 @@ describe('RowNavigator', () => {
         expect(navigator.leaveOpenRow(inputA)).toBe(true);
         expect(document.activeElement).toBe(rowA);
         expect(rowA.classList.contains('is-open')).toBe(false);
+    });
+
+    it('by default only a suggestion list that has items counts as open', () => {
+        const plain = new RowNavigator({
+            root,
+            rowSelector: '.row',
+            stopSelector: '.row',
+            openRow,
+        });
+        const stale = document.body.appendChild(document.createElement('div'));
+        stale.className = 'suggestion-container';
+        expect(isSuggestionListOpen(document)).toBe(false);
+        expect(plain.leaveOpenRow(inputA)).toBe(true);
+
+        const item = stale.appendChild(document.createElement('div'));
+        item.className = 'suggestion-item';
+        expect(isSuggestionListOpen(document)).toBe(true);
+        expect(plain.leaveOpenRow(inputA)).toBe(false);
+        stale.remove();
     });
 
     it('leaveOpenRow is false on a highlighted row or a button so the modal can cancel', () => {
