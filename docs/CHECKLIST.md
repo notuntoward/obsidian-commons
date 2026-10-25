@@ -133,6 +133,7 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
   - 2026-10-24: Moved frontmatter value provenance and datetime offset helpers into `commons/properties`; centralized scalar, conflict-other, and list picker options.
   - 2026-10-24: Conflict editor uses plain list-value rendering, tag bubbles, non-refocusing removal, Escape cancel, and a sticky accept action guarded against unresolved conflicts.
   - 2026-10-24: Conflict warnings no longer repeat source names; names remain alongside their matching choices. The modal distinguishes required conflict resolution from optional reference properties.
+  - 2026-10-24: Added modal-scope shortcuts, card-to-card focus, conflict number/O selection, live keyboard guidance, and accessible card labels; Escape now reaches an open suggester first. Source repair actions are grouped with arrow-key navigation and an Escape-to-copy hint.
 - [ ] Adopt property/tag pickers in `obsidian-multi-tab`
 - [ ] Evaluate `obsidian-perplexity-saver`'s simple AI-generated tag setting as a small follow-on adoption
 - [x] Run full automated checks for `page-color-prop` and `obsidian-file-palette` after adoption

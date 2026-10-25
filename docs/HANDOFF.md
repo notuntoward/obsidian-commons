@@ -4,6 +4,33 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-24 - Improve Property Porter keyboard accessibility
+
+**Done** (Property Porter local consumer checkout)
+
+- Moved Mod+Enter submission into the modal scope, left Escape to the native
+  suggester/modal handling, and prevented plain Enter from submitting while a
+  suggestion dropdown is open.
+- Added Alt+ArrowUp/Down card navigation, Alt+X exclusion with a notice and
+  focus recovery, Mod+Backspace clearing when allowed, conflict number/O
+  shortcuts, accessible card labels, and focus-sensitive live keyboard hints.
+- Grouped source-repair actions with arrow-key focus navigation and clarified
+  that Escape copies without repairing. Documented the editor shortcuts in the
+  Property Porter README.
+
+**Checks**: commons `npm run check` PASS (194 tests); Property Porter full test
+suite PASS (221 tests); `node scripts/consumers.mjs check
+obsidian-property-porter` PASS; `git diff --check` PASS in both repositories.
+The rebuilt bundle
+`C:\Users\scott\repos\obsidian-property-porter\main.js` matches the Main vault
+plugin artifact
+`C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-property-porter\main.js`
+(SHA-256 `5608E93621CD3AB4D9055D4FD403A21594086F1579D60EF7B4BDAF2892445BA6`).
+
+**Next step**: Reload Property Porter in Obsidian and verify modal shortcuts,
+suggestion dismissal, conflict selection, focus recovery, and source-repair
+keyboard navigation.
+
 ## 2026-10-24 - Extract Property Porter value and datetime helpers
 
 **Done** (commons `0.6.0`; Property Porter local consumer checkout)
