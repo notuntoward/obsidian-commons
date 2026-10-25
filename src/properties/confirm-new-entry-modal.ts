@@ -106,8 +106,12 @@ export class ConfirmNewEntryModal extends Modal {
             option.createSpan({ cls: 'commons-new-entry-option-number', text: `${index + 1}.` });
             option.createSpan({ cls: 'commons-new-entry-option-value', text: candidate });
             option.addEventListener('click', () => this.highlight(index));
+            option.addEventListener('dblclick', () =>
+                this.finish({ action: 'use', value: candidate }),
+            );
             return option;
         });
+        this.listbox.setAttribute('tabindex', '0');
         this.announcementEl = this.contentEl.createDiv({ cls: 'commons-new-entry-announcement' });
         this.announcementEl.setAttribute('role', 'status');
         this.announcementEl.setAttribute('aria-live', 'polite');
@@ -125,18 +129,19 @@ export class ConfirmNewEntryModal extends Modal {
                 'Enter',
                 () => this.finish({ action: 'use', value: this.candidates[this.selectedIndex] }),
             );
+            this.useButton.addClass('mod-cta');
             if (this.listbox) this.useButton.setAttribute('aria-controls', this.listbox.id);
         }
         const modifierLabel = Platform.isMacOS ? '⌘' : 'Ctrl';
         const modifierShortcut = Platform.isMacOS ? 'Meta+Enter' : 'Control+Enter';
-        this.createActionButton(
+        const createButton = this.createActionButton(
             row,
             `Create "${this.options.input}"`,
             `${modifierLabel}+Enter`,
             modifierShortcut,
             () => this.finish({ action: 'create', value: this.options.input }),
-            true,
         );
+        if (!this.candidates.length) createButton.addClass('mod-cta');
         this.backButton = this.createActionButton(
             row,
             'Back',
@@ -153,10 +158,9 @@ export class ConfirmNewEntryModal extends Modal {
         shortcutLabel: string,
         shortcut: string,
         onClick: () => void,
-        primary = false,
     ): HTMLButtonElement {
         const button = container.createEl('button', {
-            cls: `commons-new-entry-button${primary ? ' mod-cta' : ''}`,
+            cls: 'commons-new-entry-button',
         }) as HTMLButtonElement;
         button.type = 'button';
         button.setAttribute('aria-keyshortcuts', shortcut);
@@ -168,6 +172,7 @@ export class ConfirmNewEntryModal extends Modal {
 
     private registerKeyboardHandlers(): void {
         this.scope.register(null, 'Enter', (event) => {
+            if (event.target instanceof HTMLButtonElement && event.target !== this.useButton) return true;
             if (this.shouldIgnore(event)) return false;
             const isPlatformMod = Platform.isMacOS
                 ? event.metaKey && !event.ctrlKey
@@ -182,18 +187,39 @@ export class ConfirmNewEntryModal extends Modal {
             return false;
         });
         this.scope.register(null, 'Escape', (event) => {
-            if (!this.shouldIgnore(event)) this.finish({ action: 'back' });
+            if (
+                !this.shouldIgnore(event) &&
+                !event.ctrlKey &&
+                !event.metaKey &&
+                !event.altKey
+            ) {
+                this.finish({ action: 'back' });
+            }
             return false;
         });
         this.scope.register(null, 'ArrowUp', (event) => {
-            if (!this.shouldIgnore(event)) this.moveHighlight(-1);
+            if (
+                !this.shouldIgnore(event) &&
+                !event.ctrlKey &&
+                !event.metaKey &&
+                !event.altKey
+            ) {
+                this.moveHighlight(-1);
+            }
             return false;
         });
         this.scope.register(null, 'ArrowDown', (event) => {
-            if (!this.shouldIgnore(event)) this.moveHighlight(1);
+            if (
+                !this.shouldIgnore(event) &&
+                !event.ctrlKey &&
+                !event.metaKey &&
+                !event.altKey
+            ) {
+                this.moveHighlight(1);
+            }
             return false;
         });
-        for (let number = 1; number <= 9; number++) {
+        for (let number = 1; number <= this.candidates.length; number++) {
             this.scope.register(null, String(number), (event) => {
                 if (!this.shouldIgnore(event)) this.highlight(number - 1);
                 return false;

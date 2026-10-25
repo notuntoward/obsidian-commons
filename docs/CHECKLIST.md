@@ -125,6 +125,7 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
 - [x] Test mixed scalar/list/object metadata, tag normalization, caller-scoped scans, picker selection/removal, single mode, and new-entry confirmation/cancellation
 - [x] Reset multi-value chip remove buttons against Obsidian Settings button styles, with compact hit targets and visible keyboard focus
 - [x] Add keyboard-first `ConfirmNewEntryModal` with ranked candidates, exact-input confirmation, keyboard navigation, and accessible announcements
+  - 2026-10-24: Enter on Back/Create now preserves native button activation; added double-click candidate selection, bounded digit shortcuts, modifier-safe navigation, and a focusable listbox. Bumped commons to 0.6.1.
 - [x] Rank candidate names with case-insensitive exact matching and Damerau-Levenshtein distance, with focused unit coverage
 - [x] Adopt `commons/properties` in `obsidian-file-palette` for search-property settings (chips replace comma-separated input; persisted values remain a string array)
 - [x] Adopt `commons/properties` in `page-color-prop` for property/value suggestions and opt-in single-value chips (mapping schema remains string-valued; suggestions refresh after metadata resolves)

@@ -4,6 +4,32 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-24 - Harden new-entry modal keyboard behavior
+
+**Done** (commons `0.6.1`; local consumers)
+
+- Enter on a focused Back or Create button now returns control for native button
+  activation instead of resolving the modal directly. The Use button remains
+  handled by the Enter scope shortcut.
+- Made Use the primary action when candidates exist and Create primary
+  otherwise; double-clicking a candidate selects it. The candidate listbox is
+  focusable, digit shortcuts are limited to available candidates, and modifier
+  combinations no longer trigger Escape/arrow navigation.
+- Added regressions for Tab-to-Back/Create activation, the 150 ms opening guard,
+  double-click selection, button priority, listbox focus, digit bounds, and
+  modified navigation. Bumped commons and its lockfile to `0.6.1`.
+
+**Checks**: commons `npm run check` PASS (198 tests); Property Porter,
+File Palette, and Page Color Prop consumer builds PASS; `git diff --check`
+PASS. Rebuilt consumer bundles:
+
+- `C:\Users\scott\repos\obsidian-property-porter\main.js`
+- `C:\Users\scott\repos\obsidian-file-palette\main.js`
+- `C:\Users\scott\repos\page-color-prop\main.js`
+
+**Next step**: Reload the affected plugins and manually verify candidate
+double-click, button Tab/Enter behavior, and navigation with modified keys.
+
 ## 2026-10-24 - Improve Property Porter keyboard accessibility
 
 **Done** (Property Porter local consumer checkout)
