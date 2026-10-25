@@ -4,6 +4,123 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-24 - Explain blocked parent navigation at vault root
+
+**Done** (File Palette local consumer)
+
+- When external browsing is disabled at the vault root, searching for `..`
+  now presents the parent action so selecting it can explain that
+  **Browse outside vault** is blocking the navigation. Empty-search Backspace
+  at the same boundary shows the same notice.
+- Neither action navigates outside the vault; both notices use the existing
+  setting-specific text and 8-second duration.
+- Added a regression for both attempts.
+
+**Checks**: File Palette tests PASS (138); configured build check and
+`git diff --check` PASS. Rebuilt artifact:
+`C:\Users\scott\obsidian\Main\.obsidian\plugins\file-palette\main.js`
+(SHA-256 `2D364534CB1E2467A1F7E6B23175E185D832C0460B6FFC0D173FA247E9DAFDA6`).
+
+**Next step**: Reload File Palette and try `..` and empty-search Backspace at
+the vault root with outside browsing disabled.
+
+## 2026-10-24 - Name the setting behind each outside-vault notice
+
+**Done** (File Palette local consumer)
+
+- Updated both 8-second notices to state that the named setting is the reason
+  the action is blocked: **Browse outside vault** for external navigation and
+  actions, and **Allow creating files outside vault** for external creation.
+- Updated regression assertions for the setting-specific explanations.
+
+**Checks**: File Palette tests and configured build check PASS; `git diff
+--check` PASS. Rebuilt artifact:
+`C:\Users\scott\obsidian\Main\.obsidian\plugins\file-palette\main.js`.
+
+**Next step**: Reload File Palette in Obsidian and verify both messages.
+
+## 2026-10-24 - Make outside-vault notices readable
+
+**Done** (File Palette local consumer)
+
+- Shortened the other outside-vault notice to “Outside-vault browsing is
+  disabled. Enable it in File Palette settings.” and set its duration to 8
+  seconds, matching the external-creation denial notice.
+- Extended the test mock to record Notice durations and assert the outside
+  action notices remain visible long enough to read.
+
+**Checks**: File Palette tests PASS (137); configured build check and
+`git diff --check` PASS. Rebuilt artifact:
+`C:\Users\scott\obsidian\Main\.obsidian\plugins\file-palette\main.js`
+(SHA-256 `37523E9586CAC2F352FD45991B07F26E905A00327EF5D4EB03BC5B2FB044865B`).
+
+**Next step**: Reload File Palette in Obsidian and verify the concise notice
+for disabled outside-vault actions.
+
+## 2026-10-24 - Make external-creation notice easier to read
+
+**Done** (File Palette local consumer)
+
+- Shortened the notice shown when external file creation is disabled to
+  “File creation outside the vault is disabled. Enable Allow creating files
+  outside vault in File Palette settings.”
+- Set its explicit duration to 8 seconds. Added regression assertions for both
+  the text and duration. No commons API or behavior changed.
+
+**Checks**: File Palette tests and configured build check PASS; `git diff
+--check` PASS. Rebuilt artifact: `C:\Users\scott\obsidian\Main\.obsidian\plugins\file-palette\main.js`.
+(SHA-256 `15BFDFE537F0824C1CAA390D95CFBC2D4191FA84EC21B4EB0B4C3DA901A7DAFD`).
+
+**Next step**: Reload File Palette in Obsidian and verify the notice remains
+readable when external creation is disabled.
+
+## 2026-10-24 - Enforce File Palette external-access settings
+
+**Done** (File Palette local consumer; no commons API changes)
+
+- **Browse outside vault** now keeps palette initialization, path queries,
+  `~`/`~/`, parent traversal, and direct navigation inside the vault. The
+  location model returns no external listings, links, or create capability
+  when browsing is disabled.
+- External file opens, link copying, and `?`/`*` system actions are also
+  blocked at their action handlers, including stale/direct external entries.
+  Attempts to use the home shortcut or external actions explain which setting
+  to enable.
+- **Allow creating files outside vault** remains an additional, independent
+  gate for external creation. Shift+Enter's notice now identifies that setting.
+- Updated File Palette README and added regression coverage for disabled
+  navigation, stale external entries, blocked external actions, and location
+  capabilities.
+
+**Checks**: File Palette tests PASS (137); `node scripts/consumers.mjs check
+obsidian-file-palette` PASS; `git diff --check` PASS. Rebuilt artifact:
+`C:\Users\scott\obsidian\Main\.obsidian\plugins\file-palette\main.js`
+(SHA-256 `70156EF53F7EE647CD7A8315B299612939ABBD873F05D8BA3B402A211B52391F`).
+
+**Next step**: Reload File Palette in Obsidian and verify external navigation
+is blocked with browsing disabled and works after enabling it; verify external
+creation separately with its setting enabled.
+
+## 2026-10-24 - Explain how to enable File Palette's disabled shortcut
+
+**Done** (File Palette local consumer)
+
+- When Shift+Enter is pressed for a new file outside the vault while the action
+  is disabled, the notice now tells the user to enable **Browse outside vault**
+  and **Allow creating files outside vault** under **Settings → Community
+  plugins → File Palette → Outside the vault**.
+- Added a regression asserting the full actionable notice. No commons API or
+  behavior changed.
+
+**Checks**: File Palette tests PASS (134); `node scripts/consumers.mjs check
+obsidian-file-palette` PASS; `git diff --check` PASS. Rebuilt artifact:
+`C:\Users\scott\obsidian\Main\.obsidian\plugins\file-palette\main.js`
+(SHA-256 `3230B35A6238DCBEC90DCF277FD370B0F6382C9D888BD3774FBB8EE994CFC403`).
+
+**Next step**: Reload File Palette in Obsidian and verify the notice appears
+when Shift+Enter is used to create a file outside the vault with creation
+disabled.
+
 ## 2026-10-24 - Harden new-entry modal keyboard behavior
 
 **Done** (commons `0.6.1`; local consumers)
