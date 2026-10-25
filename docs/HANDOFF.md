@@ -4,6 +4,110 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-24 - Obsidian-properties-style rows in Property Porter modals
+
+**Done**
+
+- New commons `RowNavigator` (`commons/modal`, additive, opt-in): rows are Tab
+  stops; Tab/Shift+Tab loop through rows then buttons; Enter opens a row;
+  Esc leaves an open row (`leaveOpenRow`, wired through the modal's own
+  `Scope` because Obsidian's stock modal scope closes on Esc first); Enter in
+  an empty open control returns to the row; Enter with nothing focused
+  accepts. Defers to an open suggestion list.
+- Property Porter `SelectPropertiesModal` (clipboard editor and conflict
+  resolver) uses it: opens with tags (or the first conflict) highlighted,
+  `+ Add property` is a row after the properties, ring/open styling. Removed
+  Alt+N (redundant now) and the `focusFirstProperty` option. Badge now reads
+  "Tag copy" / "Property copy" with an explanatory tooltip.
+- Other consumers (next-tab-group, file-palette, perplexity-saver) are
+  unchanged: nothing they use was altered. `ConfirmNewEntryModal` already has
+  list/button keys (arrows, 1-5, Enter, Esc, Ctrl+Enter), so it was left as is.
+
+**Checks**: commons `npm run check` PASS (213 tests); Property Porter 245 tests
+and build PASS; next-tab-group, file-palette, perplexity-saver builds PASS.
+
+**Next step**: reload Property Porter; try the editor with the keyboard only.
+If it feels right, adopt `RowNavigator` elsewhere on request.
+
+## 2026-10-24 - Improve keyboard and mouse access in Property Porter modals
+
+**Done** (Property Porter local consumer checkout)
+
+- Added **Alt+N** in the shared property-selection modal to open and focus the
+  Add new property search. This applies to both the clipboard editor and
+  property-conflict modal.
+- Reworked the modal footer into a wrapping grid so the mouse accept button
+  remains visible alongside keyboard guidance.
+- Updated README keyboard guidance and added regressions for keyboard property
+  creation and mouse submission in both modal uses.
+
+**Checks**: Property Porter full suite PASS (238 tests); configured consumer
+build, lint, and typecheck PASS; `git diff --check` PASS. Rebuilt artifact:
+`C:\Users\scott\repos\obsidian-property-porter\main.js`.
+
+**Next step**: Reload Property Porter and verify **Alt+N** and the visible
+accept button in the clipboard editor and a property-conflict modal.
+
+## 2026-10-24 - Preserve added properties in Property Porter tag-copy mode
+
+**Done** (Property Porter local consumer checkout)
+
+- A clipboard from a tags-only copy now keeps editor-added properties when
+  pasted. The `tags` key always unions with destination tags, while every
+  other clipboard key follows the configured paste mode.
+- Non-tag scalar collisions in **Merge** mode still use the normal conflict
+  flow, including tab-group resolution. Overwrite and Skip existing continue
+  to apply their respective behavior to the non-tag keys.
+- Clarified the **Paste mode** setting description and README to explain the
+  per-key behavior. Added active-note and tab-group regressions covering tag
+  union, added-property mode handling, and Merge conflict resolution.
+
+**Checks**: Property Porter full suite PASS (234 tests); configured consumer
+build, lint, and typecheck PASS; `git diff --check` PASS. Rebuilt artifact:
+`C:\Users\scott\repos\obsidian-property-porter\main.js`.
+
+**Next step**: Reload Property Porter and verify mixed tag-copy pastes retain
+tag union while added properties follow the selected paste mode.
+
+## 2026-10-24 - Make Property Porter clipboard type indicator compact
+
+**Done** (Property Porter local consumer checkout)
+
+- Moved the clipboard type from a full-width body row into a small muted badge
+  beside the modal title, with concise **Tags only**/**Properties** text.
+- Added styling and a regression asserting the indicator stays in the title
+  row and does not take up a separate body line.
+
+**Checks**: Property Porter tests and configured consumer build PASS;
+`git diff --check` PASS. Rebuilt artifact:
+`C:\Users\scott\repos\obsidian-property-porter\main.js`.
+
+**Next step**: Reload Property Porter and confirm the type badge is legible but
+visually secondary in the clipboard editor.
+
+## 2026-10-24 - Route Property Porter tag paste through the property commands
+
+**Done** (Property Porter local consumer checkout)
+
+- Removed the separate tag-paste commands. The active-note and active-tab-group
+  property paste commands now detect whether the clipboard came from a
+  tags-only copy and, in that case, paste only tags using unconditional
+  list-union behavior regardless of **Paste mode**.
+- The clipboard records whether the last copy was properties or tags only.
+  Clear resets this marker; editing values preserves it and displays the type
+  in the clipboard status and editor. The existing **Copy tags**/**Paste tags**
+  file-menu actions remain available for Markdown files.
+- Updated README command, terminology, and paste-mode documentation; added
+  regressions for clipboard type, editor preservation, mode-independent tag
+  unions, duplicate collapse, and selected Markdown menu behavior.
+
+**Checks**: Property Porter full suite PASS (231 tests); configured consumer
+build, lint, and typecheck PASS; `git diff --check` PASS. Rebuilt artifact:
+`C:\Users\scott\repos\obsidian-property-porter\main.js`.
+
+**Next step**: Reload Property Porter in Obsidian and use the new tag commands
+or file-menu actions.
+
 ## 2026-10-24 - Explain blocked parent navigation at vault root
 
 **Done** (File Palette local consumer)
