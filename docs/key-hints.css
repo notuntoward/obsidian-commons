@@ -1,0 +1,24 @@
+/* Starting point for styling renderKeyHints() output. Commons ships no CSS:
+   copy this into a plugin's styles.css and replace `.pp-` with its prefix. */
+.pp-hint-line {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0 var(--size-4-3);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+/* Pairs wrap whole, never between a key and its action. */
+.pp-hint {
+	white-space: nowrap;
+}
+
+.pp-hint-key {
+	font-weight: var(--font-semibold);
+	color: var(--text-normal);
+}
+
+.pp-hint.is-disabled {
+	opacity: 0.4;
+}

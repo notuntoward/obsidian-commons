@@ -106,6 +106,17 @@ export class RowNavigator {
         );
     }
 
+    /**
+     * Moves focus from `from` to the next (1) or previous (-1) stop, wrapping,
+     * exactly as ArrowDown/ArrowUp do on a highlighted row. Returns false when
+     * `from` is not a row, so the caller can handle other controls itself.
+     */
+    stepFrom(from: EventTarget | null, delta: 1 | -1): boolean {
+        if (!(from instanceof HTMLElement) || this.rowOf(from) !== from) return false;
+        this.move(from, delta);
+        return true;
+    }
+
     private rowOf(target: EventTarget | null): HTMLElement | null {
         return target instanceof HTMLElement ? target.closest<HTMLElement>(this.options.rowSelector) : null;
     }

@@ -283,6 +283,26 @@ export function getDeclaredPropertyWidgets(app: App): Record<string, string> {
     return result;
 }
 
+/**
+ * Assigns a property type in the vault's property settings (what Obsidian's
+ * "Property type" menu does). Returns false when the manager is unavailable
+ * or refuses; callers treat that as "left to automatic detection".
+ */
+export function setDeclaredPropertyWidget(app: App, name: string, widget: string): boolean {
+    try {
+        const manager = (
+            app as unknown as {
+                metadataTypeManager?: { setType?: (name: string, widget: string) => unknown };
+            }
+        ).metadataTypeManager;
+        if (typeof manager?.setType !== 'function') return false;
+        manager.setType(name, widget);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 export interface FileExplorerPluginInternal {
     instance?: {
         revealInFolder?: (file: unknown) => void | Promise<void>;

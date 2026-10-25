@@ -23,6 +23,7 @@ export {
     type FocusOptions,
     type OpenFileOptions,
 } from './actions';
+export { TargetHighlighter, getTabHeadersForFiles, type HighlightTarget } from './highlight';
 export {
     getFileExplorerPlugin,
     getGroupChildren,

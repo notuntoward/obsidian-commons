@@ -4,3 +4,4 @@ export * from './datetime';
 export * from './picker';
 export * from './rank-candidates';
 export * from './value-sources';
+export { setDeclaredPropertyWidget } from '../internals';

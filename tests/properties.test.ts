@@ -5,6 +5,7 @@ import {
     getPropertyType,
     isListProperty,
     normalizeTag,
+    setDeclaredPropertyWidget,
     ValuePicker,
 } from '../src/properties';
 import { MockAbstractInputSuggest, MockApp, MockModal, MockTFile } from '../src/testing/obsidian-mock';
@@ -703,5 +704,25 @@ describe('ValuePicker', () => {
         input.value = 'URGENT';
         input.dispatchEvent(new Event('input', { bubbles: true }));
         expect(picker.getValue()).toEqual(['urgent']);
+    });
+});
+describe('setDeclaredPropertyWidget', () => {
+    it('assigns the type through the metadata type manager', () => {
+        const app = new MockApp();
+        const setType = vi.fn();
+        (app as any).metadataTypeManager = { setType };
+        expect(setDeclaredPropertyWidget(app as any, 'rating', 'number')).toBe(true);
+        expect(setType).toHaveBeenCalledWith('rating', 'number');
+    });
+
+    it('returns false when the manager is missing or throws', () => {
+        const app = new MockApp();
+        expect(setDeclaredPropertyWidget(app as any, 'rating', 'number')).toBe(false);
+        (app as any).metadataTypeManager = {
+            setType: () => {
+                throw new Error('boom');
+            },
+        };
+        expect(setDeclaredPropertyWidget(app as any, 'rating', 'number')).toBe(false);
     });
 });

@@ -4,6 +4,69 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-26 - Ctrl+N/P, tab highlighter, property-type setter
+
+**Done** (all additive)
+
+- `RowNavigator.stepFrom(target, delta)`: ArrowDown/Up from a row, callable from a
+  modal `Scope` handler (Property Porter binds Ctrl+N / Ctrl+P to it).
+- `src/workspace/highlight.ts`: `TargetHighlighter` (diffing class marker, same
+  contract as Next Tab Group's private copy) and `getTabHeadersForFiles(app, paths)`.
+  Ships no CSS; the plugin styles its own class. Next Tab Group was not changed and
+  can adopt it later.
+- `setDeclaredPropertyWidget(app, name, widget)` in `internals.ts`, exported from
+  `commons/properties`; wraps the undocumented `metadataTypeManager.setType`.
+- Property Porter: type menu for new properties, note names and tab outline on
+  conflict cards.
+
+**Unverified**: `metadataTypeManager.setType` is assumed from Obsidian's internals;
+if absent the call returns false and the property stays Automatic.
+
+## 2026-10-25 (later) - Flat property modal and `renderKeyHints`
+
+**Done**
+
+- Commons (additive): `renderKeyHints(container, groups, prefix)` in `src/modal`,
+  plus a test and a starter stylesheet `docs/key-hints.css`. Each group is its own
+  line, so File Palette's separate open/create line can be kept when it adopts it;
+  pairs wrap whole. Commons still ships no CSS.
+- Property Porter: flat rows, one "Conflicts" explanation, warning icon per
+  conflicted row, type icons (Lucide) instead of type text, skip checkbox first, no
+  "Skipped" badge, footer hint via `renderKeyHints`, hidden on mobile. The
+  `commons-property-picker` look (shared with File Palette settings) is overridden
+  only inside `.pp-select-properties-modal`.
+- File Palette and Next Tab Group checks pass; neither looks different.
+
+**Next**: File Palette may adopt `renderKeyHints` (two groups) when desired.
+
+## 2026-10-25 - Skip checkboxes in Property Porter's property modal
+
+**Done** (Property Porter only; commons unchanged)
+
+- Conflict rows too: skipping a duplicate-key conflict only leaves it out of the
+  copy; the source note is never edited (no more "remove" resolution). Rows show
+  a bare checkbox (no "Skip" text) and a faint type label under the name using
+  Obsidian's names (Text, List, Number, Checkbox, Date, Date & time, Tags).
+- All rows in `SelectPropertiesModal` swap the X button for a native
+  skip checkbox (pending state; skipped rows keep values and are dropped on
+  Continue). Space on the focused row toggles; Alt+X and Ctrl/Cmd+Backspace
+  removed. "Clear all" is now "Skip all" plus "Add all". Footer status, hint
+  and "Continue (N)" follow the spec; N = 0 submits `{}` (clears the clipboard).
+- Nothing moved into commons: only Property Porter uses `RowNavigator`, and the
+  skip logic is specific to its modal. If a second plugin needs it, extract then.
+
+**Next**: optionally extract shared status/hint/Continue logic into commons.
+Tab-group copy/paste now includes tabs not yet loaded after startup (file taken
+from view state via `getLeafFileKey`). Overwrite/Skip pastes list each note's
+changed properties (old to new value) and ask first, via two new Property Porter
+settings ("Confirm before overwriting/skipping", default on, hidden unless the
+matching paste mode is selected); off shows a 7 s notice instead.
+Duplicate-key conflicts now show a "Duplicate property: … Pick one or skip it."
+warning and never block Continue; an unresolved "Other value…" is left out of
+the copy. Deleted the dead tags modal (`MultiSelectSuggestModal`,
+`selectTagsToPaste`, `getKnownTagsForPicking`, `getClipboardTags`,
+`NOTICE_CLEARED_COPIED_TAGS`) with its tests and CSS.
+
 ## 2026-10-24 - Fix date and date-time property handling
 
 **Done**

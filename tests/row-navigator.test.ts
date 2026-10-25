@@ -66,6 +66,17 @@ describe('RowNavigator', () => {
         expect(document.activeElement).toBe(rowA);
     });
 
+    it('stepFrom moves like ArrowDown/ArrowUp from a row and ignores other controls', () => {
+        rowA.focus();
+        expect(navigator.stepFrom(rowA, 1)).toBe(true);
+        expect(document.activeElement).toBe(rowB);
+        expect(navigator.stepFrom(rowB, -1)).toBe(true);
+        expect(document.activeElement).toBe(rowA);
+        inputA.focus();
+        expect(navigator.stepFrom(inputA, 1)).toBe(false);
+        expect(document.activeElement).toBe(inputA);
+    });
+
     it('Shift+Tab cycles backwards and wraps', () => {
         rowA.focus();
         key(rowA, 'Tab', { shiftKey: true });
