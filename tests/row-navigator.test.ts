@@ -215,4 +215,14 @@ describe('RowNavigator', () => {
         rowB.focus();
         expect(rowA.classList.contains('is-open')).toBe(false);
     });
+
+    it('Enter on a focused link inside an open row does not close the row', () => {
+        const link = document.createElement('a');
+        link.href = '#';
+        rowA.appendChild(link);
+        link.focus();
+        const event = key(link, 'Enter');
+        expect(event.defaultPrevented).toBe(false);
+        expect(document.activeElement).toBe(link);
+    });
 });

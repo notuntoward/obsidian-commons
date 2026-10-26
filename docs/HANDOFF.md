@@ -4,6 +4,18 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-26 (later) - Clickable conflict note links in Property Porter
+
+**Done**
+
+- Commons: `RowNavigator` now leaves Enter events on focused `HTMLAnchorElement` links inside open rows to the link itself rather than closing the row. Full check passing (229 tests).
+- Property Porter: Note names displayed in conflict cards ("Notes with this conflict: ...") and candidate choice sources are now clickable internal links (`.pp-note-link.internal-link`).
+- Clicking a note link opens the note via `openFileInLeaf` (reusing existing tab if already open, or opening a new tab; respecting modifier clicks via `Keymap.isModEvent`), supports hover previews via `workspace.trigger('hover-link')`, and stops event propagation on candidate choice options so clicking a note link does not toggle the option's radio button.
+- Conflict notes are automatically derived from `valueSources` if `conflictNotes` is not explicitly passed (e.g. during clipboard editing).
+- Added unit tests covering link rendering, click opening, stopPropagation on radio rows, and valueSources derivation (89 modal tests, 267 total). Built runtime artifact `C:\Users\scott\repos\obsidian-property-porter\main.js`.
+
+**Next**: Reload Obsidian and verify clicking conflict note links in copy, paste, and clipboard-edit conflict modals.
+
 ## 2026-10-26 - Ctrl+N/P, tab highlighter, property-type setter
 
 **Done** (all additive)

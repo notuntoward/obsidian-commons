@@ -174,7 +174,7 @@ export class RowNavigator {
             this.options.openRow(row);
             return;
         }
-        if (target instanceof HTMLButtonElement) return;
+        if (target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement) return;
         if (inOpenRow && row) {
             const hasText =
                 (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) &&
