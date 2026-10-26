@@ -872,6 +872,48 @@ export function setIcon(el: HTMLElement, iconId: string): void {
     el.setAttribute('data-icon', iconId);
 }
 
+export class MockMenuItem {
+    title = '';
+    icon = '';
+    checked = false;
+    click: () => void = () => undefined;
+    setTitle(title: string): this {
+        this.title = title;
+        return this;
+    }
+    setIcon(icon: string): this {
+        this.icon = icon;
+        return this;
+    }
+    setChecked(checked: boolean): this {
+        this.checked = checked;
+        return this;
+    }
+    onClick(callback: () => void): this {
+        this.click = callback;
+        return this;
+    }
+}
+
+/** Records the most recent menu so tests can read its items and click one. */
+export class MockMenu {
+    static last: MockMenu | null = null;
+    items: MockMenuItem[] = [];
+    shownAt: { x: number; y: number } | null = null;
+    addItem(callback: (item: MockMenuItem) => void): this {
+        const item = new MockMenuItem();
+        callback(item);
+        this.items.push(item);
+        return this;
+    }
+    showAtPosition(position: { x: number; y: number }): this {
+        this.shownAt = position;
+        MockMenu.last = this;
+        return this;
+    }
+}
+export const Menu = MockMenu;
+
 /** Simplified stand-in for Obsidian's prepareFuzzySearch: every whitespace-separated token must be a case-insensitive subsequence. */
 export function prepareFuzzySearch(
     query: string,

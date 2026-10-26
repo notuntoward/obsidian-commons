@@ -35,7 +35,7 @@ export function getChooser(modal: SuggestModal<unknown>): ChooserLike | undefine
  * display text.
  */
 export function mapFuzzyMatchesToDisplayText(
-    searchText: string,
+    _searchText: string,
     displayText: string,
     displayOffset: number,
     matches: number[][],

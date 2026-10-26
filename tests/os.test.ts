@@ -47,8 +47,6 @@ function makeWin(overrides: Partial<WinStub> = {}): Window {
     } as unknown as Window;
 }
 
-const stubWin = makeWin();
-
 // ---------------------------------------------------------------------------
 // Minimal BrowserWindow stub
 // ---------------------------------------------------------------------------
@@ -64,19 +62,6 @@ function makeBrowserWin(overrides: Record<string, unknown> = {}) {
         focus: vi.fn(),
         getNativeWindowHandle: vi.fn(() => undefined),
         ...overrides,
-    };
-}
-
-// ---------------------------------------------------------------------------
-// Helpers to build a fake Electron remote
-// ---------------------------------------------------------------------------
-
-function makeRemote(bw: ReturnType<typeof makeBrowserWin>) {
-    return {
-        BrowserWindow: {
-            getAllWindows: vi.fn(() => [bw]),
-        },
-        getCurrentWindow: vi.fn(() => bw),
     };
 }
 

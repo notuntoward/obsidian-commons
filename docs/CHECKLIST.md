@@ -14,6 +14,8 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 - [x] `commons/windows`: `forEachWindow`, `onEachDocument`, owner-window timers/clipboard
 - [x] `commons/modal`, `commons/search`, `commons/geometry` extracted from next-tab-group (CSS prefix is now a parameter)
 - [x] `commons/testing`: `FakeWorkspace` + mock extracted from next-tab-group
+- [x] Shared property value formatting/emptiness helpers and one provenance-count merge implementation; pure `commons/properties/values` entry point avoids importing UI into parsers (2026-10-26)
+- [x] DRY/dead-code audit of all ten configured consumers; shared picker/highlight/key-hint adoption, repeated-loop cleanup, dead-widget removal, and owner-window fixes verified per consumer (2026-10-26; details and remaining color fallback differences in HANDOFF)
 - [x] Guardrail test (internals-only private fields, leaf-only detach, no layout APIs, `setSelectedItem` signature, no bare window globals) - proven to fail on violations
 - [x] Bundle test (every entry bundles with `obsidian` external and no node/electron code)
 - [x] `scripts/consumers.mjs` + `consumers.json`
@@ -40,6 +42,7 @@ Branch `commons-adoption` in `../next-tab-group`.
 - [x] Replace `getTabGroupRect`/`relativePosition` text with `TabGroup.direction`
 - [x] `applyActiveTabColors` window loop via `forEachWindow` (covers pop-outs opened later and cleans on close)
 - [x] `tests/mocks/obsidian.ts` is now a re-export of `commons/testing/obsidian-mock`
+- [x] Removed the remaining private `TargetHighlighter` copy; switch/collect/dedupe modals import commons directly, with a delegation guardrail (2026-10-26)
 - [x] Drop NTG tests that duplicate commons tests (28 removed after the equivalent commons tests were added; delegation guardrails kept)
 - [x] NTG `AGENTS.md`: commons stanza added and moved rules marked (further trimming of moved rules after the model builders are adopted)
 - [x] `manifest.json` `minAppVersion` 1.14.0, `obsidian` `~1.14.4`; adapted settings tab to the 1.14 declarative-settings types and `setControlValue` (1.14 removed per-control `onChange`: the active-tab color settings had stopped re-applying)

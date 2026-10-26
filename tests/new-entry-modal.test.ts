@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ConfirmNewEntryModal, type NewEntryResolution } from '../src/properties/confirm-new-entry-modal';
-import { MockApp, MockModal, Platform } from '../src/testing/obsidian-mock';
+import { MockApp, MockMenu, MockModal, Platform } from '../src/testing/obsidian-mock';
 
 function pressKey(
     modal: MockModal,
@@ -243,5 +243,57 @@ describe('ConfirmNewEntryModal', () => {
         modal.contentEl.querySelector<HTMLButtonElement>('button[aria-keyshortcuts="Enter"]')!.click();
 
         expect(onResolve).toHaveBeenCalledExactlyOnceWith({ action: 'use', value: 'priority' });
+    });
+
+    describe('type choice for a new property', () => {
+        const typeChoices = [
+            { id: 'auto', label: 'Automatic', icon: 'wand-2' },
+            { id: 'number', label: 'Number', icon: 'binary' },
+        ];
+
+        it('shows a type chip and returns the chosen type with create', () => {
+            const onResolve = vi.fn<(result: NewEntryResolution) => void>();
+            const modal = makeModal({ kind: 'property', input: 'fred', candidates: [], typeChoices, onResolve });
+            modal.open();
+
+            const chip = modal.contentEl.querySelector<HTMLButtonElement>('.commons-new-entry-type')!;
+            expect(chip.textContent).toContain('Type: Automatic');
+            chip.click();
+            const menu = MockMenu.last!;
+            expect(menu.items.map((item) => [item.title, item.checked])).toEqual([
+                ['Automatic', true],
+                ['Number', false],
+            ]);
+            menu.items[1]!.click();
+            expect(chip.textContent).toContain('Type: Number');
+
+            (modal as any).openedAt -= 151;
+            pressKey(modal as any, 'Enter', null, { ctrlKey: true });
+            expect(onResolve).toHaveBeenCalledExactlyOnceWith({ action: 'create', value: 'fred', typeId: 'number' });
+        });
+
+        it('opens the type menu with T but not with a modifier', () => {
+            const modal = makeModal({ kind: 'property', input: 'fred', candidates: [], typeChoices, onResolve: vi.fn() });
+            modal.open();
+            (modal as any).openedAt -= 151;
+            MockMenu.last = null;
+
+            pressKey(modal as any, 't', null, { ctrlKey: true });
+            expect(MockMenu.last).toBeNull();
+            pressKey(modal as any, 't');
+            expect(MockMenu.last).not.toBeNull();
+        });
+
+        it('offers no type chip for values or when no choices are given', () => {
+            for (const options of [
+                { kind: 'value' as const, input: 'x', candidates: [], typeChoices },
+                { kind: 'property' as const, input: 'x', candidates: [] },
+            ]) {
+                const modal = makeModal({ ...options, onResolve: vi.fn() });
+                modal.open();
+                expect(modal.contentEl.querySelector('.commons-new-entry-type')).toBeNull();
+                expect((modal.scope as any).registrations.some((entry: any) => entry.key === 't')).toBe(false);
+            }
+        });
     });
 });

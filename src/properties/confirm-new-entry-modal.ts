@@ -1,10 +1,18 @@
-import { Modal, Platform, type App } from 'obsidian';
+import { Menu, Modal, Platform, setIcon, type App } from 'obsidian';
 
 export type NewEntryKind = 'property' | 'value';
 
+/** One entry of the type menu offered while creating a new property. */
+export interface NewEntryTypeChoice {
+    id: string;
+    label: string;
+    icon: string;
+}
+
 export type NewEntryResolution =
     | { action: 'use'; value: string }
-    | { action: 'create'; value: string }
+    /** `typeId` is the chosen type's id; absent when the modal offers no type choice. */
+    | { action: 'create'; value: string; typeId?: string }
     | { action: 'back' };
 
 export interface ConfirmNewEntryModalOptions {
@@ -15,6 +23,11 @@ export interface ConfirmNewEntryModalOptions {
     context?: string;
     /** Prefixes modal CSS classes with the consuming plugin's identifier. */
     classPrefix?: string;
+    /**
+     * Type menu for a new property (`kind: 'property'` only). The first entry is
+     * the default. Click the chip or press T to open the menu.
+     */
+    typeChoices?: readonly NewEntryTypeChoice[];
     onResolve: (result: NewEntryResolution) => void;
 }
 
@@ -34,6 +47,8 @@ export class ConfirmNewEntryModal extends Modal {
     private optionElements: HTMLElement[] = [];
     private listbox?: HTMLElement;
     private announcementEl?: HTMLDivElement;
+    private typeIndex = 0;
+    private typeButton?: HTMLButtonElement;
 
     constructor(app: App, options: ConfirmNewEntryModalOptions) {
         super(app);
@@ -53,6 +68,8 @@ export class ConfirmNewEntryModal extends Modal {
         this.optionElements = [];
         this.listbox = undefined;
         this.announcementEl = undefined;
+        this.typeIndex = 0;
+        this.typeButton = undefined;
         installNewEntryStyles(this.contentEl.ownerDocument, this.classPrefix);
         this.titleEl.textContent = this.getHeading();
         this.titleEl.setAttribute('role', 'heading');
@@ -119,8 +136,57 @@ export class ConfirmNewEntryModal extends Modal {
         this.updateActiveDescendant();
     }
 
+    private getTypeChoices(): readonly NewEntryTypeChoice[] {
+        return this.options.kind === 'property' ? (this.options.typeChoices ?? []) : [];
+    }
+
+    private renderTypeChip(row: HTMLElement): void {
+        const choice = this.getTypeChoices()[this.typeIndex];
+        if (!choice) return;
+        const modifier = 'T';
+        const button = row.createEl('button', { cls: 'commons-new-entry-button commons-new-entry-type' });
+        button.type = 'button';
+        button.setAttribute('aria-keyshortcuts', modifier);
+        button.setAttribute('aria-haspopup', 'menu');
+        button.setAttribute('aria-label', `Property type: ${choice.label}. Change type`);
+        setIcon(button.createSpan({ cls: 'commons-new-entry-type-icon' }), choice.icon);
+        button.createSpan({ cls: 'commons-new-entry-button-label', text: `Type: ${choice.label}` });
+        button.createEl('kbd', { cls: 'commons-new-entry-shortcut', text: modifier });
+        button.addEventListener('click', () => this.openTypeMenu());
+        this.typeButton = button;
+    }
+
+    private openTypeMenu(): void {
+        const choices = this.getTypeChoices();
+        if (!choices.length || this.resolved) return;
+        const menu = new Menu();
+        choices.forEach((choice, index) => {
+            menu.addItem((item) =>
+                item
+                    .setTitle(choice.label)
+                    .setIcon(choice.icon)
+                    .setChecked(index === this.typeIndex)
+                    .onClick(() => this.chooseType(index)),
+            );
+        });
+        const rect = this.typeButton?.getBoundingClientRect();
+        menu.showAtPosition({ x: rect?.left ?? 0, y: rect?.bottom ?? 0 });
+    }
+
+    private chooseType(index: number): void {
+        this.typeIndex = index;
+        const choice = this.getTypeChoices()[index];
+        const button = this.typeButton;
+        if (!choice || !button) return;
+        button.setAttribute('aria-label', `Property type: ${choice.label}. Change type`);
+        setIcon(button.querySelector<HTMLElement>('.commons-new-entry-type-icon')!, choice.icon);
+        button.querySelector('.commons-new-entry-button-label')!.textContent = `Type: ${choice.label}`;
+        button.focus();
+    }
+
     private renderActions(): HTMLButtonElement {
         const row = this.contentEl.createDiv({ cls: 'commons-new-entry-actions' });
+        this.renderTypeChip(row);
         if (this.candidates.length) {
             this.useButton = this.createActionButton(
                 row,
@@ -139,7 +205,7 @@ export class ConfirmNewEntryModal extends Modal {
             `Create "${this.options.input}"`,
             `${modifierLabel}+Enter`,
             modifierShortcut,
-            () => this.finish({ action: 'create', value: this.options.input }),
+            () => this.finishCreate(),
         );
         if (!this.candidates.length) createButton.addClass('mod-cta');
         this.backButton = this.createActionButton(
@@ -178,7 +244,7 @@ export class ConfirmNewEntryModal extends Modal {
                 ? event.metaKey && !event.ctrlKey
                 : event.ctrlKey && !event.metaKey;
             if (isPlatformMod && !event.altKey && !event.shiftKey) {
-                this.finish({ action: 'create', value: this.options.input });
+                this.finishCreate();
             } else if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
                 if (this.candidates.length) {
                     this.finish({ action: 'use', value: this.candidates[this.selectedIndex] });
@@ -219,6 +285,13 @@ export class ConfirmNewEntryModal extends Modal {
             }
             return false;
         });
+        if (this.getTypeChoices().length) {
+            this.scope.register(null, 't', (event) => {
+                if (this.shouldIgnore(event) || event.ctrlKey || event.metaKey || event.altKey) return true;
+                this.openTypeMenu();
+                return false;
+            });
+        }
         for (let number = 1; number <= this.candidates.length; number++) {
             this.scope.register(null, String(number), (event) => {
                 if (!this.shouldIgnore(event)) this.highlight(number - 1);
@@ -261,6 +334,15 @@ export class ConfirmNewEntryModal extends Modal {
                     `Option ${this.selectedIndex + 1} of ${this.candidates.length}: ${this.candidates[this.selectedIndex]}`;
             }
         }
+    }
+
+    private finishCreate(): void {
+        const typeId = this.getTypeChoices()[this.typeIndex]?.id;
+        this.finish(
+            typeId === undefined
+                ? { action: 'create', value: this.options.input }
+                : { action: 'create', value: this.options.input, typeId },
+        );
     }
 
     private finish(result: NewEntryResolution): void {
@@ -343,6 +425,13 @@ function installNewEntryStyles(doc: Document, classPrefix: string): void {
             display: inline-flex;
             align-items: center;
             gap: 0.5rem;
+        }
+        .${classPrefix}-new-entry-modal .commons-new-entry-type {
+            margin-right: auto;
+        }
+        .${classPrefix}-new-entry-modal .commons-new-entry-type-icon {
+            display: inline-flex;
+            color: var(--text-muted);
         }
         .${classPrefix}-new-entry-modal .commons-new-entry-shortcut {
             color: var(--text-muted);

@@ -104,6 +104,16 @@ the picker does not depend on private Properties-view internals. Its styles use
 the containing element's document and Obsidian theme variables, so they are
 scoped per main or pop-out document.
 
+For new properties, pass `typeChoices` to `ValuePicker` and receive the selected
+type in `onNewEntryType(value, typeId)` before `onChange`. The confirmation modal
+owns the type menu; consumers own the available types and how they are applied.
+
+`formatRawValue` and `isEmptyPropertyValue` share display and omission semantics
+between provenance and consumer frontmatter handling. They are also exported
+from `commons/properties/values`, a pure entry point with no Obsidian runtime
+dependency. Use that entry point in parsers and other non-UI modules instead of
+pulling the modal and picker classes into their import graph.
+
 ## Navigation model rules (from next-tab-group's hard-won history)
 
 - A tab group's identity is `(window, WorkspaceParent)`, never the parent alone.

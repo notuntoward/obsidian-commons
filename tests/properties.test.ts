@@ -8,7 +8,7 @@ import {
     setDeclaredPropertyWidget,
     ValuePicker,
 } from '../src/properties';
-import { MockAbstractInputSuggest, MockApp, MockModal, MockTFile } from '../src/testing/obsidian-mock';
+import { MockAbstractInputSuggest, MockApp, MockMenu, MockModal, MockTFile } from '../src/testing/obsidian-mock';
 
 function pressConfirmationKey(modal: MockModal, key: string, init: KeyboardEventInit = {}): void {
     const registration = (modal.scope as any).registrations.find(
@@ -177,6 +177,41 @@ describe('vault metadata catalog', () => {
 });
 
 describe('ValuePicker', () => {
+    it('reports a newly chosen property type before committing its value, but not for existing entries', () => {
+        const calls: unknown[] = [];
+        const picker = new ValuePicker(new MockApp() as any, document.createElement('div'), {
+            suggestions: ['status'],
+            kind: 'property',
+            typeChoices: [
+                { id: 'auto', label: 'Automatic', icon: 'wand-2' },
+                { id: 'number', label: 'Number', icon: 'binary' },
+            ],
+            onNewEntryType: (value, type) => calls.push(['type', value, type]),
+            onChange: (values) => calls.push(['change', values]),
+        });
+        try {
+            const suggest = MockAbstractInputSuggest.instances.at(-1)!;
+            picker.inputEl.value = 'new-field';
+            suggest.select(suggest.suggestions().find((option) => option.kind === 'create')!);
+            const modal = MockModal.instances.at(-1)!;
+            modal.contentEl.querySelector<HTMLButtonElement>('.commons-new-entry-type')!.click();
+            MockMenu.last!.items[1]!.click();
+            (modal as any).openedAt -= 151;
+            pressConfirmationKey(modal, 'Enter', { ctrlKey: true });
+            expect(calls).toEqual([
+                ['type', 'new-field', 'number'],
+                ['change', ['new-field']],
+            ]);
+
+            calls.length = 0;
+            picker.inputEl.value = 'status';
+            suggest.select(suggest.suggestions().find((option) => option.kind === 'suggestion')!);
+            expect(calls).toEqual([['change', ['new-field', 'status']]]);
+        } finally {
+            picker.destroy();
+        }
+    });
+
     it('treats knownValues as existing entries even when they are not suggestions', () => {
         const app = new MockApp();
         const container = document.createElement('div');

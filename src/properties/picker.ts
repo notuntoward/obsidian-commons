@@ -4,6 +4,7 @@ import {
     ConfirmNewEntryModal,
     type NewEntryKind,
     type NewEntryResolution,
+    type NewEntryTypeChoice,
 } from './confirm-new-entry-modal';
 import { rankCandidates } from './rank-candidates';
 
@@ -49,6 +50,10 @@ export interface ValuePickerOptions {
     maxSuggestions?: number;
     normalizeValue?: (value: string) => string;
     getCreateLabel?: (value: string) => string;
+    /** With `kind: 'property'`, offers a type menu in the new-property confirmation. */
+    typeChoices?: readonly NewEntryTypeChoice[];
+    /** Called with the chosen type id just before `onChange` when a new entry is created. */
+    onNewEntryType?: (value: string, typeId: string) => void;
     onChange?: (values: string[]) => void;
 }
 
@@ -369,7 +374,11 @@ class ValuePickerSuggest extends AbstractInputSuggest<PickerOption> {
             candidates: rankCandidates(option.value, source, 5),
             context: typeof context === 'function' ? context() : context,
             classPrefix: this.options.classPrefix,
+            typeChoices: this.options.typeChoices,
             onResolve: (result: NewEntryResolution) => {
+                if (result.action === 'create' && result.typeId !== undefined) {
+                    this.options.onNewEntryType?.(result.value, result.typeId);
+                }
                 if (result.action === 'use' || result.action === 'create') {
                     onChoose(result.value);
                 } else {

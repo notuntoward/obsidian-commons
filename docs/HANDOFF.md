@@ -4,6 +4,98 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-26 - Cross-consumer DRY and dead-code audit
+
+**Shared-library and primary-consumer fixes**
+
+- Added pure `formatRawValue`/`isEmptyPropertyValue` helpers, exported both from
+  `commons/properties` and the UI-independent `commons/properties/values` entry.
+  Property Porter delegates its frontmatter helpers to that pure entry; importing
+  the UI barrel from its parser exposed a mock/Modal initialization cycle, which
+  is covered by the plugin tests and the pure-entry bundle test.
+- Unified sum/maximum provenance merges behind one private merge implementation;
+  added input-immutability checks and browser-bundle coverage for properties.
+- Removed unused shared test helpers/imports; retained the public fuzzy-match
+  helper signature while marking its compatibility parameter unused.
+- Next Tab Group now imports `TargetHighlighter` directly from commons instead
+  of maintaining a second implementation. Removed its dead window-label
+  computation and adjusted tests to verify the actual badges and MAIN indicators.
+- Property Porter removed the unused `PropertyNameSuggest`, tests its actual
+  shared picker instead, shares text/URL editor plumbing and initial-value
+  normalization, and has one Alt+Enter registration path (the modal Scope).
+  Delayed focus is canceled on modal teardown, with a regression test.
+- The earlier readiness-check design below is superseded: valid properties have
+  no marker; empty/invalid/skipped feedback follows the plugin README.
+
+**Validation**
+
+- Commons: `npm run check` passes (254 tests), including new-property callback ordering.
+- Property Porter: full suite passes (288 tests), lint/typecheck/production build.
+- Next Tab Group: `npm run build` passes (387 tests); an earlier concurrent
+  cold run timed out in the existing ESLint mutation test, but full reruns pass.
+- Both primary plugin runtime links resolve to their original repositories;
+  their `main.js` artifacts were rebuilt there.
+- The other seven changed consumers also have rebuilt artifacts at their
+  verified vault-linked checkouts (Multi Tab in Test; the others in Main).
+  Updated the stale Property Porter/Page Color Prop link inventory.
+
+**Other consumer fixes**
+
+- File Palette delegates footer key-hint rendering to `renderKeyHints`.
+- Perplexity Saver delegates its literature-note picker search/rendering to
+  `ItemSuggestModal`, preserving citekey display, engagement ordering, and
+  disabled alias search.
+- Steady Links delegates highlight span rendering to `renderHighlightedText`,
+  preserving its first-match behavior.
+- Multi Tab shares five frontmatter-processing loops through one private helper.
+- Page Color Prop removes the dead `LinkColorWidget` and uses owner-window
+  timers/theme DOM access.
+- Incremental Search resolves CSS and PDF traversal against the owner document;
+  its tests no longer leak a mocked `defaultView`.
+- Visible Cursor shares gradient scaffolding and owner-window cleanup timers.
+  Its pre-existing staged README change was not part of this audit.
+- Plugin Template was inspected without changing intentional sample code.
+- Remaining color-parser/contrast overlap has different fallback semantics;
+  it was not collapsed blindly. A complete color-engine migration needs a
+  separate behavior contract, not cosmetic deduplication.
+
+**Consumer test totals reported by the audits**: File Palette 138; Perplexity
+Saver 611; Steady Links 1,228; Multi Tab 24; Page Color Prop 101; Incremental
+Search 359; Visible Cursor 148. Their production checks passed individually.
+Plugin Template's two tests also pass without source changes.
+
+**Final integration**: `npm run check` and
+`node scripts/consumers.mjs check all` pass for commons and all ten consumers.
+No release tag is being cut. Main/pop-out visual smoke tests still need a
+reload in real Obsidian; jsdom cannot reproduce focused native windows.
+
+## 2026-10-26 (evening) - Type chooser for new properties; Property Porter value check
+
+**Done**
+
+- Commons: `ConfirmNewEntryModal` takes optional `typeChoices` (`kind: 'property'` only).
+  A "Type: X" chip (click, or press T) opens an Obsidian `Menu`; `create` results carry
+  `typeId`. `ValuePicker` forwards `typeChoices` and reports the choice through
+  `onNewEntryType(value, typeId)` just before `onChange`. Added `MockMenu` to the mock.
+  Tests in `tests/new-entry-modal.test.ts`. `npm run check` green.
+- Property Porter (uncommitted, original checkout): the Add property control passes its
+  type menu and applies the chosen widget when the card is created; Alt+Enter on a
+  focused conflict option opens its (first) note; each card shows a check
+  (`.pp-property-ready`) while it holds a valid value; the footer names added properties
+  that are still empty; newly added properties smoothly scroll into view and automatically
+  focus their value editor (Number, Text, Checkbox toggle, or Picker); editable type
+  controls render strictly as icon buttons with no text label, matching standard property icons.
+  Tests added; `npm run build` and vitest green.
+
+**Surprises**
+
+- Typing into a new property already updated the count; only an empty added property
+  is not counted (it is not written), so the footer now says so.
+- The agent's file tools cannot write the plugin repo; edits went through PowerShell.
+
+**Next**: user reloads Obsidian and tries Add property -> Create, Alt+Enter on a conflict.
+
+
 ## 2026-10-26 (Phase 1) - Property Porter typed candidates coerce module
 
 **Done**

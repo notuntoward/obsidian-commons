@@ -4,8 +4,26 @@ import {
     mergeValueSources,
     mergeValueSourcesByMaximumCount,
 } from '../src/properties/value-sources';
+import { formatRawValue, isEmptyPropertyValue } from '../src/properties/values';
 
 describe('property value sources', () => {
+    it('shares empty-value and display semantics without dropping false or zero', () => {
+        for (const value of [null, undefined, '', []]) expect(isEmptyPropertyValue(value)).toBe(true);
+        for (const value of [false, 0, ' ', {}, ['']]) expect(isEmptyPropertyValue(value)).toBe(false);
+        expect(formatRawValue(['a', 'b'])).toBe('a, b');
+        expect(formatRawValue(false)).toBe('false');
+        expect(formatRawValue(0)).toBe('0');
+    });
+
+    it.each([mergeValueSources, mergeValueSourcesByMaximumCount])('does not mutate provenance inputs when combining counts', (merge) => {
+        const source = { status: { draft: [{ note: 'A', count: 2 }] } };
+        const other = { status: { draft: [{ note: 'A', count: 3 }, { note: 'B', count: 1 }] } };
+        const before = structuredClone([source, other]);
+        const result = merge(source, other);
+        result.status.draft[0].count = 100;
+        expect([source, other]).toEqual(before);
+    });
+
     it('counts normalized tag occurrences and skips empty values', () => {
         expect(
             collectValueSources([

@@ -3,7 +3,6 @@ import {
     candidateKey,
     coerceToType,
     jsTypeOf,
-    type ValueType,
 } from '../src/properties/coerce';
 
 describe('jsTypeOf', () => {
