@@ -4,6 +4,50 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-26 - Property Porter conventions in color and palette settings
+
+**Done**
+
+- Extracted Property Porter's type choices, labels, and icons into
+  `commons/properties/presentation.ts`; Property Porter now delegates to them.
+- Added shared property-name picker options with type icons on selected names
+  and suggestions, plain property selections, and the existing explicit
+  new-entry confirmation. Adopted in Page Color Prop and File Palette.
+- Page Color Prop uses shared single-match value options: tag styling,
+  checkbox choices, and native number/date/time inputs for exact matches.
+  Contains rules stay text-based. Changing the property or match mode updates
+  the existing input without clearing the rule or writing note metadata.
+- Reused Property Porter's `RowNavigator` for settings, retaining native Tab
+  traversal and leaving unrelated controls alone. Click/Enter opens editors;
+  row arrows/Ctrl+N/P and editor Alt+arrows move between rows. Modal defaults
+  and conflict-specific actions remain unchanged.
+- Fixed main-realm element checks in row navigation, including SVG icon clicks
+  and stale open-row styling when focus leaves the containing settings card.
+  Regression tests cover both a second document and a genuinely separate
+  iframe realm; the latter failed against the old implementation.
+
+**Validation**
+
+- Commons `npm run check`: 269 tests, lint and typecheck pass.
+- Configured consumer checks for Page Color Prop, File Palette, and Property
+  Porter all pass (`npm run build`, including lint/typecheck).
+- Full suites pass: Page Color Prop 103 (with coverage), File Palette 138,
+  Property Porter 288. File Palette reports jsdom's existing window-focus
+  not-implemented warnings; no test failures.
+- Rebuilt and fingerprint-verified the vault-loaded artifacts:
+  `C:\Users\scott\repos\page-color-prop\main.js`,
+  `C:\Users\scott\repos\obsidian-file-palette\main.js`, and
+  `C:\Users\scott\repos\obsidian-property-porter\main.js`.
+  All Main-vault junctions still target these original Git roots.
+- No dependency changes, release tags, vault-link changes, or settings changes.
+
+**Next / manual gate**
+
+Reload the three plugins and check the settings controls in Obsidian, including
+main/pop-out focus and Escape precedence in the host settings modal. No live
+debugger endpoint was available, so these native-window interactions are not
+verified by the automated checks.
+
 ## 2026-10-26 - Cross-consumer DRY and dead-code audit
 
 **Shared-library and primary-consumer fixes**

@@ -147,6 +147,8 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
 - [ ] Adopt property/tag pickers in `obsidian-multi-tab`
 - [ ] Evaluate `obsidian-perplexity-saver`'s simple AI-generated tag setting as a small follow-on adoption
 - [x] Run full automated checks for `page-color-prop` and `obsidian-file-palette` after adoption
+- [x] Share Property Porter type labels/icons/choices and settings-safe row navigation with Page Color Prop and File Palette; typed exact-match values retain text-based contains rules (2026-10-26)
+- [ ] Manually verify the shared property settings in main and pop-out windows, including Escape precedence in Obsidian's settings modal.
 - [ ] Manually verify the shared new-entry flow in Obsidian: completion selection,
   immediate double-Enter protection, Escape focus/text restoration, Ctrl/⌘+Enter
   creation, IME/repeated-key handling, distinct new-entry styling, and screen-reader

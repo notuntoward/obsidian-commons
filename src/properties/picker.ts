@@ -1,4 +1,4 @@
-import { AbstractInputSuggest, type App } from 'obsidian';
+import { AbstractInputSuggest, setIcon, type App } from 'obsidian';
 import { searchItems } from '../search';
 import {
     ConfirmNewEntryModal,
@@ -38,7 +38,7 @@ export interface ValuePickerOptions {
     /** Defaults to true; date entries may be accepted without confirmation. */
     confirmNewEntries?: boolean;
     /** Use the browser's native date/time control instead of a text input. */
-    inputType?: 'text' | 'date' | 'datetime-local';
+    inputType?: 'text' | 'number' | 'date' | 'datetime-local';
     /** Converts native date/time input text to the value stored by the picker. */
     parseInputValue?: (value: string) => string;
     /** Converts a stored value to the text displayed by a native date/time input. */
@@ -50,6 +50,8 @@ export interface ValuePickerOptions {
     maxSuggestions?: number;
     normalizeValue?: (value: string) => string;
     getCreateLabel?: (value: string) => string;
+    /** Type icon and accessible label for selected entries and existing suggestions. */
+    getValuePresentation?: (value: string) => { icon: string; label: string };
     /** With `kind: 'property'`, offers a type menu in the new-property confirmation. */
     typeChoices?: readonly NewEntryTypeChoice[];
     /** Called with the chosen type id just before `onChange` when a new entry is created. */
@@ -97,6 +99,7 @@ export class ValuePicker {
 
         this.inputEl = doc.createElement('input');
         this.inputEl.type = options.inputType ?? 'text';
+        if (options.inputType === 'number') this.inputEl.step = 'any';
         this.inputEl.className = 'commons-property-picker-input';
         this.inputEl.autocomplete = 'off';
         // Without a max, Chrome's year field accepts six digits and never advances.
@@ -152,6 +155,17 @@ export class ValuePicker {
         this.renderSelected();
     }
 
+    /** Changes property-specific presentation while keeping the same focused input and selection. */
+    updateOptions(options: Partial<ValuePickerOptions>): void {
+        Object.assign(this.options, options);
+        this.inputEl.type = this.options.inputType ?? 'text';
+        this.inputEl.max = this.options.inputType === 'date' ? '9999-12-31'
+            : this.options.inputType === 'datetime-local' ? '9999-12-31T23:59' : '';
+        this.inputEl.step = this.options.inputType === 'number' ? 'any' : '';
+        this.rootEl.dataset.valueStyle = this.options.selectedValueStyle ?? 'tag';
+        this.setValue(this.getValue());
+    }
+
     /** Removes the control from its host element and closes its native suggester. */
     destroy(): void {
         this.suggester.close();
@@ -159,24 +173,24 @@ export class ValuePicker {
     }
 
     private bindEvents(): void {
-        const nativeDate = this.options.inputType === 'date' || this.options.inputType === 'datetime-local';
-        if (nativeDate) {
-            const commitInput = (): void => {
-                const inputValue = this.inputEl.value;
-                if (!inputValue) return;
-                this.commitValue(this.options.parseInputValue?.(inputValue) ?? inputValue);
-                if (this.multiple || this.showSingleValueChip) this.inputEl.value = '';
-            };
-            // Browsers fire `change` for every valid partial year (0002, 0020...)
-            // while the user types; wait for a full year or for blur.
-            this.inputEl.addEventListener('change', () => {
-                if (hasPartialYear(this.inputEl.value)) return;
-                commitInput();
-            });
-            this.inputEl.addEventListener('blur', commitInput);
-        }
-        if (!this.multiple && !this.showSingleValueChip && !nativeDate) {
+        const nativeInput = (): boolean => this.options.inputType === 'date' || this.options.inputType === 'datetime-local' || this.options.inputType === 'number';
+        const commitInput = (): void => {
+            if (!nativeInput()) return;
+            const inputValue = this.inputEl.value;
+            if (!inputValue) return;
+            this.commitValue(this.options.parseInputValue?.(inputValue) ?? inputValue);
+            if (this.multiple || this.showSingleValueChip) this.inputEl.value = '';
+        };
+        // Browsers fire `change` for every valid partial year (0002, 0020...)
+        // while the user types; wait for a full year or for blur.
+        this.inputEl.addEventListener('change', () => {
+            if (this.options.inputType !== 'number' && hasPartialYear(this.inputEl.value)) return;
+            commitInput();
+        });
+        this.inputEl.addEventListener('blur', commitInput);
+        if (!this.multiple && !this.showSingleValueChip) {
             this.inputEl.addEventListener('input', () => {
+                if (nativeInput()) return;
                 this.setSingleInputValue(this.inputEl.value);
             });
         }
@@ -213,7 +227,9 @@ export class ValuePicker {
                 chip.setAttribute('aria-label', `${value}, new ${this.options.kind ?? 'value'}`);
             }
 
+            renderValueIcon(chip, value, this.options);
             const label = doc.createElement('span');
+            label.className = 'commons-property-picker-label';
             label.textContent = value;
             chip.appendChild(label);
 
@@ -391,7 +407,7 @@ class ValuePickerSuggest extends AbstractInputSuggest<PickerOption> {
     }
 
     protected override getSuggestions(query: string): PickerOption[] {
-        if (this.options.inputType === 'date' || this.options.inputType === 'datetime-local') return [];
+        if (this.options.inputType === 'date' || this.options.inputType === 'datetime-local' || this.options.inputType === 'number') return [];
         const normalizedQuery = query.trim();
         if (!normalizedQuery && this.options.suggestOnEmpty === false) return [];
         const allCandidates = this.getAllCandidates();
@@ -422,7 +438,9 @@ class ValuePickerSuggest extends AbstractInputSuggest<PickerOption> {
             const kind = this.options.kind ?? 'value';
             element.setText(this.options.getCreateLabel?.(option.value) ?? `Create new ${kind} "${option.value}"…`);
         } else {
-            element.setText(option.value);
+            element.empty();
+            renderValueIcon(element, option.value, this.options);
+            element.createSpan({ text: option.value });
         }
     }
 
@@ -431,6 +449,16 @@ class ValuePickerSuggest extends AbstractInputSuggest<PickerOption> {
             typeof this.options.suggestions === 'function' ? this.options.suggestions() : this.options.suggestions;
         return unique(source.map((value) => normalizeValue(this.options, value))).filter(Boolean);
     }
+}
+
+function renderValueIcon(element: HTMLElement, value: string, options: ValuePickerOptions): void {
+    const presentation = options.getValuePresentation?.(value);
+    if (!presentation) return;
+    element.title = presentation.label;
+    const icon = element.createSpan({ cls: 'commons-property-picker-icon' });
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', presentation.label);
+    setIcon(icon, presentation.icon);
 }
 
 function normalizeValue(options: ValuePickerOptions, value: string): string {
@@ -472,6 +500,16 @@ function installPickerStyles(doc: Document): void {
         }
         .commons-property-picker-selected {
             display: contents;
+        }
+        .commons-property-picker-icon {
+            display: inline-flex;
+            vertical-align: middle;
+            color: var(--text-muted);
+            margin-inline-end: 0.25rem;
+        }
+        .commons-property-picker-icon svg {
+            width: 16px;
+            height: 16px;
         }
         .commons-property-picker-selected[hidden] {
             display: none;

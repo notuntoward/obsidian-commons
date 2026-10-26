@@ -108,6 +108,24 @@ For new properties, pass `typeChoices` to `ValuePicker` and receive the selected
 type in `onNewEntryType(value, typeId)` before `onChange`. The confirmation modal
 owns the type menu; consumers own the available types and how they are applied.
 
+`PROPERTY_TYPE_CHOICES`, `propertyTypeLabel`, and `propertyTypeIcon` are the
+shared Property Porter type vocabulary. `propertyNamePickerOptions` supplies
+plain property selections and type icons in selections and suggestions.
+`propertyValuePickerOptions` configures a single match value (including one list
+member), with tag normalization, checkbox choices, and native number/date/time
+controls. Pass `textMatch: true` as the fourth argument for contains rules so
+partial numeric/date strings remain editable. `ValuePicker.updateOptions`
+changes editor presentation without replacing its input or emitting a change.
+It is for presentation and suggestion updates, not changing single/multi mode.
+
+`navigatePropertyRows` adopts the same `RowNavigator` used by Property Porter's
+conflict modal for settings rows: click/Enter to edit, arrows or Ctrl+N/P on a
+highlighted row, Alt+arrows from its editor, and Escape back to a row when no
+suggestions are open. Settings leave Tab/Shift+Tab native (`trapFocus: false`);
+modal defaults and conflict-specific actions remain unchanged. Dispose the
+returned listener cleanup with the setting. Row navigation uses realm-independent
+element checks, including SVG icon clicks, for pop-out windows.
+
 `formatRawValue` and `isEmptyPropertyValue` share display and omission semantics
 between provenance and consumer frontmatter handling. They are also exported
 from `commons/properties/values`, a pure entry point with no Obsidian runtime

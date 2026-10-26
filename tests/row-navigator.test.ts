@@ -66,6 +66,83 @@ describe('RowNavigator', () => {
         expect(document.activeElement).toBe(rowA);
     });
 
+    it('uses native Tab traversal in settings instead of trapping focus', () => {
+        navigator.detach();
+        navigator = new RowNavigator({
+            root, rowSelector: '.row', stopSelector: '.row', openRow,
+            trapFocus: false, escapeToRow: true, rowShortcuts: true,
+        });
+
+        navigator.attach();
+        inputA.focus();
+        expect(key(inputA, 'Tab').defaultPrevented).toBe(false);
+        expect(key(inputA, 'Tab', { shiftKey: true }).defaultPrevented).toBe(false);
+        expect(key(inputA, 'Escape').defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(rowA);
+        key(rowA, 'n', { ctrlKey: true });
+        expect(document.activeElement).toBe(rowB);
+        key(rowB, 'ArrowUp', { altKey: true });
+        expect(document.activeElement).toBe(rowA);
+    });
+
+    it('handles rows, controls, and SVG clicks from a different window realm', () => {
+        const frame = document.body.appendChild(document.createElement('iframe'));
+        const doc = frame.contentDocument!;
+        const frameRoot = doc.body.appendChild(doc.createElement('div'));
+        const row = frameRoot.appendChild(doc.createElement('div'));
+        row.className = 'row';
+        row.tabIndex = 0;
+        const input = row.appendChild(doc.createElement('input'));
+        const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        row.appendChild(svg);
+        let active: Element = row;
+        Object.defineProperty(doc, 'activeElement', { get: () => active });
+        row.focus = () => { active = row; };
+        input.focus = () => { active = input; };
+        const foreign = new RowNavigator({
+            root: frameRoot, rowSelector: '.row', stopSelector: '.row',
+            openRow: () => input.focus(), escapeToRow: true, trapFocus: false,
+        });
+        foreign.attach();
+        expect(key(row, 'Enter').defaultPrevented).toBe(true);
+        expect(doc.activeElement).toBe(input);
+        key(input, 'Escape');
+        expect(doc.activeElement).toBe(row);
+        svg.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect(doc.activeElement).toBe(input);
+        foreign.detach();
+        frame.remove();
+    });
+
+    it('leaves suggestion keyboard handling alone in settings', () => {
+        navigator.detach();
+        navigator = new RowNavigator({
+            root, rowSelector: '.row', stopSelector: '.row', openRow,
+            trapFocus: false, escapeToRow: true, rowShortcuts: true,
+            isSuggestionOpen: () => true,
+        });
+        navigator.attach();
+        inputA.focus();
+        expect(key(inputA, 'Escape').defaultPrevented).toBe(false);
+        expect(key(inputA, 'Enter').defaultPrevented).toBe(false);
+    });
+
+    it('leaves unrelated settings controls alone and clears open styling on exit', () => {
+        navigator.detach();
+        navigator = new RowNavigator({
+            root, rowSelector: '.row', stopSelector: '.row', openRow,
+            trapFocus: false, openClass: 'is-open',
+        });
+        navigator.attach();
+        const select = root.appendChild(document.createElement('select'));
+        expect(key(select, 'Enter').defaultPrevented).toBe(false);
+        inputA.focus();
+        expect(rowA.classList.contains('is-open')).toBe(true);
+        const outside = document.body.appendChild(document.createElement('button'));
+        outside.focus();
+        expect(rowA.classList.contains('is-open')).toBe(false);
+    });
+
     it('stepFrom moves like ArrowDown/ArrowUp from a row and ignores other controls', () => {
         rowA.focus();
         expect(navigator.stepFrom(rowA, 1)).toBe(true);

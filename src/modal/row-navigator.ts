@@ -16,6 +16,12 @@ export interface RowNavigatorOptions {
      * Defaults to `isSuggestionListOpen(root.ownerDocument)`.
      */
     isSuggestionOpen?: () => boolean;
+    /** Defaults to true for modals; settings should retain native Tab traversal. */
+    trapFocus?: boolean;
+    /** Handle Escape locally in non-modal settings; modals use leaveOpenRow in their Scope. */
+    escapeToRow?: boolean;
+    /** Enable Alt+arrows and Ctrl+N/P for settings without a modal Scope. */
+    rowShortcuts?: boolean;
 }
 
 /**
@@ -27,6 +33,10 @@ export function isSuggestionListOpen(doc: Document): boolean {
 }
 
 const INTERACTIVE = 'button, input, select, textarea, a, label, [contenteditable="true"]';
+
+function isElement(target: EventTarget | null): target is Element {
+    return target !== null && 'nodeType' in target && target.nodeType === 1;
+}
 
 /**
  * Obsidian-properties-style keyboard model for a modal made of rows.
@@ -54,6 +64,7 @@ export class RowNavigator {
         this.attached = true;
         this.options.root.addEventListener('keydown', this.handleKeydown, true);
         this.options.root.addEventListener('focusin', this.handleFocusIn);
+        this.options.root.addEventListener('focusout', this.handleFocusOut);
         this.options.root.addEventListener('click', this.handleClick);
     }
 
@@ -62,6 +73,7 @@ export class RowNavigator {
         this.attached = false;
         this.options.root.removeEventListener('keydown', this.handleKeydown, true);
         this.options.root.removeEventListener('focusin', this.handleFocusIn);
+        this.options.root.removeEventListener('focusout', this.handleFocusOut);
         this.options.root.removeEventListener('click', this.handleClick);
     }
 
@@ -112,17 +124,20 @@ export class RowNavigator {
      * `from` is not a row, so the caller can handle other controls itself.
      */
     stepFrom(from: EventTarget | null, delta: 1 | -1): boolean {
-        if (!(from instanceof HTMLElement) || this.rowOf(from) !== from) return false;
-        this.move(from, delta);
+        const row = this.rowOf(from);
+        if (!row || row !== from) return false;
+        this.move(row, delta);
         return true;
     }
 
     private rowOf(target: EventTarget | null): HTMLElement | null {
-        return target instanceof HTMLElement ? target.closest<HTMLElement>(this.options.rowSelector) : null;
+        if (!isElement(target)) return null;
+        const row = target.closest<HTMLElement>(this.options.rowSelector);
+        return row && this.options.root.contains(row) ? row : null;
     }
 
     private stopOf(target: EventTarget | null): HTMLElement | null {
-        if (!(target instanceof HTMLElement)) return null;
+        if (!isElement(target)) return null;
         const row = this.rowOf(target);
         if (row && this.options.root.contains(row)) return row;
         const stop = target.closest<HTMLElement>(this.options.stopSelector);
@@ -144,8 +159,9 @@ export class RowNavigator {
 
     private readonly handleKeydown = (event: KeyboardEvent): void => {
         const target = event.target;
-        if (!(target instanceof HTMLElement)) return;
+        if (!isElement(target)) return;
         const row = this.rowOf(target);
+        if (!row && this.options.trapFocus === false) return;
         const inOpenRow = row !== null && row !== target;
         const consume = (): void => {
             event.preventDefault();
@@ -153,14 +169,28 @@ export class RowNavigator {
         };
 
         if (event.key === 'Tab') {
+            if (this.options.trapFocus === false) return;
             if (event.ctrlKey || event.altKey || event.metaKey) return;
             consume();
             this.move(this.stopOf(target), event.shiftKey ? -1 : 1);
             return;
         }
 
-        if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
         if (this.options.isSuggestionOpen?.()) return;
+        if (this.options.escapeToRow && event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+            if (this.leaveOpenRow(target)) consume();
+            return;
+        }
+        if (this.options.rowShortcuts && row && !event.shiftKey && !event.metaKey) {
+            const altArrow = event.altKey && !event.ctrlKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp');
+            const ctrlMotion = event.ctrlKey && !event.altKey && row === target && (event.key === 'n' || event.key === 'p');
+            if (altArrow || ctrlMotion) {
+                consume();
+                this.move(row, event.key === 'ArrowDown' || event.key === 'n' ? 1 : -1);
+                return;
+            }
+        }
+        if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
 
         if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && row === target) {
             consume();
@@ -174,12 +204,13 @@ export class RowNavigator {
             this.options.openRow(row);
             return;
         }
-        if (target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement) return;
+        if (target.matches('button, a')) return;
         if (inOpenRow && row) {
+            const input = target.closest<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
             const hasText =
-                (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) &&
-                !(target instanceof HTMLInputElement && (target.type === 'radio' || target.type === 'checkbox')) &&
-                target.value.trim() !== '';
+                input === target && input !== null &&
+                input.type !== 'radio' && input.type !== 'checkbox' &&
+                input.value.trim() !== '';
             if (hasText) return;
             consume();
             this.closeRow(row);
@@ -195,13 +226,21 @@ export class RowNavigator {
         if (!openClass) return;
         const target = event.target;
         for (const row of Array.from(this.options.root.querySelectorAll<HTMLElement>(this.options.rowSelector))) {
-            row.classList.toggle(openClass, target instanceof Node && row !== target && row.contains(target));
+            row.classList.toggle(openClass, isElement(target) && row !== target && row.contains(target));
+        }
+    };
+
+    private readonly handleFocusOut = (event: FocusEvent): void => {
+        const { root, openClass } = this.options;
+        if (!openClass || (isElement(event.relatedTarget) && root.contains(event.relatedTarget))) return;
+        for (const row of Array.from(root.querySelectorAll<HTMLElement>(this.options.rowSelector))) {
+            row.classList.remove(openClass);
         }
     };
 
     private readonly handleClick = (event: MouseEvent): void => {
         const target = event.target;
-        if (!(target instanceof HTMLElement)) return;
+        if (!isElement(target)) return;
         const row = this.rowOf(target);
         if (!row || target.closest(INTERACTIVE)) return;
         this.options.openRow(row);
