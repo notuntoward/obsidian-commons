@@ -1,4 +1,5 @@
 export * from './catalog';
+export * from './coerce';
 export * from './confirm-new-entry-modal';
 export * from './datetime';
 export * from './picker';

@@ -4,6 +4,19 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-26 (Phase 1) - Property Porter typed candidates coerce module
+
+**Done**
+
+- Commons: Added `src/properties/coerce.ts` exporting `ValueType`, `CoerceResult`,
+  `jsTypeOf`, `candidateKey`, and `coerceToType`. Exported via `commons/properties`.
+- Handles strict coercion rules: Number accepts numbers and numeric strings, Checkbox
+  accepts booleans and "true"/"false", Date validates YYYY-MM-DD, Datetime validates
+  YYYY-MM-DDTHH:mm, Text stringifies scalars, List wraps or normalizes arrays.
+- Added comprehensive unit tests in `tests/properties-coerce.test.ts` (16 tests).
+- All 245 tests in commons passing cleanly (`npm run check` green).
+
+
 ## 2026-10-26 (later) - Clickable conflict note links in Property Porter
 
 **Done**
