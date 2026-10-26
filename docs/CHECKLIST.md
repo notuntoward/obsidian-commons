@@ -6,6 +6,10 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Shared vertical property-name rows adopted in Property Porter include/exclude filters and File Palette Search properties; actual tag values retain pills, Page Color Prop retains compact property/operator/value rules (2026-10-26)
+
+- [x] Shared property-row picker appearance, theme-width isolation, full-width File Palette settings editor, and compact responsive Page Color Prop rule condition (2026-10-26; Chromium layout checks at 680px/360px plus consumer regressions)
+
 - [x] Repo `obsidian-commons`, package `commons`, LF policy (`.gitattributes`, `core.autocrlf=input` locally)
 - [x] Tooling: tsconfig (bundler, strict), eslint (bare window/document/navigator banned), vitest 5 + jsdom, prettier, CI workflow (no repo pre-push hook: the global hooks in `~/.config/kilo/hooks` stay active for commit-msg checks, so run `npm run check` before pushing)
   - 2026-10-20: Vite/Vitest configs made native-loader compatible across the template and local plugin checkouts (`import.meta.dirname`, explicit `.mts` for CommonJS packages); see HANDOFF Session 3 for checks and the template's empty test suite.

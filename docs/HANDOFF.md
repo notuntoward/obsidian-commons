@@ -4,6 +4,74 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-26 - Native-style property-name lists in settings
+
+**Done**
+
+- Added opt-in `selectedLayout: 'rows'` to `ValuePicker`. Plain selections stack
+  as compact rows with aligned muted icons, wrapping names, subtle separators,
+  and right-aligned remove controls; default inline/tag-value behavior remains.
+- Property Porter's include/exclude settings now use shared property-name
+  presentation instead of tag pills. File Palette Search properties uses the
+  same vertical layout. Both allocate full width below the description through
+  one shared host class, replacing File Palette's private layout CSS.
+- Page Color Prop retains the compact property/operator/value condition from
+  the prior change; a single rule is not rendered as a multi-property list.
+- No changes to conflict resolution, tag-value pills, filter overlap checks,
+  search semantics, rule matching, or persisted settings.
+
+**Validation**
+
+- Commons check: 271 tests, lint/typecheck pass. New row-layout regression failed
+  before implementation and now verifies removal, icons, layout updates, and
+  unchanged tag defaults.
+- Property Porter: 288 tests; File Palette: 138; Page Color Prop: 103 with
+  coverage thresholds. All three production builds pass and were rebuilt.
+- Chromium layout fixture at 360px/680px verifies stacked rows, aligned
+  names/remove controls, long-name wrapping without overflow, and removal.
+  It uses the actual picker with a mocked Obsidian host, not the live app.
+
+**Next**
+
+Reload Property Porter and File Palette to inspect the unified settings lists
+in the actual Obsidian theme. Existing uncommitted changes were preserved.
+
+## 2026-10-26 - Compact, usable palette and color-rule editors
+
+**Done**
+
+- Added opt-in `ValuePicker` appearance `property`, based on Property Porter's
+  borderless rows: hover/focus framing, native-looking inputs, and theme-sized
+  tag chips. Default bordered controls remain available. Input width rules now
+  override fixed settings-theme widths; selected labels can wrap.
+- File Palette puts Search properties below its description at full width,
+  rather than squeezing selected names and the input into a narrow column.
+- Page Color Prop groups Property, Match type, and Value in one condition row,
+  with one shared confirmation hint instead of two large descriptions. The
+  layout stacks below a 480px card width. Independent selections, typed editors,
+  live updates, confirmation, and settings keyboard navigation are preserved.
+- Preserved the related uncommitted edits already present in the three consumers,
+  including the shared presentation/navigation adoption.
+
+**Validation**
+
+- Commons check: 270 tests, lint and types pass.
+- File Palette: 138 tests and production build pass.
+- Property Porter: 288 tests and production build pass.
+- Page Color Prop: full suite and production build pass (103 tests, coverage
+  above configured thresholds); compact condition tests also exercise operator
+  changes without losing the selected value.
+- Chromium fixture uses the actual bundled picker and consumer styles.
+  At 680px and 360px it verifies full-width palette controls, no picker overflow,
+  inline/stacked rule fields, and selection removal; light/dark renders inspected.
+  This is layout validation with a mocked Obsidian host, not a live-app smoke test.
+
+**Next**
+
+Reload File Palette and Page Color Prop (and Property Porter if testing the rebuilt
+shared defaults). Verify the actual Obsidian theme and settings pop-out. No user
+settings or note properties were changed by this work.
+
 ## 2026-10-26 - Property Porter conventions in color and palette settings
 
 **Done**

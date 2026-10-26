@@ -456,6 +456,31 @@ describe('ValuePicker', () => {
         picker.destroy();
     });
 
+    it('renders removable property names as plain rows without changing tag value defaults', () => {
+        const container = document.createElement('div');
+        const onChange = vi.fn();
+        const picker = new ValuePicker(new MockApp() as any, container, {
+            suggestions: ['tags', 'title'],
+            value: ['tags', 'title'],
+            selectedLayout: 'rows',
+            selectedValueStyle: 'plain',
+            getValuePresentation: () => ({ icon: 'list', label: 'List' }),
+            onChange,
+        });
+        expect(picker.rootEl.dataset.selectedLayout).toBe('rows');
+        expect(picker.rootEl.querySelectorAll('.is-plain')).toHaveLength(2);
+        expect(picker.rootEl.querySelectorAll('.commons-property-picker-icon')).toHaveLength(2);
+        picker.rootEl.querySelector<HTMLButtonElement>('[aria-label="Remove tags"]')!.click();
+        expect(onChange).toHaveBeenCalledWith(['title']);
+        picker.updateOptions({ selectedLayout: 'inline' });
+        expect(picker.rootEl.dataset.selectedLayout).toBe('inline');
+        picker.destroy();
+        const tags = new ValuePicker(new MockApp() as any, container, { suggestions: ['project'], value: ['project'] });
+        expect(tags.rootEl.dataset.selectedLayout).toBe('inline');
+        expect(tags.rootEl.querySelector('.is-plain')).toBeNull();
+        tags.destroy();
+    });
+
     it('keeps chip remove controls compact inside Obsidian settings styles', () => {
         const app = new MockApp();
         const container = document.createElement('div');
@@ -489,6 +514,27 @@ describe('ValuePicker', () => {
         picker.destroy();
         container.remove();
         themeStyle.remove();
+    });
+
+    it('supports a borderless property editor without inheriting fixed settings input widths', () => {
+        const container = document.createElement('div');
+        container.className = 'setting-item-control';
+        const theme = document.createElement('style');
+        theme.textContent = '.setting-item-control input { width: 150px; }';
+        document.head.append(theme);
+        document.body.append(container);
+        const picker = new ValuePicker(new MockApp() as any, container, {
+            suggestions: ['title'],
+            value: ['title'],
+            appearance: 'property',
+        });
+        expect(picker.rootEl.dataset.appearance).toBe('property');
+        expect(getComputedStyle(picker.inputEl).width).toBe('100%');
+        picker.updateOptions({ appearance: 'default' });
+        expect(picker.rootEl.dataset.appearance).toBe('default');
+        picker.destroy();
+        container.remove();
+        theme.remove();
     });
     it('uses Obsidian suggestions for property values and multi-value chips', async () => {
         const app = new MockApp();

@@ -108,6 +108,18 @@ For new properties, pass `typeChoices` to `ValuePicker` and receive the selected
 type in `onNewEntryType(value, typeId)` before `onChange`. The confirmation modal
 owns the type menu; consumers own the available types and how they are applied.
 
+Use `appearance: 'property'` for Property Porter-style borderless property rows:
+the input remains clearly editable, selections wrap, tag chips use theme sizing,
+and the outer frame appears on hover/focus. The default bordered presentation
+is unchanged. Settings consumers must allocate sufficient host width rather
+than squeezing a multi-property picker into the standard right-hand column.
+
+For property-name lists, combine `propertyNamePickerOptions` with
+`selectedLayout: 'rows'` and `appearance: 'property'`. The shared
+`commons-property-list-setting` host class puts the editor below its description;
+rows align type icons, plain names, and remove controls without tag bubbles.
+Inline selections remain the default for actual property values and tag chips.
+
 `PROPERTY_TYPE_CHOICES`, `propertyTypeLabel`, and `propertyTypeIcon` are the
 shared Property Porter type vocabulary. `propertyNamePickerOptions` supplies
 plain property selections and type icons in selections and suggestions.

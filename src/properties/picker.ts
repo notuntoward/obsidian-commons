@@ -29,6 +29,10 @@ export interface ValuePickerOptions {
     showSingleValueChip?: boolean;
     /** Display selected values as tag bubbles or plain text; defaults to tag bubbles. */
     selectedValueStyle?: 'tag' | 'plain';
+    /** Borderless property-row presentation; defaults to a bordered control. */
+    appearance?: 'default' | 'property';
+    /** Stack selected entries in aligned rows instead of wrapping inline. */
+    selectedLayout?: 'inline' | 'rows';
     /** Refocus the input after removing a selected value. Defaults to true. */
     focusInputAfterRemove?: boolean;
     /** Additional existing values that are not present in the suggestion source. */
@@ -90,6 +94,8 @@ export class ValuePicker {
         this.rootEl.className = 'commons-property-picker';
         this.rootEl.dataset.multiple = String(this.multiple);
         this.rootEl.dataset.valueStyle = options.selectedValueStyle ?? 'tag';
+        this.rootEl.dataset.appearance = options.appearance ?? 'default';
+        this.rootEl.dataset.selectedLayout = options.selectedLayout ?? 'inline';
 
         this.selectedEl = doc.createElement('div');
         this.selectedEl.className = 'commons-property-picker-selected';
@@ -163,6 +169,8 @@ export class ValuePicker {
             : this.options.inputType === 'datetime-local' ? '9999-12-31T23:59' : '';
         this.inputEl.step = this.options.inputType === 'number' ? 'any' : '';
         this.rootEl.dataset.valueStyle = this.options.selectedValueStyle ?? 'tag';
+        this.rootEl.dataset.appearance = this.options.appearance ?? 'default';
+        this.rootEl.dataset.selectedLayout = this.options.selectedLayout ?? 'inline';
         this.setValue(this.getValue());
     }
 
@@ -498,11 +506,66 @@ function installPickerStyles(doc: Document): void {
         .commons-property-picker:focus-within {
             border-color: var(--interactive-accent);
         }
+        .commons-property-picker[data-appearance="property"] {
+            width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+            padding: 0.25rem;
+            gap: 0.35rem 0.5rem;
+            border-color: transparent;
+            background: transparent;
+        }
+        .commons-property-picker[data-appearance="property"]:hover {
+            border-color: var(--background-modifier-border-hover);
+        }
+        .commons-property-picker[data-appearance="property"]:focus-within {
+            border-color: var(--background-modifier-border-focus, var(--interactive-accent));
+            background: var(--background-primary);
+        }
+        .commons-property-picker[data-appearance="property"] .commons-property-picker-chip:not(.is-plain) {
+            padding: var(--tag-padding-y, 0.15rem) var(--tag-padding-x, 0.45rem);
+            border-radius: var(--tag-radius, 999px);
+            font-size: var(--tag-size, 1em);
+        }
         .commons-property-picker-selected {
             display: contents;
         }
+        .commons-property-list-setting {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: var(--size-4-2, 8px);
+        }
+        .commons-property-list-setting .setting-item-control {
+            width: 100%;
+            min-width: 0;
+        }
+        .commons-property-picker[data-selected-layout="rows"] .commons-property-picker-selected {
+            display: flex;
+            flex-direction: column;
+            flex: 1 0 100%;
+            min-width: 0;
+        }
+        .commons-property-picker[data-selected-layout="rows"] .commons-property-picker-chip {
+            display: flex;
+            gap: 0.5rem;
+            padding: 0.3rem 0.25rem;
+            border-bottom: 1px solid var(--background-modifier-border);
+        }
+        .commons-property-picker[data-selected-layout="rows"] .commons-property-picker-label {
+            flex: 1 1 auto;
+        }
+        .commons-property-picker[data-selected-layout="rows"] .commons-property-picker-icon {
+            width: 1rem;
+            margin: 0;
+        }
+        .commons-property-picker[data-selected-layout="rows"] .commons-property-picker-remove {
+            margin-inline-start: auto;
+            color: var(--text-muted);
+        }
         .commons-property-picker-icon {
             display: inline-flex;
+            flex: 0 0 auto;
             vertical-align: middle;
             color: var(--text-muted);
             margin-inline-end: 0.25rem;
@@ -523,6 +586,10 @@ function installPickerStyles(doc: Document): void {
             border-radius: 999px;
             color: var(--tag-color, var(--text-accent));
             background: var(--tag-background, var(--background-modifier-hover));
+            overflow-wrap: anywhere;
+        }
+        .commons-property-picker-label {
+            min-width: 0;
             overflow-wrap: anywhere;
         }
         .commons-property-picker-chip[data-entry="new"] {
@@ -589,12 +656,28 @@ function installPickerStyles(doc: Document): void {
             outline-offset: 1px;
         }
         .commons-property-picker-input {
-            flex: 1 1 7rem;
-            min-width: 7rem;
             border: 0;
             outline: 0;
             color: var(--text-normal);
             background: transparent;
+        }
+        .commons-property-picker input.commons-property-picker-input {
+            flex: 1 1 7rem;
+            width: 100%;
+            min-width: min(7rem, 100%);
+            max-width: 100%;
+            box-sizing: border-box;
+            color: var(--text-normal);
+        }
+        .commons-property-picker[data-appearance="property"] input.commons-property-picker-input {
+            box-shadow: none;
+            border: 1px solid var(--background-modifier-border);
+            border-radius: var(--input-radius, 5px);
+            background: var(--background-primary);
+        }
+        .commons-property-picker[data-appearance="property"] input.commons-property-picker-input:focus-visible {
+            outline: 2px solid var(--interactive-accent);
+            outline-offset: -1px;
         }
     `;
     (doc.head ?? doc.documentElement).appendChild(style);
