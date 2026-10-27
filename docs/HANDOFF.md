@@ -4,6 +4,40 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-27 - File Palette filename match highlighting
+
+**Done**
+
+- Fixed File Palette's consumer-specific renderer: search already matched file
+  names, but only property ranges were retained and highlighted. Filename
+  ranges now travel with each suggestion and use Obsidian `renderMatches`.
+- Reused commons alignment/range merging without changing library source or
+  search/ranking. Shared suggestion titles and Steady Links filenames already
+  use highlighting; this did not require a shared API fix.
+- File/folder names highlight independently of property visibility. Basenames,
+  folder slashes, extension badges, path navigation and page colors remain.
+- Added regressions for the screenshot's `ActionLab26beePolarisSkyNav`, fuzzy,
+  multi-term/overlapping matches, mixed filename/property hits, property-only
+  hits, empty queries, folders and explicit query paths. Updated the README.
+
+**Validation**
+
+- Ten new highlight assertions failed before the fix (two negative controls
+  passed). Commons full check passes: lint, typecheck, 281 tests.
+- File Palette: all 150 tests pass; production build (lint/typecheck/bundle)
+  passes. The existing property-only assertion was scoped to property rows,
+  with an added assertion for the newly highlighted filename.
+- Verified `C:\Users\scott\repos\obsidian-file-palette\main.js` through the
+  unchanged Main vault link: three `nameMatches` fingerprint references,
+  modification time `2026-10-27T20:44:36.878Z`.
+- Existing Main vault junction and commons dependency junction are unchanged.
+
+**Next**
+
+Reload File Palette and search `lab`: filename hits should now be bold like
+property hits. Actual theme rendering in Obsidian still needs a manual check.
+No release/tag or commons source change is needed.
+
 ## 2026-10-27 - Property Porter modal form paging
 
 **Done**
