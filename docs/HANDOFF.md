@@ -4,6 +4,42 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-27 - Property Porter modal form paging
+
+**Done**
+
+- Added opt-in `attachModalPaging(root, scrollEl)` in `commons/modal`.
+  Unmodified Page Up/Down scroll the explicit main body by 90% of its visible
+  height, clamped at both ends, without changing focus or values.
+- Open suggestions, native paging controls/multiline editors, nested scroll
+  areas (even at their boundaries), composing/modified events and previously
+  handled keys are left alone. All document/style lookups use the owner realm.
+- Property Porter's shared property editor/conflict dialog opts in, removes
+  the listener on close, and shows a PgUp/PgDn footer hint. Updated both READMEs.
+  File Palette and other consumers retain their existing behavior.
+- No dependency install was needed: the consumer's existing commons junction
+  resolves to this checkout. The vault plugin link and settings were unchanged.
+
+**Validation**
+
+- Commons full check passes: lint, typecheck and 281 tests, including ten new
+  paging tests, a second document, a separate iframe realm, and the existing
+  bare-global guardrail scan.
+- Property Porter: all 290 tests pass. The new integration regression failed
+  before adoption and now covers the exact 90% page distance, footer buttons,
+  unchanged focus/value/submit state, the hint and listener cleanup.
+- Configured consumer check passes (lint, typecheck and production build).
+  Verified `C:\Users\scott\repos\obsidian-property-porter\main.js` through the
+  existing Main vault link: PgUp/PgDn fingerprint present, modification time
+  `2026-10-27T18:08:21.323Z`. The link still resolves to that original checkout.
+
+**Next**
+
+Reload Property Porter and try a tall property editor/conflict dialog in
+Obsidian, including a pop-out and an open suggestion list. Automated checks
+are green; actual focused-pop-out behavior still needs a manual smoke test.
+Suggestion-selection paging for File Palette is deliberately deferred.
+
 ## 2026-10-26 - Native-style property-name lists in settings
 
 **Done**

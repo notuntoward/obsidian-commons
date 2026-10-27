@@ -6,6 +6,8 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Opt-in main-body Page Up/Down scrolling in `commons/modal`, adopted in Property Porter's property editor/conflict dialog; preserves focus, suggestions, native editors and nested scrolling (2026-10-27)
+
 - [x] Shared vertical property-name rows adopted in Property Porter include/exclude filters and File Palette Search properties; actual tag values retain pills, Page Color Prop retains compact property/operator/value rules (2026-10-26)
 
 - [x] Shared property-row picker appearance, theme-width isolation, full-width File Palette settings editor, and compact responsive Page Color Prop rule condition (2026-10-26; Chromium layout checks at 680px/360px plus consumer regressions)

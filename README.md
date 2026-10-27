@@ -19,3 +19,14 @@ import { forEachWindow, setTimeoutIn } from 'commons/windows';
 - Use from a plugin: `node scripts/consumers.mjs use-local <plugin>` (`file:` junction);
   tags once the GitHub repo exists.
 - This package is `private: true`; it is not published to npm.
+
+## Modal form paging
+
+`attachModalPaging(root, scrollEl)` from `commons/modal` opts a modal into
+unmodified Page Up/Down scrolling of an explicit main content element. Call the
+returned cleanup function when the modal closes. Each press scrolls 90% of the
+visible height, clamped at either end, without changing focus or values.
+Open suggestions, multiline/native paging controls, nested scroll areas,
+modified keys, and already-handled events retain their own behavior. The helper
+uses the root's owner document/window, including in pop-outs. It does not add
+suggestion-list selection paging or affect other modals automatically.
