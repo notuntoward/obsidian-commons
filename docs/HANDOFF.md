@@ -4,6 +4,138 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-30 - Incremental Search visible-link regression
+
+**Done**
+
+- Confirmed the root cause in the installed Obsidian cache parser: external
+  Markdown URLs are not recorded as cached links. Previous tests fabricated
+  those entries, hiding a real production gap. Cache displayText is optional,
+  and cached positions can lag unsaved edits.
+- Replaced the consumer engine's cache-based link filtering with current-text
+  CommonMark source positions from `mdast-util-from-markdown`, plus a small
+  micromark extension for Obsidian wikilinks. Bare wikilinks remain searchable;
+  aliases exclude targets, including empty aliases. Markdown destinations,
+  titles, reference definitions and image/embed syntax are excluded.
+  Literal code examples and visibly written URLs remain searchable.
+- Match visible text before mapping highlights back to original source offsets,
+  so a hidden URL cannot steal a wildcard token. Cache parsed link ranges by
+  immutable CodeMirror document identity, invalidating naturally on edits.
+  All three Markdown interfaces share this engine; PDF search is unchanged.
+- Added 110 tests covering the exact GitHub example, no/empty/stale caches,
+  optional displayText, Markdown/reference/wiki links, escapes, nested labels,
+  multiline destinations, code, Unicode offsets, tables, smart-case,
+  whole words, wildcard gaps, filtering disabled, unsaved edits, generated
+  inputs and forward/backward navigation. The initial matrix failed 57 cases
+  before implementation. Corrected an old unresolved reference-link fixture
+  to include its definition.
+- The first parser evaluated, Lezer Markdown, incorrectly treated an undefined
+  nested label as a shortcut reference, so it was replaced with the full
+  CommonMark parser rather than weakening the nested-label test.
+  Updated the consumer README and dependency lockfile. No commons source/API
+  change, release/tag, vault-link or settings change.
+
+**Validation**
+
+- Consumer: all 487 unit tests and 13 Chromium tests pass; lint, typecheck,
+  production build and configured consumer check pass. Commons full check
+  passes (281 tests).
+- Verified the unchanged Main vault plugin link resolves to
+  `C:\Users\scott\repos\obsidian-incremental-search`; its rebuilt `main.js`
+  contains `incrementalSearchWikiLink`, timestamp
+  `2026-10-30T22:40:36.297Z`.
+- Used `npm install` per local instructions, not `npm ci`. npm reports 15
+  dependency advisories; no unrelated dependency upgrades were attempted.
+
+**Next**
+
+Reload Incremental Search in Obsidian. The example now has one automated
+`theory` match in its label, not its URL; a live Obsidian smoke check remains
+manual. The earlier native-bar theme/pop-out smoke checks also remain manual.
+
+## 2026-10-30 - Correct native search-bar layout after screenshot feedback
+
+**Done**
+
+- The first implementation put controls directly in Obsidian's outer
+  `document-search-container`, whose native CSS uses a column. The browser
+  fixture omitted that rule, so it missed stacked controls and a narrow input.
+- Updated the consumer renderer to use the native inner `document-search`,
+  `document-search-input`, `document-search-buttons` and count structure.
+  Native CSS now controls spacing, input width/height, borders and icons;
+  Compact-only rules no longer override the Obsidian-style bar.
+- Added a small muted `IS` marker beside the counter, with an Incremental
+  Search plugin tooltip/accessibility label. Search behavior is unchanged.
+- Added reference-bar geometry/style assertions and a realistic native-layout
+  fixture; all eight layout regressions failed before the correction.
+  Browser tests optionally load local installed CSS via `OBSIDIAN_APP_CSS`.
+  No commons source/API change or dependency installation was needed.
+
+**Validation**
+
+- Consumer: 377 unit tests, 13 browser tests, lint, typecheck and production
+  build pass. Commons full check passes (281 tests); configured consumer check
+  passes. Both the self-contained fixture and installed Obsidian 1.14.5 CSS
+  pass width/height, input border/font/background and horizontal alignment
+  comparisons at 280px/760px in light/dark, for Markdown/PDF containers.
+- Verified the unchanged Main vault link resolves to
+  `C:\Users\scott\repos\obsidian-incremental-search`. Rebuilt `main.js` there,
+  timestamp `2026-10-30T22:21:03.452Z`, with marker/label/button-group
+  fingerprints; verified the vault-loaded stylesheet's compact isolation.
+  Removed the temporary extracted app CSS after validation.
+
+**Next**
+
+Reload Incremental Search (including its stylesheet) and inspect the bar in
+Obsidian. Native CSS was tested in Chromium, not a live Obsidian window;
+actual theme and focused-pop-out smoke checks remain manual.
+
+## 2026-10-30 - Incremental Search optional Obsidian-style bar
+
+**Done**
+
+- Read the commons design/migration documentation before choosing the approach.
+  This is consumer-specific UI/settings work; no commons source/API change.
+- Incremental Search now offers Compact / Obsidian-style bar / Popup in one
+  selector, migrating the former popup preference. The new bar retains the
+  plugin's Markdown/PDF search controllers and keyboard/exit settings.
+- Up/down invoke backward/forward search; the highlight button persists
+  Always / On demand without restarting search or changing the selected match;
+  X cancels and restores the original position. Ctrl/Cmd+Enter remains the
+  temporary On-demand toggle. Selecting the bar converts Off to On demand
+  and removes Off from that interface's dropdown (confirmed with the user).
+- Native settings groups organize Interface, Matching, Navigation & exit,
+  Match highlighting, and Troubleshooting. Secondary appearance rows hide
+  when Off; custom colors show only for Custom; the ineffective legibility
+  option hides for Underline/Theme. Hidden values remain saved.
+- The bar reserves document space and cleans up its layout class on close or
+  unload. Button focus/navigation and cross-pane dismissal use the owning
+  document. Updated the consumer README and owner-document DOM test mock.
+
+**Validation**
+
+- New control/migration regressions failed before implementation. Incremental
+  Search's 377 unit tests and 13 Chromium tests pass. Browser tests use the
+  actual renderer with a mocked Obsidian host: Markdown/PDF layouts at
+  280px/760px in light/dark, no overlap/overflow, controls, keyboard access,
+  and cross-pane focus hand-off. Second-document tests and the existing
+  bare-global source scan pass.
+- Commons check passes: lint, typecheck, 281 tests. Configured consumer check
+  passes: lint, typecheck, production build. An initial parallel lint/browser
+  run raced Playwright's removal of test-results; rerunning the build after
+  browser completion passed. No dependency installation was needed.
+- Verified `C:\Users\scott\repos\obsidian-incremental-search\main.js` through
+  the unchanged Main vault plugin link, modification time
+  `2026-10-30T22:02:13.881Z`, with Obsidian-style bar, CSS-class, cancellation
+  tooltip and save-failure fingerprints. Existing links/settings are untouched.
+
+**Next**
+
+Reload Incremental Search and choose Settings > Incremental Search > Interface >
+Search interface > Obsidian-style bar. Check the actual Obsidian theme and a
+focused pop-out; browser fixtures cannot verify the real application's layout
+or focused-pop-out behavior. No release/tag was made.
+
 ## 2026-10-27 - File Palette filename match highlighting
 
 **Done**

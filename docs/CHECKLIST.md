@@ -6,6 +6,11 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Incremental Search visible-link filtering no longer depends on cached external URLs; current-text CommonMark/wiki parsing, visible-text wildcard matching and source-offset highlights preserve bare wikilinks (2026-10-30; 110 added tests, 487 total unit tests, 13 Chromium tests, full checks and vault-linked production artifact verified; no commons API change)
+
+- [x] Incremental Search optional Obsidian-style bar and grouped conditional settings, preserving the existing search controllers; consumer-only change, no commons API addition (2026-10-30; 377 unit tests, 13 Chromium tests, production artifact verified through the unchanged Main vault link)
+  - 2026-10-30: Corrected native outer-column/inner-row structure after screenshot feedback; input dimensions and horizontal controls now match a reference bar under installed Obsidian CSS. Added muted IS identification and native-layout regressions; full checks and vault-linked build verified.
+
 - [x] File Palette filename/folder match highlighting fixed in the consumer renderer, reusing existing commons ranges and Obsidian rendering; no commons API change (2026-10-27)
 
 - [x] Opt-in main-body Page Up/Down scrolling in `commons/modal`, adopted in Property Porter's property editor/conflict dialog; preserves focus, suggestions, native editors and nested scrolling (2026-10-27)
