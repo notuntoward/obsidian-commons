@@ -1,0 +1,57 @@
+name: Push attribution policy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  attribution:
+    name: No AI attribution on push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pushed history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout pinned attribution policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: notuntoward/kilo-dotfiles
+          ref: 668c0feea0a5d67cc9dd362776289b0755301f63
+          path: .attribution-policy
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Test attribution policy
+        working-directory: .attribution-policy
+        run: node --test tests/ai-attribution.test.cjs
+      - name: Check every pushed commit
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          node <<'NODE'
+          const { execFileSync } = require('node:child_process');
+          const { checkCommits } = require('./.attribution-policy/dot_config/kilo/hooks/ai-attribution.cjs');
+          const { BEFORE, AFTER } = process.env;
+          if (!/^[a-f0-9]{40}$/.test(AFTER) || (BEFORE && !/^[a-f0-9]{40}$/.test(BEFORE))) {
+            throw new Error('Invalid push object IDs');
+          }
+          const revisions = [AFTER];
+          if (BEFORE && !/^0+$/.test(BEFORE)) {
+            revisions.push(`^${BEFORE}`);
+          } else if (!BEFORE) {
+            revisions.push('--max-count=1');
+          }
+          const commits = execFileSync('git', ['rev-list', ...revisions], { encoding: 'utf8' })
+            .trim().split('\n').filter(Boolean);
+          checkCommits(commits);
+          console.log(`Attribution policy passed for ${commits.length} commit(s).`);
+          NODE

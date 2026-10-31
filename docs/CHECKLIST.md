@@ -6,6 +6,8 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Restore direct main publication without a PR-only status prerequisite; retain attribution hooks and add pinned-policy checks for every pushed commit (2026-10-31; 24 policy regressions and full commons check pass)
+
 - [x] Incremental Search settings have compact labels, full-width descriptions, reduced padding and narrow-panel stacking without changing saved values or visibility rules (2026-10-31; failing-before-fix regressions, 506 unit tests, 24 Chromium tests and required checks pass)
 
 - [x] Incremental Search bar has 8px default icon/text separation, measured for empty placeholder and populated input without narrow-pane overlap (2026-10-31; failing-before-fix browser regression, 21 native-CSS Chromium tests and required checks pass)

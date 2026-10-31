@@ -20,6 +20,20 @@ import { forEachWindow, setTimeoutIn } from 'commons/windows';
   tags once the GitHub repo exists.
 - This package is `private: true`; it is not published to npm.
 
+## Pushing changes
+
+Work on `main` and use ordinary `git push`; no PR or publication branch is
+required. Keep the existing commit-msg and pre-push hooks enabled: they reject
+prohibited attribution before upload and preserve legitimate human attribution.
+GitHub also checks every pushed commit using the pinned shared attribution
+policy. That push workflow reports failures after acceptance; it is not a
+server-side rejection gate. The PR attribution workflow remains available for PRs.
+
+The PR-only required status rule introduced on October 27 blocked direct pushes
+because it could not produce a result before upload. It is replaced by local
+pre-push enforcement plus the GitHub push check, not by a bypass actor or a
+fabricated successful status.
+
 ## Modal form paging
 
 `attachModalPaging(root, scrollEl)` from `commons/modal` opts a modal into

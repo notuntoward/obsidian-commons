@@ -4,6 +4,25 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-31 - Restore ordinary main pushes with attribution checks
+
+- The October 27 PR-only required status rule blocked direct main pushes,
+  contrary to decision D4. GitHub rejected native commit-message rules here,
+  even with a minimal pattern, so that is not an available replacement.
+- Retain the installed commit-msg/pre-push attribution hooks and the existing
+  PR workflow. Add a push workflow using the same pinned shared policy,
+  including its 24 regression tests and validation of every introduced commit,
+  not just the tip. Manual dispatch validates the selected tip.
+- Replace the incompatible status prerequisite with a no-force-push main rule,
+  with no bypass actors. Local hooks reject attribution before upload; GitHub's
+  push check detects it after acceptance, not at server-side pre-receive.
+  Pushes from machines without the hooks therefore lack pre-upload rejection.
+- Validation: commons lint/typecheck and 281 tests pass; pinned policy's
+  24 tests pass, including negative attribution and legitimate human credit.
+  Pending commit messages pass the same policy.
+- No library source/API, dependencies, vault links or plugin artifacts changed.
+  No consumer rebuild needed. Use normal `git push` on main.
+
 ## 2026-10-31 - Compact Incremental Search settings layout
 
 - Added a scoped class through Obsidian's public setting-group API. Rows now

@@ -19,7 +19,7 @@ developers' work are out of scope.
 | D1 | Repo `obsidian-commons`, package name `commons`, private, ESM, source-only | no publish/build step; plugin esbuild links it |
 | D2 | Standardize every plugin on Obsidian 1.14: `minAppVersion 1.14.0`, `obsidian ~1.14.4` | one API surface to test against; 1.14.4 is on npm |
 | D3 | Local `file:` dependency during migration, flip to git tags at the end | instant edit loop; tags only matter once there are releases |
-| D4 | Plain git, no PRs (solo). `npm run check` + guardrail tests are the gate; branches for risky steps | PRs add ceremony without a reviewer |
+| D4 | Plain git on main, no required PRs (solo). Local attribution hooks reject prohibited credit before pushing; GitHub also validates every pushed commit. `npm run check` + guardrail tests are the code gate; branches for risky steps | PRs add ceremony without a reviewer; a PR-only required status check cannot gate direct pushes |
 | D5 | The AI decides when to change commons, runs checks, adopts it in consumers, and tells the user; the user does not run builds | user instruction |
 | D6 | Colors are a separate sub-path (`commons/color`), phase 4 | several plugins are starting to duplicate it; do window/tab first |
 | D7 | OS raising is a separate sub-path (`commons/os`), desktop-only | keep Electron/child_process out of plugins that do not need it (community review) |
