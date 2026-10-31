@@ -6,6 +6,18 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Incremental Search settings have compact labels, full-width descriptions, reduced padding and narrow-panel stacking without changing saved values or visibility rules (2026-10-31; failing-before-fix regressions, 506 unit tests, 24 Chromium tests and required checks pass)
+
+- [x] Incremental Search bar has 8px default icon/text separation, measured for empty placeholder and populated input without narrow-pane overlap (2026-10-31; failing-before-fix browser regression, 21 native-CSS Chromium tests and required checks pass)
+
+- [x] Incremental Search hint typography matches File Palette's small footer text and medium-weight keys, with theme spacing and computed-style browser comparisons (2026-10-31; 21 native-CSS Chromium tests and required full checks pass)
+
+- [x] Incremental Search bar suppresses Obsidian's CSS-generated magnifying glass, retaining only scan-search; populated/empty inputs and untouched native-reference icon covered by Chromium regressions (2026-10-31; failing-before-fix test, 21 native-CSS browser tests and full required checks pass)
+
+- [x] Incremental Search 3b rounded bar, scan-search icon and mode-aware footer; Popup honors the renamed Search keyboard behavior and retains Emacs aliases, while Obsidian Enter/Shift+Enter always search forward/backward (2026-10-31; 506 unit tests, 21 Chromium tests including installed native CSS, full checks and vault-linked bundle verified; Compact stays simple; live Obsidian/pop-out smoke check remains manual)
+
+- [x] Incremental Search Ctrl/Cmd+G uniformly cancels Compact, Obsidian-style bar and Popup before document shortcut interception, using the owning window and existing Markdown/PDF cancellation paths (2026-10-30; nine regressions, 496 unit tests, 13 Chromium tests, full checks and vault-linked production artifact verified; live Obsidian/pop-out smoke check remains manual)
+
 - [x] Incremental Search visible-link filtering no longer depends on cached external URLs; current-text CommonMark/wiki parsing, visible-text wildcard matching and source-offset highlights preserve bare wikilinks (2026-10-30; 110 added tests, 487 total unit tests, 13 Chromium tests, full checks and vault-linked production artifact verified; no commons API change)
 
 - [x] Incremental Search optional Obsidian-style bar and grouped conditional settings, preserving the existing search controllers; consumer-only change, no commons API addition (2026-10-30; 377 unit tests, 13 Chromium tests, production artifact verified through the unchanged Main vault link)

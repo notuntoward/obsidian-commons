@@ -4,6 +4,149 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-31 - Compact Incremental Search settings layout
+
+- Added a scoped class through Obsidian's public setting-group API. Rows now
+  place labels and controls together with full-width descriptions beneath;
+  controls stack on panels below 420px. Reduced row padding and preview margins.
+- Shortened dropdown options and repetitive descriptions, retaining keyboard
+  semantics, persisted keys/values, conditional controls and native groups.
+  No global settings CSS or commons API change.
+- Added failing-before-fix definition/layout regressions. Browser checks measure
+  full content-width descriptions, row-height caps, narrow stacking and no
+  overflow at 320/500/680px, including custom-color text controls.
+- Consumer: 506 unit tests, 24 Chromium tests (installed Obsidian CSS),
+  production lint/typecheck/build and configured consumer check pass.
+  Commons check passes (281 tests). Rebuilt in the unchanged Main vault-linked
+  original checkout; temporary native CSS removed.
+- Next: reopen settings after reloading Incremental Search to confirm the
+  compact layout in the live app. No tags, commits or dependency changes.
+
+## 2026-10-31 - Give Incremental Search placeholder room beside its icon
+
+- Added a theme-sized inline-end margin to the bar's scan-search icon, increasing
+  its text separation from 4px to 8px under default styling. Other row gaps,
+  Compact and Popup remain unchanged.
+- Browser regressions measure the actual icon-right to input-text-start gap
+  for both populated and empty inputs. The first test failed with 4px before
+  the fix. All 21 Chromium tests pass against installed Obsidian CSS, including
+  narrow panes; consumer production check and commons check (281 tests) pass.
+- Rebuilt in the unchanged vault-linked original checkout. Temporary native
+  CSS removed. Reload Incremental Search to check the live spacing; no commits,
+  tags, dependency changes or commons API changes.
+
+## 2026-10-31 - Match Incremental Search hint typography to File Palette
+
+- Compared File Palette's footer CSS and matched the search bar to its
+  theme-small font, muted action text, normal-colored medium-weight keys and
+  theme spacing. Replaced the heavier semibold shortcut labels; retained
+  right alignment and narrow-pane wrapping.
+- Browser comparison checks computed font size, colors and key weight against
+  File Palette's reference rules across both modes, themes, sizes and content
+  types. The initial comparison failed before the change. All 21 native-CSS
+  Chromium tests, production consumer check and commons check (281 tests) pass.
+  Reference rules are an inline test fixture so CI needs no File Palette checkout.
+- No source/API/dependency changes or File Palette edits. Rebuilt in the
+  unchanged vault-linked checkout; reload Incremental Search to view the lighter
+  hints. Live appearance remains a manual check.
+
+## 2026-10-31 - Remove duplicate search icon from Incremental Search bar
+
+- The screenshot's second icon was Obsidian's
+  `.search-input-container::before` magnifying glass, not another DOM icon.
+  Suppressed its generated content only inside the consumer's Obsidian-style
+  bar; the scan-search icon and native find bars remain unchanged.
+- Added a browser regression for populated and empty inputs (placeholder
+  visible), plus a native-reference assertion. Proved it failed before the
+  CSS fix. All 21 Chromium tests pass against installed Obsidian 1.14.5 CSS;
+  consumer lint/typecheck/production build and commons check (281 tests) pass.
+- Rebuilt in the unchanged Main-vault-linked original checkout. Verify the
+  loaded `styles.css` contains the scoped `content: none` rule. Temporary
+  extracted native CSS removed. No commons API changes, tags or commits.
+- Next: reload Incremental Search and visually confirm the single scan-search
+  icon. Live Obsidian/pop-out appearance remains a manual smoke check.
+
+## 2026-10-31 - Incremental Search 3b bar and uniform keyboard modes
+
+**Done**
+
+- Implemented the selected 3b appearance in the consumer: rounded search row,
+  muted scan-search icon, no colored stripe, and wrapping shortcut hints below.
+  Compact stays visually simple; Popup uses Obsidian's instruction footer.
+- Renamed Search exit behavior to Search keyboard behavior without changing
+  its persisted key. In Obsidian-style mode, Enter always searches forward,
+  Shift+Enter backward and Escape accepts. Emacs-style retains Enter/Shift+Enter
+  accepting and Escape cancelling. Both modes retain Ctrl/Cmd+G cancellation.
+- Popup now honors the selected mode and supports Ctrl/Cmd+S/R and F3/Shift+F3.
+  Session-owned cursor state drives navigation; commons chooser helpers
+  synchronize the native list. Removed duplicate highlight key registration.
+- Reused commons `renderKeyHints`, `getChooser` and `setSelectedItemSafely`;
+  no library API/source or dependency changes. Hints use platform modifiers,
+  and show the highlight shortcut only in On demand mode.
+- Native stylesheet testing exposed fixed input padding overlapping buttons
+  in narrow panes. Put the count in the flex row, explicitly override native
+  nonempty-input padding and reduce icon/button spacing for narrow bars.
+  Added a direct input/count non-overlap assertion.
+
+**Validation**
+
+- Consumer: 506 unit tests, 21 Chromium tests (both keyboard modes,
+  Markdown/PDF, light/dark, 280px/760px). Browser checks also run against the
+  installed Obsidian 1.14.5 stylesheet; temporary extracted CSS is removed.
+  Lint, typecheck, production build and configured consumer check pass.
+  Commons full check passes (281 tests).
+- Verified unchanged Main vault link to
+  `C:\Users\scott\repos\obsidian-incremental-search` and its rebuilt `main.js`
+  at `2026-10-31T02:57:07.416Z`. Fingerprints include `scan-search`,
+  `Search keyboard behavior`, `Shift+Enter` and `Cancel & restore`.
+- Popup regressions cover chooser synchronization, modifier aliases, F3,
+  composition, scoped events, one highlight toggle per key and zero matches.
+  Earlier seven interface/mode regressions failed before implementation.
+
+**Next**
+
+Reload Incremental Search and smoke-test both keyboard modes in the bar and
+Popup, including a focused pop-out. Automated checks cannot establish live
+Obsidian focus/shortcut dispatch. Changes remain uncommitted; no tags or pushes.
+
+## 2026-10-30 - Uniform Incremental Search Ctrl+G cancellation
+
+**Done**
+
+- Moved the consumer bar's Ctrl/Cmd+G handling from widget bubbling to its
+  owning window's capture listener, before document-level host shortcuts.
+  Removed the old bubbling handler so cancellation has one path.
+- Added the same capture handling to Popup, closing without choosing a
+  result so its existing teardown restores the original position.
+  Compact, Obsidian-style and Popup now cancel regardless of exit mode;
+  Markdown/PDF controllers retain their existing cancellation behavior.
+- Scoped cancellation to events originating within the search UI. Owner
+  document fallback supports detached test documents without using the
+  main window for pop-out listeners. Closing removes the listener.
+- Added nine regressions: Ctrl/Cmd, both exit modes, intercepted host events,
+  origin selection restoration, PDF delegation, main/pop-out isolation,
+  plain G, outside events and post-close cleanup. The initial four
+  interception/Popup cases failed before implementation.
+- Corrected the consumer README's claim that Ctrl+G was unbound.
+  No commons API/source change, dependency install, vault-link/settings change,
+  tag or release.
+
+**Validation**
+
+- Consumer: 496 unit tests and 13 Chromium tests pass. Lint, typecheck,
+  production build and configured consumer check pass.
+  Commons full check passes (281 tests).
+- Verified unchanged Main vault plugin link targets
+  `C:\Users\scott\repos\obsidian-incremental-search`; rebuilt `main.js`
+  there at `2026-10-31T01:11:35.710Z`, with fingerprint
+  `Ctrl/Cmd+G: cancelling incremental search`.
+
+**Next**
+
+Reload Incremental Search and confirm Ctrl+G cancels in the live Obsidian
+window. Automated tests reproduce document-shortcut interception, not an
+actual Obsidian key dispatch. A manual focused-pop-out check remains needed.
+
 ## 2026-10-30 - Incremental Search visible-link regression
 
 **Done**
