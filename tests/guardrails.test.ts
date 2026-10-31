@@ -43,6 +43,7 @@ describe('commons guardrails', () => {
             /\.children\b/,
             /\.getContainer\b/,
             /\.internalPlugins\b/,
+            /\.hotkeyManager\b/,
         ];
         const offenders = library
             .filter((f) => f.rel !== 'internals.ts')

@@ -46,3 +46,4 @@ export function renderKeyHints(
         container.append(line);
     }
 }
+export { getCommandHotkeyLabel } from '../internals';

@@ -1,5 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { renderKeyHints } from '../src/modal';
+import { getCommandHotkeyLabel, renderKeyHints } from '../src/modal';
+import type { App } from 'obsidian';
+
+describe('getCommandHotkeyLabel', () => {
+    it('uses the native formatter and reads the current binding each time', () => {
+        let label = 'Alt + S';
+        const app = {
+            hotkeyManager: {
+                printHotkeyForCommand(id: string) {
+                    expect(this).toBe(app.hotkeyManager);
+                    expect(id).toBe('search:forward');
+                    return label;
+                },
+            },
+        };
+        expect(getCommandHotkeyLabel(app as unknown as App, 'search:forward')).toBe('Alt + S');
+        label = 'Ctrl + Shift + N';
+        expect(getCommandHotkeyLabel(app as unknown as App, 'search:forward')).toBe(label);
+        label = '';
+        expect(getCommandHotkeyLabel(app as unknown as App, 'search:forward')).toBe('');
+    });
+
+    it('returns an empty label when the internal formatter is unavailable or throws', () => {
+        expect(getCommandHotkeyLabel({} as App, 'missing')).toBe('');
+        const app = { hotkeyManager: { printHotkeyForCommand() { throw new Error('unavailable'); } } };
+        expect(getCommandHotkeyLabel(app as unknown as App, 'missing')).toBe('');
+    });
+});
 
 describe('renderKeyHints', () => {
     it('renders each pair as a bold key plus action, one line per group', () => {

@@ -39,6 +39,13 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 `src/internals.ts` is **the only file allowed to read undocumented Obsidian
 structure**. `tests/guardrails.test.ts` enforces that.
 
+`getCommandHotkeyLabel(app, commandId)` from `commons/modal` returns Obsidian's
+native display label for a command's first effective shortcut. It reads the
+current assignment each time; an unassigned command or unavailable internal
+formatter returns an empty string. Consumers should label that as unassigned,
+not substitute an invented shortcut. This is display-only: let Obsidian dispatch
+the commands rather than registering duplicate UI-specific command bindings.
+
 ## Property metadata and pickers
 
 `commons/properties` provides primitives for plugin settings and commands that

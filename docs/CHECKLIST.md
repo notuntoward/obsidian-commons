@@ -6,6 +6,12 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Incremental Search command display names changed to Forward Emacs and Reverse Emacs without changing IDs, assigned hotkeys or mode availability (2026-10-31; README updated, 35 command tests and production build pass)
+
+- [x] Incremental Search navigation uses native command bindings; Emacs hints display assigned shortcuts, Obsidian hints display Enter/Shift+Enter, and common F3 aliases stay unadvertised (2026-10-31; commons native hotkey-label helper, 501 consumer unit tests, 24 Chromium tests and full checks pass)
+
+- [x] Incremental Search popup interface and exclusive implementation removed; saved popup preferences migrate to Compact, preserving other settings (2026-10-31; README updated, migration regressions, 493 unit tests, 24 Chromium tests and full required checks pass)
+
 - [x] Restore direct main publication without a PR-only status prerequisite; retain attribution hooks and add pinned-policy checks for every pushed commit (2026-10-31; 24 policy regressions and full commons check pass)
 
 - [x] Incremental Search settings have compact labels, full-width descriptions, reduced padding and narrow-panel stacking without changing saved values or visibility rules (2026-10-31; failing-before-fix regressions, 506 unit tests, 24 Chromium tests and required checks pass)

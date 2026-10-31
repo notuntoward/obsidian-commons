@@ -44,6 +44,19 @@ interface WorkspaceInternal {
 const leafOf = (leaf: unknown): LeafInternal | undefined => (leaf ?? undefined) as LeafInternal | undefined;
 const workspaceOf = (app: App): WorkspaceInternal => app.workspace as unknown as WorkspaceInternal;
 
+/** Native label for the first effective command shortcut; '' if unassigned or unavailable. */
+export function getCommandHotkeyLabel(app: App, commandId: string): string {
+    try {
+        const manager = (app as App & {
+            hotkeyManager?: { printHotkeyForCommand?: (id: string) => unknown };
+        }).hotkeyManager;
+        const label = manager?.printHotkeyForCommand?.(commandId);
+        return typeof label === 'string' ? label : '';
+    } catch {
+        return '';
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Leaf identity and state
 // ---------------------------------------------------------------------------
@@ -322,4 +335,3 @@ export function getFileExplorerPlugin(app: App): FileExplorerPluginInternal | un
         return undefined;
     }
 }
-

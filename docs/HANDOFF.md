@@ -4,6 +4,53 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-31 - Rename Incremental Search directional commands
+
+- Consumer command display names are now Forward Emacs and Reverse Emacs,
+  as requested. Existing forward/backward IDs, hotkeys and availability in both
+  keyboard modes remain unchanged. Updated README command references and clarified
+  that the names do not restrict the commands to Emacs mode.
+- All 35 command/lifecycle tests and the configured production build pass.
+  Rebuilt in the unchanged Main vault-linked original checkout; reload the plugin.
+  No new commons source/API changes; its full check already passed this session.
+
+## 2026-10-31 - Command-bound Incremental Search navigation and hints
+
+- Removed the consumer's independent Ctrl/Cmd+S/R handlers. Obsidian's native
+  command dispatcher owns configured shortcuts both outside and inside the
+  search interfaces; no parallel registrations or stored keymap.
+- Emacs bar hints show each command's first current shortcut, or Unassigned.
+  Obsidian hints show Enter/Shift+Enter. F3/Shift+F3 remain common navigation
+  aliases in both modes but are absent from hints and shortcut documentation.
+- Added `getCommandHotkeyLabel` to commons/modal. The native formatter is
+  isolated in internals.ts, verified against installed Obsidian 1.14.5;
+  empty/unavailable labels have the documented empty-string fallback.
+  Guardrails now keep hotkeyManager access in internals.ts.
+- New hint, unassigned-key and library regressions failed before the fix.
+  Consumer tests cover registered-command dispatch once, live rebinding,
+  preserved focus/counters, shared F3 aliases and narrow/wide rendered hints.
+  All 501 consumer unit tests, 24 Chromium tests, production build and configured
+  consumer check pass. Commons lint/typecheck and 283 tests pass.
+- Updated consumer README and commons architecture docs. No dependencies or tags
+  changed. Built in the existing Main vault-linked checkout; reload Incremental
+  Search. Actual Obsidian/pop-out shortcut smoke testing remains manual.
+
+## 2026-10-31 - Remove Incremental Search's popup interface
+
+- Removed the consumer's search modal, modal-only match-index setter, result
+  styling, popup hint branch and exclusive tests/mock behavior. Retained
+  shared hint rendering and all inline Markdown/PDF search behavior.
+- Settings now offer only Compact and Obsidian-style bar. Legacy popup
+  preferences migrate to Compact on load, preserving keyboard behavior,
+  highlight mode and query memory; the obsolete boolean is removed on save.
+  Updated the consumer README, including keyboard-mode quick-start guidance.
+- Migration/persistence and two-option regressions failed before the change.
+  Consumer: 493 unit tests, 24 Chromium tests and production lint/typecheck/build
+  pass. Commons: 281 tests and lint/typecheck pass. No library source/API or
+  dependency changes.
+- Built in the existing Main vault-linked original checkout. Reload Incremental
+  Search; live Obsidian/pop-out smoke testing remains manual.
+
 ## 2026-10-31 - Restore ordinary main pushes with attribution checks
 
 - The October 27 PR-only required status rule blocked direct main pushes,
