@@ -6,6 +6,8 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Incremental Search blur dismissal preserves the clicked editor selection instead of committing the pending match; keyboard acceptance/cancellation unchanged (2026-10-31; eight failing-before-fix interface/mode/pop-out regressions, 528 consumer unit tests, 24 Chromium tests and full required checks pass)
+
 - [x] Incremental Search command display names changed to Forward Emacs and Reverse Emacs without changing IDs, assigned hotkeys or mode availability (2026-10-31; README updated, 35 command tests and production build pass)
 
 - [x] Incremental Search navigation uses native command bindings; Emacs hints display assigned shortcuts, Obsidian hints display Enter/Shift+Enter, and common F3 aliases stay unadvertised (2026-10-31; commons native hotkey-label helper, 501 consumer unit tests, 24 Chromium tests and full checks pass)

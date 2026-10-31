@@ -4,6 +4,23 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-10-31 - Preserve the clicked cursor when leaving Incremental Search
+
+- The consumer's blur handler already passed `refocus=false` when focus moved
+  into the editor, but `commitMatch` still replaced the clicked selection with
+  the pending match's end. That path now reuses `closeSession`, preserving
+  selection and focus while saving the query and clearing search UI/highlights.
+  Keyboard acceptance and cancellation remain unchanged; README clarified.
+- Eight end-to-end widget/controller/state regressions cover both interfaces,
+  both keyboard modes and a second-document pop-out stand-in. All failed before
+  the fix, moving the cursor from position 3 to 42 in the reported example.
+  Updated the older session regression that explicitly expected that wrong move.
+- Consumer: 528 unit tests, 24 Chromium tests and configured production
+  lint/typecheck/build pass. Commons lint/typecheck and 283 tests pass.
+  No commons API/source, dependencies or vault links changed.
+- Rebuilt the existing Main vault-linked checkout. Reload Incremental Search
+  and check clicking in the editor; actual Obsidian/pop-out testing remains manual.
+
 ## 2026-10-31 - Rename Incremental Search directional commands
 
 - Consumer command display names are now Forward Emacs and Reverse Emacs,
