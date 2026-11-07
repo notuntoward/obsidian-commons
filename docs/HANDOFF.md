@@ -4,6 +4,54 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-06 - Optional Steady Links / Saver keyboard timestamp handshake
+
+- Add `commons/links` exports: owner-document `commons:link-activation` DOM
+  dispatch/claiming, per-window receiver lifecycle, and reversible native
+  `editor:follow-link` adaptation. No singleton registry or cross-plugin imports.
+  Native command lookup is exclusively in `internals.ts`; guardrails now reject
+  undocumented command registry access elsewhere in commons.
+- Inspect the installed Obsidian native command definition before adapting it:
+  `checkCallback(checking)` uses the editor's clickable-token check, otherwise
+  dispatches `open-link` on the active element. The adapter preserves callback
+  context, checking results, native fallback and existing/rebound shortcuts.
+  No new keymap. Native token checks keep code/plain-text URLs unclaimed.
+  Unload restores the original callback only if still owned; otherwise the old
+  wrapper becomes inert, preserving a later plugin's wrapper.
+- Saver registers receivers through commons window plumbing and claims only
+  timestamped YouTube links when its Timestamp link click setting is viewer.
+  Editor activation reads CM6 selection/line rather than mouse DOM coordinates,
+  with single-empty-selection/composition guards; reading anchors also work.
+  The existing source-note and autoplay-opening path is reused. Failed setup
+  shows a Notice, and failed viewer opening logs/shows an error.
+- Steady Links offers eligible Live Preview plain Enter from `contentDOM`
+  before its native command. Existing enabled/suggestion/composition/selection/
+  boundary gates and corrective cursor dispatches are untouched. Declined or
+  absent receivers fall back normally. Saver alone adapts native Alt/Option+Enter;
+  it does not take over plain Enter. Modified-Enter commands stay native except
+  the specific follow-link command intentionally adapted by Saver.
+- Document the handshake in both consumer READMEs and commons architecture/
+  plan (D10). New export is additive; existing local junctions expose it directly,
+  with no dependency-version changes, release/tag or other consumer adoption.
+- Tests failed before wiring: missing shared module, Saver keyboard resolution
+  and Steady Links handoff. Final gates: 325 commons tests/check, 757 Saver
+  tests, 1,231 Steady Links tests, both configured production checks pass.
+  Coverage includes separate commons copies, main/second documents, native
+  checks/fallback/context/restoration, later wrappers, excluded native tokens,
+  cursor-vs-hit-test routing and single Enter claiming. No guardrail weakened;
+  active-document resolution lives in commons rather than the video consumer.
+- Rebuilt and fingerprint-verified original vault-linked artifacts:
+  `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` (21:38 local) and
+  `C:\Users\scott\repos\obsidian-steady-links\main.js` (21:39 local).
+  Both existing Main vault junctions still target those original Git roots.
+  No saved settings or hotkeys edited; no browser-layout tests rerun.
+- User reloaded both and confirmed "All three checks work": plain Enter
+  opens/plays timestamp once with Steady Links, ordinary wikilinks still work;
+  with Steady Links disabled native Alt+Enter opens/plays the viewer and plain
+  Enter remains a newline; browser setting restores browser activation.
+  Live pop-out confirmation was not reported; automated second-document tests
+  pass. No further user action needed for the verified main-window sequence.
+
 ## 2026-11-06 - Paused video opening and timestamp copy formats
 
 - Saver's viewer continues opening paused from its open/switch/transcript

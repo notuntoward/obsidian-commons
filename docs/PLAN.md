@@ -25,6 +25,7 @@ developers' work are out of scope.
 | D7 | OS raising is a separate sub-path (`commons/os`), desktop-only | keep Electron/child_process out of plugins that do not need it (community review) |
 | D8 | Style: prettier 4 spaces/single quotes in commons (differs from template tabs, because the code being moved is 4-space) | avoid reformat churn |
 | D9 | Property metadata and picker controls live in a separate `commons/properties` sub-path | property/tag controls recur across plugins, but settings persistence and feature-specific property policies stay with each consumer |
+| D10 | Optional keyboard link activation uses `commons/links` and an owner-document DOM handoff | Steady Links and Saver cooperate without hard dependencies, duplicate keymaps or cross-plugin imports; URL and opening policy stay in consumers |
 
 ## How a work session goes (any AI, any IDE)
 
@@ -132,6 +133,7 @@ tell the user. Never leave the docs describing a workflow nobody follows.
 
 ## Decision log
 
+- 2026-11-06: Add the user-approved Steady Links / Saver keyboard activation handshake (D10). Saver reversibly adapts the installed native follow-link command so it also works alone; Steady Links offers eligible plain Enter before native fallback. No changes to plain Enter without Steady Links or to unrelated link destinations.
 - 2026-10-20: D1-D8 recorded. Dependency mode `file:` verified working with
   next-tab-group (esbuild bundles TS through the junction; needs the
   `obsidian` `paths` mapping in the plugin tsconfig).

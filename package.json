@@ -15,6 +15,7 @@
 		"./properties/values": "./src/properties/values.ts",
 		"./geometry": "./src/geometry/index.ts",
 		"./search": "./src/search/index.ts",
+		"./links": "./src/links/index.ts",
 		"./os": "./src/os/index.ts",
 		"./testing": "./src/testing/index.ts",
 		"./testing/obsidian-mock": "./src/testing/obsidian-mock.ts",
@@ -30,6 +31,7 @@
 			"properties/values": ["src/properties/values.ts"],
 			"geometry": ["src/geometry/index.ts"],
 			"search": ["src/search/index.ts"],
+			"links": ["src/links/index.ts"],
 			"os": ["src/os/index.ts"],
 			"testing": ["src/testing/index.ts"],
 			"testing/obsidian-mock": ["src/testing/obsidian-mock.ts"]

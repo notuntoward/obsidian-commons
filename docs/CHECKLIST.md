@@ -6,6 +6,8 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Optional Steady Links / Saver keyboard link handshake via `commons/links`: eligible plain Enter and native follow-link commands route timestamp links without a second keymap; native fallback/restoration, checks and owner-document protocol covered (2026-11-06)
+
 - [x] Saver video opening/paused seeks do not request playback; timestamp clicks explicitly play; configurable viewer timestamp copies default to `- <timestamp link>: ` with native cursor placement after the suffix (2026-11-06; 754 Saver tests, build, 315 commons tests/checks and user-confirmed live playback/paste/format switching)
 
 - [x] Transcript directional commands start search from focused rows/toolbar controls before repeat presses navigate; optional Incremental Search bindings appear in hints when Saver commands are unassigned (2026-11-06; main/pop-out, standalone/shared command and restart regressions)

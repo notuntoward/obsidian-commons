@@ -10,7 +10,7 @@
  *
  * Nothing here may throw: a failed lookup yields `undefined`/`false`/`null`.
  */
-import type { App, WorkspaceLeaf, WorkspaceParent } from 'obsidian';
+import type { App, Command, WorkspaceLeaf, WorkspaceParent } from 'obsidian';
 
 interface LeafInternal {
     id?: string;
@@ -54,6 +54,40 @@ export function getCommandHotkeyLabel(app: App, commandId: string): string {
         return typeof label === 'string' ? label : '';
     } catch {
         return '';
+    }
+}
+
+/** Installed 1.14 follow-link uses checkCallback; unavailable shapes leave the native command untouched. */
+export function interceptNativeFollowLink(
+    app: App,
+    offer: (checking: boolean, nativeAvailable: boolean | void) => boolean,
+): (() => void) | null {
+    try {
+        const command = (app as App & { commands?: { commands?: Record<string, Command> } })
+            .commands?.commands?.['editor:follow-link'];
+        const original = command?.checkCallback;
+        if (!command || typeof original !== 'function') return null;
+        let active = true;
+        const wrapped: NonNullable<Command['checkCallback']> = function (this: Command, checking) {
+            if (active) {
+                const available = original.call(this, true);
+                if (offer(checking, available)) return true;
+                if (checking) return available;
+            }
+            return original.call(this, checking);
+        };
+        command.checkCallback = wrapped;
+        return () => {
+            active = false;
+            try {
+                if (command.checkCallback === wrapped) command.checkCallback = original;
+            } catch (error) {
+                console.error('commons/links: could not restore native follow-link', error);
+            }
+        };
+    } catch (error) {
+        console.error('commons/links: could not intercept native follow-link', error);
+        return null;
     }
 }
 

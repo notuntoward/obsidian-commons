@@ -30,6 +30,7 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 | `commons/windows` | `forEachWindow` (per-window setup, pop-out aware), `onEachDocument`, `setTimeoutIn`, `requestFrameIn`, clipboard in a window, `ownerWindow`, `eventWindow` | the fix for "works in main window only" |
 | `commons/modal` | safe chooser helpers, `registerEmacsMotionKeys`, `addPickerHeader`, `closeOnEscapeFromOtherWindows`, fuzzy-highlight helpers | |
 | `commons/search` | orderless picker search (`matchParts`, `joinedSearch`), literal transcript ranges, shared search exit/highlight policy | |
+| `commons/links` | keyboard link-activation handoff and reversible native follow-link adapter | consumers own URL parsing and opening policy |
 | `commons/geometry` | `ringOrder`, `cyclicNeighbor`, `relativeDirection`, `windowScreenRect` | pure, no Obsidian |
 | `commons/properties` | vault property/tag catalog, property-value suggestions, compact single/multi-value picker | public metadata APIs only |
 | `commons/testing` | `FakeWorkspace`, Obsidian mock (`commons/testing/obsidian-mock`) | for plugin tests |
@@ -62,6 +63,37 @@ Saver registers standalone transcript forward/reverse commands and displays
 their bindings, falling back to optional Incremental Search bindings when
 unassigned. No other plugin is required; shortcut registration remains solely
 with Obsidian.
+
+### Keyboard link activation: Steady Links / Saver handshake
+
+`dispatchLinkActivation(target, checking)` emits a bubbling, cancelable
+`commons:link-activation` CustomEvent with `{ checking: boolean }`, created
+through the target's own document. `onLinkActivation(element, handler)` claims
+it only when the handler returns true, stopping propagation to avoid double
+opening. `registerLinkActivation(plugin, handler)` installs/cleans receivers
+through `forEachWindow`, including existing and future pop-outs. Checks must
+not open anything. DOM delivery works across independently bundled commons
+copies; neither consumer imports from or knows the other's installed instance.
+
+Steady Links offers its eligible plain-Enter activation from the editor's
+`contentDOM` before executing Obsidian's native `editor:follow-link`. Its Live
+Preview, composition, suggestion, selection and cursor-boundary gates stay
+unchanged. Saver's receiver reads the editor cursor (or focused reading-view
+anchor), claims only YouTube timestamps under its viewer policy, and reuses its
+existing source-note lookup and viewer-opening path. Declined/missing receivers
+leave native wikilink/external-link behavior untouched.
+
+Saver additionally installs `registerNativeLinkActivation(app, focusedElement)`
+to support native follow-link shortcuts without Steady Links, without a second
+keymap or hardcoded Alt+Enter. Only `internals.ts` touches the command registry.
+The installed Obsidian 1.14 command uses `checkCallback`; its real definition
+was inspected before adding the adapter. The original callback's checking
+result gates editor interception, so code/plain-text URLs are not claimed.
+Reading anchors use its native DOM fallback. Original context, check results,
+fallback execution and assigned hotkeys are retained. Cleanup restores the
+exact callback when still owned; if another plugin wrapped it later, the old
+adapter becomes inert rather than overwriting that later wrapper. Unsupported
+command shapes return null so the consumer can show an explicit Notice.
 
 `getCommandHotkeyLabel(app, commandId)` from `commons/modal` returns Obsidian's
 native display label for a command's first effective shortcut. It reads the
