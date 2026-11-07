@@ -30,6 +30,11 @@ new session by reading the top entries.
   row with Ctrl+S, type a query, advance/reverse, accept with Tab, restart search,
   and display the existing Incremental Search bindings. Real pop-out checking
   remains manual; automated second-document regressions pass.
+- Follow-up README request: add an explicit setup guide linking the optional
+  Incremental Search repository. Bind Saver commands when used alone/when
+  Incremental Search is disabled; otherwise reuse Incremental Search commands
+  and leave Saver commands unassigned for those same keys. Different
+  transcript-only keys remain optional. Reassign to Saver after uninstalling.
 
 ## 2026-11-06 - Remove transcript navigation's plugin dependency
 
