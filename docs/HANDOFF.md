@@ -4,6 +4,39 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-06 - Default-on transcript heading folding when opening notes
+
+- Saver adds Collapse transcript on open under YouTube transcripts in both
+  settings interfaces. Defaults on for existing/new installations; explicit off
+  is retained. Folds the configured transcript heading (legacy Transcript
+  fallback), including nested content, without changing Markdown or other folds.
+  Clicking the arrow expands normally; metadata/layout updates do not re-fold
+  a completed opening, and edits cancel pending work. Search/navigation may
+  subsequently unfold a section, intentionally preserving native behavior.
+- Add `foldHeadingInView`/`FoldHeadingResult` to `commons/workspace`. All native
+  `getFoldInfo`/`applyFoldInfo` and foldHeading configuration access stays in
+  `internals.ts`, guarded and logged; guardrails cover these new private reads.
+  Inspect installed Obsidian 1.15 source: editor and preview both use zero-based
+  inclusive fold lines and `{ folds, lines }`. Preserve existing native folds;
+  wait for matching line counts. If heading arrows are disabled or native APIs
+  unavailable, do not hide content; Saver shows one explanatory Notice.
+- Open-time owner-window scheduling handles active startup notes, fresh opens,
+  delayed metadata (including stale pre-write caches) and native rendering.
+  Pending timers are cancelled on unload; detached views are dropped. No new
+  window scan, private-field access in Saver, dependency or saved-data change.
+- Regression tests fail before implementation (missing shared export/module and
+  setting default). Final commons check passes: 331 tests; Saver full suite
+  passes: 768 tests; configured consumer production check passes. README and
+  shared architecture/checklist updated. No dependency install needed, no tag.
+- Rebuilt and fingerprint-verified
+  `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` (23:17 local).
+  Main vault plugin symlink still targets the original Saver Git root; its
+  node_modules commons junction still targets this original library root.
+  No vault links, settings, hotkeys or note content edited.
+- User action: reload Saver, reopen a transcript note, expand it and confirm it
+  stays open until the next opening. Live Obsidian/main/pop-out verification is
+  still manual; no unrelated browser-layout suite run.
+
 ## 2026-11-06 - Optional Steady Links / Saver keyboard timestamp handshake
 
 - Add `commons/links` exports: owner-document `commons:link-activation` DOM

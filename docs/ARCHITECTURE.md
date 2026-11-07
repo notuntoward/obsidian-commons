@@ -40,6 +40,14 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 `src/internals.ts` is **the only file allowed to read undocumented Obsidian
 structure**. `tests/guardrails.test.ts` enforces that.
 
+`foldHeadingInView(view, from, to)` from `commons/workspace` adds a native
+heading fold in the current editor or Reading view, preserving existing folds
+and leaving cursor, focus and Markdown alone. Lines are zero-based and inclusive.
+Only `internals.ts` accesses `getFoldInfo`/`applyFoldInfo` (signatures verified
+against installed Obsidian 1.15). It reports `folded`, `not-ready` for unloaded
+content, or `unsupported` with an error log. The consumer owns which headings
+to fold, open-time scheduling, settings and user notification.
+
 `searchExitAction(key, shift, behavior)` centralizes Emacs (Enter accepts,
 Escape cancels) and Obsidian (Enter/Shift+Enter navigate, Escape accepts)
 semantics. `shouldShowAllMatches(mode, demand)` centralizes Always / On demand /

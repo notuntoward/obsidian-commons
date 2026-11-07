@@ -6,6 +6,8 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Saver's default-on Collapse transcript on open setting uses guarded native editor/Reading folds via `commons/workspace`; preserves other folds and stops after opening, with metadata/render retries and pop-out timer cleanup (2026-11-06; 331 commons tests/check, 768 Saver tests and vault-linked production build/fingerprint verification)
+
 - [x] Optional Steady Links / Saver keyboard link handshake via `commons/links`: eligible plain Enter and native follow-link commands route timestamp links without a second keymap; native fallback/restoration, checks and owner-document protocol covered (2026-11-06)
 
 - [x] Saver video opening/paused seeks do not request playback; timestamp clicks explicitly play; configurable viewer timestamp copies default to `- <timestamp link>: ` with native cursor placement after the suffix (2026-11-06; 754 Saver tests, build, 315 commons tests/checks and user-confirmed live playback/paste/format switching)

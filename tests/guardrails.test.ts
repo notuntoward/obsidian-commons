@@ -45,6 +45,8 @@ describe('commons guardrails', () => {
             /\.internalPlugins\b/,
             /\.hotkeyManager\b/,
             /\.commands\b/,
+            /\.(getFoldInfo|applyFoldInfo)\b/,
+            /\.getConfig\b/,
         ];
         const offenders = library
             .filter((f) => f.rel !== 'internals.ts')

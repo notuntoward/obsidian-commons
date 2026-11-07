@@ -25,6 +25,8 @@ export {
 } from './actions';
 export { TargetHighlighter, getTabHeadersForFiles, type HighlightTarget } from './highlight';
 export {
+    foldHeadingInView,
+    type FoldHeadingResult,
     getFileExplorerPlugin,
     getGroupChildren,
     getGroupRect,

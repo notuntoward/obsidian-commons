@@ -10,7 +10,50 @@
  *
  * Nothing here may throw: a failed lookup yields `undefined`/`false`/`null`.
  */
-import type { App, Command, WorkspaceLeaf, WorkspaceParent } from 'obsidian';
+import type { App, Command, MarkdownSubView, MarkdownView, WorkspaceLeaf, WorkspaceParent } from 'obsidian';
+
+interface FoldInfo {
+    folds: { from: number; to: number }[];
+    lines: number;
+}
+
+export type FoldHeadingResult = 'folded' | 'not-ready' | 'unsupported';
+
+/** Native editor/preview folds use zero-based inclusive lines (verified against installed Obsidian 1.15). */
+export function foldHeadingInView(view: MarkdownView, from: number, to: number): FoldHeadingResult {
+    try {
+        if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from) {
+            console.error('commons/folding: invalid heading line range', { from, to });
+            return 'unsupported';
+        }
+        const vault: (App['vault'] & { getConfig?: (key: string) => unknown }) | undefined = view.app?.vault;
+        if (vault?.getConfig?.('foldHeading') === false) {
+            console.error('commons/folding: enable Settings -> Editor -> Fold heading before folding');
+            return 'unsupported';
+        }
+        const mode: MarkdownSubView & {
+            getFoldInfo?: () => FoldInfo;
+            applyFoldInfo?: (info: FoldInfo) => void;
+        } = view.currentMode;
+        if (typeof mode.getFoldInfo !== 'function' || typeof mode.applyFoldInfo !== 'function') {
+            console.error('commons/folding: native heading folding is unavailable');
+            return 'unsupported';
+        }
+        const info = mode.getFoldInfo();
+        if (!info || !Array.isArray(info.folds) || !Number.isInteger(info.lines) ||
+            info.folds.some(fold => !Number.isInteger(fold.from) || !Number.isInteger(fold.to))) {
+            console.error('commons/folding: invalid native fold information');
+            return 'unsupported';
+        }
+        if (info.lines !== mode.get().split('\n').length || to >= info.lines) return 'not-ready';
+        if (info.folds.some(fold => fold.from === from)) return 'folded';
+        mode.applyFoldInfo({ lines: info.lines, folds: [...info.folds, { from, to }] });
+        return 'folded';
+    } catch (error) {
+        console.error('commons/folding: could not fold heading', error);
+        return 'unsupported';
+    }
+}
 
 interface LeafInternal {
     id?: string;
