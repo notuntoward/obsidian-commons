@@ -4,6 +4,37 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-06 - Paused video opening and timestamp copy formats
+
+- Saver's viewer continues opening paused from its open/switch/transcript
+  commands and restored workspace state. YouTube embeds explicitly disable
+  autoplay, enforce the requested initial state on readiness, and follow a
+  paused seek with pauseVideo because seeking a cued video can start it.
+  Explicit play/pause before readiness is retained. Timestamp-link clicks
+  explicitly request playback; accepting transcript matches still does not.
+- Add Copied timestamp format to both Saver settings UIs. The viewer's copy
+  button and command default to `- <timestamp link>: ` (trailing space intact),
+  with the previous link-only output available. Existing installations without
+  an explicit choice use the new default; saved link-only choices survive.
+  The native editor's paste/insertion leaves the cursor after the separator,
+  outside the Markdown link. Transcript-row and screenshot copies are unchanged.
+- These are YouTube-specific consumer changes, not shared window/search
+  primitives, so no commons API or other consumer source changes are needed.
+  Existing commons clipboard/owner-window helpers remain in use.
+- Regressions failed before the implementation. Final Saver gates: 754 tests,
+  lint, typecheck and production build pass; commons check passes with 315
+  tests. Coverage includes paused seeks/delayed readiness, explicit playback,
+  exact clipboard output, failure notices, live format changes, setting
+  persistence and native CodeMirror insertion/cursor placement.
+- Rebuilt and fingerprint-verified
+  `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` at 21:09 local time.
+  Existing Main vault plugin junction still targets that original Git root;
+  no links or saved settings were edited. No Chromium layout changes/tests.
+- User reloaded Saver and confirmed "All behaviors work" for paused initial
+  command opening, timestamp-click playback, default paste/cursor/description,
+  and switching to the previous link-only format. Pop-out live checking was
+  not requested or performed; the existing owner-window paths are preserved.
+
 ## 2026-11-06 - Start transcript search with directional commands
 
 - Runtime feedback clarified the missing behavior: Ctrl+S/Ctrl+R must initially

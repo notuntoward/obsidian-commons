@@ -6,6 +6,8 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Saver video opening/paused seeks do not request playback; timestamp clicks explicitly play; configurable viewer timestamp copies default to `- <timestamp link>: ` with native cursor placement after the suffix (2026-11-06; 754 Saver tests, build, 315 commons tests/checks and user-confirmed live playback/paste/format switching)
+
 - [x] Transcript directional commands start search from focused rows/toolbar controls before repeat presses navigate; optional Incremental Search bindings appear in hints when Saver commands are unassigned (2026-11-06; main/pop-out, standalone/shared command and restart regressions)
 
 - [x] Perplexity Saver owns standalone Transcript search: Forward Emacs / Reverse Emacs commands and hints; Incremental Search is optional, not a dependency (2026-11-06; absent-plugin/main/pop-out command regressions, 740 Saver tests, 315 commons tests, three Chromium tests and original vault-linked production build pass)
