@@ -33,6 +33,10 @@ new session by reading the top entries.
   Main vault plugin symlink still targets the original Saver Git root; its
   node_modules commons junction still targets this original library root.
   No vault links, settings, hotkeys or note content edited.
+- Saved locally as commons `1b529fb` and Saver `d14e46d`, without pushing.
+  Both commits succeeded with hooks enabled. Saver's hook also reported a
+  permission-denied cleanup of `.git/worktrees/obsidian-perplexity-saver-review`;
+  leave that unrelated review-worktree metadata untouched.
 - User action: reload Saver, reopen a transcript note, expand it and confirm it
   stays open until the next opening. Live Obsidian/main/pop-out verification is
   still manual; no unrelated browser-layout suite run.
