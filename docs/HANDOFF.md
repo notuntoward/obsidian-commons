@@ -4,6 +4,38 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-06 - Fix transcript folding after Zotero creation and background-tab restoration
+
+- User confirms a fresh Zotero open of an existing note works, but creating a
+  note and revisiting a restored background tab do not. The initial tests did
+  not simulate those lifecycle sequences; previous completion was insufficient.
+- Inspect installed Obsidian 1.15: `editor-change` fires for any document
+  change, including programmatic loads, while `file-open` fires only when the
+  active file differs. Commons `openFileInLeaf` applies ephemeral state and
+  runs final cursor placement after loading/activation. The original pending
+  fold could be cancelled by load events or undone by that late positioning.
+- Saver now initializes unvisited Markdown views on active-leaf/layout changes
+  (including deferred restored tabs), without re-folding completed views on
+  ordinary layout/focus events. Pending folds read current loaded content and
+  retry programmatic editor changes; actual input/paste/cut/pointer/key events
+  cancel pending work. All listeners/timers are scoped to the view's own
+  document and cleaned up when pending work ends or the plugin unloads.
+- Add a post-open callback to every Zotero note opening path, including creation,
+  overwrite, existing opens and missing-note creation in the prompted blank tab.
+  It schedules folding after final cursor/ephemeral placement, even when the
+  target note was already active. No shared API changes or dependencies.
+- New restored main/pop-out activation, programmatic loading and post-Zotero
+  completion regressions fail against the previous implementation. Deferred
+  restored-view initialization also failed before its fix. Server tests assert
+  the callback runs after cursor placement for create and missing-note open.
+  README/checklist updated; original vault link and settings remain untouched.
+- Final checks pass: commons lint/types and 331 tests; Saver lint/types,
+  776 tests and configured production consumer build. Fingerprint `beforeinput`
+  verifies the new pending-input lifecycle in the vault-linked artifact
+  `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` (23:41 local).
+  No dependency install, release or tag. Live Obsidian confirmation of the two
+  reported sequences is still needed; no unrelated browser-layout tests run.
+
 ## 2026-11-06 - Default-on transcript heading folding when opening notes
 
 - Saver adds Collapse transcript on open under YouTube transcripts in both
