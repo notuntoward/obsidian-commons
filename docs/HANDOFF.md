@@ -4,6 +4,34 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-06 - Remove transcript navigation's plugin dependency
+
+- Correction to the preceding entry: Incremental Search cannot be assumed
+  installed. Saver now registers its own native commands, Transcript search:
+  Forward Emacs / Reverse Emacs (`perplexity-saver:transcript-search-forward`
+  and `perplexity-saver:transcript-search-backward`). Emacs hints and arrow
+  tooltips use these Saver command bindings exclusively.
+- Commands are enabled when a transcript search input has focus, with target
+  lookup using each panel's own document (including pop-outs). Both directions
+  use the existing commons navigation dispatch/receiver; no duplicate search
+  implementation or hardcoded Ctrl+S/R handlers. Commands have no default
+  hotkeys to avoid conflicts; bind them in Settings > Hotkeys.
+- Incremental Search's prior command routing remains an optional alias only,
+  not a runtime dependency. Saver does not inspect or require its installation.
+  No Incremental Search source/artifact changes in this correction.
+- Tests first: standalone command tests failed in main/pop-out stand-ins,
+  and hints failed when only Saver's own shortcuts were present. Final gates:
+  740 Saver tests, 315 commons tests, three Chromium layout checks, Saver
+  lint/typecheck and configured production build pass. Native shortcut
+  dispatch/rebinding coverage now invokes Saver's actual command callbacks.
+- Rebuilt and fingerprint-verified
+  `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` from the original
+  Git root. Main vault's existing plugin link remains unchanged. No dependency
+  manifests, saved settings or hotkey assignments changed.
+- User action: reload Perplexity Saver and assign its two transcript commands
+  shortcuts (e.g. Ctrl+S/Ctrl+R). No need to install or reload Incremental Search.
+  Actual Obsidian/pop-out smoke verification remains manual.
+
 ## 2026-11-06 - Native directional commands for transcript search
 
 - User feedback: transcript Emacs acceptance worked, but Incremental Search's
