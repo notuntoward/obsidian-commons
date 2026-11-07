@@ -77,6 +77,25 @@ export function findLiteralRanges(text: string, queryWord: string): [number, num
     return ranges;
 }
 
+/**
+ * Literal, orderless all-words match: the query is split on whitespace and
+ * EVERY word must occur in `text` (case-insensitive substring). Returns the
+ * merged highlight ranges of all occurrences, or null when a word is missing
+ * or the query is empty. For searching prose (transcripts, notes) where fuzzy
+ * letter-scattering would match far too much.
+ */
+export function matchAllWords(text: string, query: string): [number, number][] | null {
+    const words = query.split(/\s+/).filter(Boolean);
+    if (words.length === 0) return null;
+    const ranges: [number, number][] = [];
+    for (const word of words) {
+        const found = findLiteralRanges(text, word);
+        if (found.length === 0) return null;
+        ranges.push(...found);
+    }
+    return mergeRanges(ranges);
+}
+
 export function alignFuzzyRanges(
     text: string,
     ranges: [number, number][],

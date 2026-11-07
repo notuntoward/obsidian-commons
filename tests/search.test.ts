@@ -6,6 +6,7 @@ import {
     FieldPriority,
     compareWordMatches,
     findLiteralRanges,
+    matchAllWords,
     alignFuzzyRanges,
     pruneShortRuns,
     searchItems,
@@ -48,6 +49,31 @@ describe('search engine - classifyLiteral', () => {
 
     it('returns null when no match exists', () => {
         expect(classifyLiteral(text, tokens, 'wolf')).toBeNull();
+    });
+});
+
+describe('search engine - matchAllWords', () => {
+    it('requires every query word, in any order, case-insensitively', () => {
+        expect(matchAllWords('The Quick brown fox', 'fox quick')).toEqual([
+            [4, 9],
+            [16, 19],
+        ]);
+        expect(matchAllWords('The quick brown fox', 'fox wolf')).toBeNull();
+    });
+
+    it('highlights every occurrence and merges overlaps', () => {
+        expect(matchAllWords('banana band', 'an ban')).toEqual([
+            [0, 5],
+            [7, 10],
+        ]);
+    });
+
+    it('matches literally, not fuzzily', () => {
+        expect(matchAllWords('lifespan', 'lfsp')).toBeNull();
+    });
+
+    it('returns null for an empty query', () => {
+        expect(matchAllWords('anything', '   ')).toBeNull();
     });
 });
 

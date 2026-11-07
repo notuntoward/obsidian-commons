@@ -13,11 +13,14 @@ import {
     getWindowContainerEl,
     getWindowForLeaf,
     isLeafAttached,
+    isInCollapsedSidebar,
     isMainLeaf,
+    isSidebarCollapsed,
     isSidebarLeaf,
     neighborInTabStrip,
     openFileInLeaf,
     revealInFileExplorer,
+    setSidebarCollapsed,
 } from '../src/workspace';
 import { forEachWindow, setTimeoutIn, ownerWindow } from '../src/windows';
 
@@ -102,6 +105,35 @@ describe('window resolution', () => {
         const app = { workspace: {} } as unknown as App;
         const leaf = { getRoot: () => undefined } as unknown as WorkspaceLeaf;
         expect(isSidebarLeaf(app, leaf)).toBe(false);
+        expect(isInCollapsedSidebar(app, leaf)).toBe(false);
+    });
+
+    it('isInCollapsedSidebar is true only for leaves of a collapsed sidebar', () => {
+        const left = fw.addSidebarLeaf('left');
+        const right = fw.addSidebarLeaf('right');
+        const main = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
+        fw.workspace.rightSplit.collapsed = true;
+        expect(isInCollapsedSidebar(asApp(fw), asLeaf(right))).toBe(true);
+        expect(isInCollapsedSidebar(asApp(fw), asLeaf(left))).toBe(false);
+        expect(isInCollapsedSidebar(asApp(fw), asLeaf(main))).toBe(false);
+        fw.workspace.rightSplit.collapsed = false;
+        expect(isInCollapsedSidebar(asApp(fw), asLeaf(right))).toBe(false);
+        const throwing = { getRoot: () => { throw new Error('closing'); } } as unknown as WorkspaceLeaf;
+        expect(isInCollapsedSidebar(asApp(fw), throwing)).toBe(false);
+    });
+
+    it('reads and sets sidebar collapse state', () => {
+        const dock = fw.workspace.rightSplit as { collapsed: boolean; collapse?: () => void; expand?: () => void };
+        dock.collapse = () => { dock.collapsed = true; };
+        dock.expand = () => { dock.collapsed = false; };
+        expect(isSidebarCollapsed(asApp(fw), 'right')).toBe(false);
+        expect(setSidebarCollapsed(asApp(fw), 'right', true)).toBe(true);
+        expect(isSidebarCollapsed(asApp(fw), 'right')).toBe(true);
+        expect(setSidebarCollapsed(asApp(fw), 'right', false)).toBe(true);
+        expect(dock.collapsed).toBe(false);
+        const bare = { workspace: {} } as unknown as App;
+        expect(isSidebarCollapsed(bare, 'left')).toBeUndefined();
+        expect(setSidebarCollapsed(bare, 'left', true)).toBe(false);
     });
 
     it('isLeafAttached checks parent membership', () => {

@@ -268,8 +268,8 @@ export class MockWorkspace {
     rootLeaves: MockWorkspaceLeaf[] = [];
     allLeaves: MockWorkspaceLeaf[] = [];
     rootSplit = Symbol('rootSplit');
-    leftSplit = Symbol('leftSplit');
-    rightSplit = Symbol('rightSplit');
+    leftSplit = { collapsed: false };
+    rightSplit = { collapsed: false };
     floatingSplit = {
         children: [] as MockWorkspaceWindow[],
     };

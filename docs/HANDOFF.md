@@ -4,6 +4,40 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-06 - Word search for the Perplexity Saver transcript panel
+
+- New `commons/search` `matchAllWords(text, query)`: every whitespace-separated
+  query word must occur (literal, case-insensitive, any order); returns all
+  occurrences as merged `[start, end)` ranges ready for
+  `commons/modal` `renderHighlightedText`, or null. Chosen over the fuzzy
+  matchers because transcript search wants exact words, not subsequences.
+- Commons check 297 tests green; all 10 consumers pass.
+- Next: nothing pending in commons for this feature.
+
+## 2026-11-06 - Element screenshots for the Perplexity Saver video viewer
+
+- New `commons/os` `captureElementImage(el)`: resolves the element's own
+  BrowserWindow (`resolveBrowserWindow`, now also used by `raiseWindow`:
+  own-context remote, then title-marker/bounds lookup, then `getCurrentWindow`),
+  captures the element's rect with `webContents.capturePage` and returns PNG
+  bytes, or null on any failure. Client rects are CSS pixels, so the rect is
+  scaled by `webContents.getZoomFactor()`; `capturePage` includes cross-origin
+  iframe pixels (the YouTube embed), which DOM canvas copies cannot.
+- 6 new tests; commons check 289 tests green; `obsidian-perplexity-saver`
+  consumer check passes. No other consumer imports `commons/os`.
+- Also added `commons/workspace` `isInCollapsedSidebar(app, leaf)` (reads
+  `leftSplit`/`rightSplit.collapsed` in `internals.ts`) so the viewer's
+  transcript button can tell whether the panel is really on screen. The mock
+  workspace's `leftSplit`/`rightSplit` are now `{ collapsed: false }` objects
+  instead of Symbols (identity semantics unchanged).
+- Follow-up: `captureElementImage(el, region?)` takes an optional `CaptureRegion`
+  (CSS px relative to the element, clipped to it; null when empty) for the
+  viewer's drag-to-snip screenshot. `isSidebarCollapsed(app, side)` and
+  `setSidebarCollapsed(app, side, collapsed)` (dock `collapse()`/`expand()` in
+  `internals.ts`) let the transcript button collapse a sidebar it expanded.
+  Commons check 293 tests green; all consumers pass.
+- Untested live: capture in a pop-out window and at non-100% Obsidian zoom.
+
 ## 2026-10-31 - Preserve the clicked cursor when leaving Incremental Search
 
 - The consumer's blur handler already passed `refocus=false` when focus moved

@@ -43,6 +43,15 @@ interface BrowserWindowLike {
     setAlwaysOnTop?(flag: boolean, level?: string): void;
     moveTop?(): void;
     getNativeWindowHandle?(): { length: number; readBigUInt64LE?: (offset: number) => bigint; readUInt32LE?: (offset: number) => number } | undefined;
+    webContents?: {
+        capturePage?(rect: { x: number; y: number; width: number; height: number }): Promise<NativeImageLike>;
+        getZoomFactor?(): number;
+    };
+}
+
+export interface NativeImageLike {
+    isEmpty?(): boolean;
+    toPNG(): Uint8Array;
 }
 
 interface ElectronWindow extends Window {
@@ -203,6 +212,28 @@ function findBrowserWindow(win: Window, remote: RemoteLike): BrowserWindowLike |
     // --- Single-window shortcut ---
     if (all.length === 1 && all[0] && !all[0].isDestroyed?.()) return all[0];
 
+    return null;
+}
+
+/**
+ * The Electron BrowserWindow that owns `win` (main window or pop-out): its own
+ * remote first, then a title-marker/bounds scan, then the caller's current window.
+ */
+export function resolveBrowserWindow(win: Window): BrowserWindowLike | null {
+    const ew = win as ElectronWindow;
+    const own = getBrowserWindowViaOwnContext(ew);
+    if (own) return own;
+    const remote = getRemote(ew);
+    if (!remote) return null;
+    const found = findBrowserWindow(win, remote);
+    if (found) return found;
+    if (remote.getCurrentWindow) {
+        try {
+            return remote.getCurrentWindow();
+        } catch {
+            // ignore
+        }
+    }
     return null;
 }
 
@@ -413,21 +444,7 @@ export function raiseWindow(win: Window | null | undefined, context?: App | Work
 
     // --- Electron path ---
     try {
-        let bw = getBrowserWindowViaOwnContext(ew);
-
-        if (!bw) {
-            const remote = getRemote(ew);
-            if (remote) {
-                bw = findBrowserWindow(win, remote);
-                if (!bw && remote.getCurrentWindow) {
-                    try {
-                        bw = remote.getCurrentWindow();
-                    } catch {
-                        // ignore
-                    }
-                }
-            }
-        }
+        const bw = resolveBrowserWindow(win);
 
         if (bw && !bw.isDestroyed?.()) {
             if (typeof bw.isMinimized === 'function' && bw.isMinimized()) {

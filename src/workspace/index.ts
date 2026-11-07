@@ -37,7 +37,10 @@ export {
     getWindowForLeaf,
     isLeafAttached,
     isLeafDetached,
+    isInCollapsedSidebar,
     isMainLeaf,
+    isSidebarCollapsed,
     isSidebarLeaf,
     loadLeafIfDeferred,
+    setSidebarCollapsed,
 } from '../internals';

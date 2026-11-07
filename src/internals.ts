@@ -209,6 +209,50 @@ export function isSidebarLeaf(app: App, leaf: WorkspaceLeaf): boolean {
     }
 }
 
+/**
+ * True when a leaf is in a collapsed left or right sidebar, so its view is not
+ * on screen even though the leaf exists.
+ */
+export function isInCollapsedSidebar(app: App, leaf: WorkspaceLeaf): boolean {
+    try {
+        const root = leafOf(leaf)?.getRoot?.();
+        if (root === undefined || root === null) return false;
+        const ws = workspaceOf(app);
+        if (root !== ws.leftSplit && root !== ws.rightSplit) return false;
+        return (root as { collapsed?: unknown }).collapsed === true;
+    } catch {
+        return false;
+    }
+}
+
+type SidedockInternal = { collapsed?: unknown; collapse?: () => void; expand?: () => void };
+
+/**
+ * Whether the left or right sidebar is collapsed; undefined when unknown
+ * (for example on mobile, where sidebars are drawers).
+ */
+export function isSidebarCollapsed(app: App, side: 'left' | 'right'): boolean | undefined {
+    try {
+        const dock = workspaceOf(app)[side === 'left' ? 'leftSplit' : 'rightSplit'] as SidedockInternal | undefined;
+        return typeof dock?.collapsed === 'boolean' ? dock.collapsed : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/** Collapse or expand the left or right sidebar. Returns false when that is not possible. */
+export function setSidebarCollapsed(app: App, side: 'left' | 'right', collapsed: boolean): boolean {
+    try {
+        const dock = workspaceOf(app)[side === 'left' ? 'leftSplit' : 'rightSplit'] as SidedockInternal | undefined;
+        const action = collapsed ? dock?.collapse : dock?.expand;
+        if (typeof action !== 'function') return false;
+        action.call(dock);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 /** True when a leaf is in the main window's editor area (not a popout, not a sidebar). */
 export function isMainLeaf(app: App, leaf: WorkspaceLeaf | null): boolean {
     if (isLeafDetached(leaf) || !leaf) return false;
