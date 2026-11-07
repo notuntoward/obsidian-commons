@@ -29,7 +29,7 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 | `commons/workspace` | navigation model (windows -> tab groups -> tabs), `LeafRecency`, `focusLeafAndWindow`, `closePopoutWindowIfEmpty`, `getActiveLeafInFocusedWindow`, `neighborInTabStrip`, window/leaf predicates | the heart of the library |
 | `commons/windows` | `forEachWindow` (per-window setup, pop-out aware), `onEachDocument`, `setTimeoutIn`, `requestFrameIn`, clipboard in a window, `ownerWindow`, `eventWindow` | the fix for "works in main window only" |
 | `commons/modal` | safe chooser helpers, `registerEmacsMotionKeys`, `addPickerHeader`, `closeOnEscapeFromOtherWindows`, fuzzy-highlight helpers | |
-| `commons/search` | orderless picker search (`matchParts`, `joinedSearch`) | |
+| `commons/search` | orderless picker search (`matchParts`, `joinedSearch`), literal transcript ranges, shared search exit/highlight policy | |
 | `commons/geometry` | `ringOrder`, `cyclicNeighbor`, `relativeDirection`, `windowScreenRect` | pure, no Obsidian |
 | `commons/properties` | vault property/tag catalog, property-value suggestions, compact single/multi-value picker | public metadata APIs only |
 | `commons/testing` | `FakeWorkspace`, Obsidian mock (`commons/testing/obsidian-mock`) | for plugin tests |
@@ -38,6 +38,15 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 
 `src/internals.ts` is **the only file allowed to read undocumented Obsidian
 structure**. `tests/guardrails.test.ts` enforces that.
+
+`searchExitAction(key, shift, behavior)` centralizes Emacs (Enter accepts,
+Escape cancels) and Obsidian (Enter/Shift+Enter navigate, Escape accepts)
+semantics. `shouldShowAllMatches(mode, demand)` centralizes Always / On demand /
+Off visibility. Incremental Search and Perplexity Saver both use these policies;
+each consumer owns focus restoration, settings persistence, hints, and
+host-specific shortcuts (Ctrl/Cmd+Enter highlights in Incremental Search but
+plays a match in Perplexity Saver). Transcript matching reuses `matchAllWords`
+and `findLiteralRanges`; it does not copy the Markdown/PDF search engine.
 
 `getCommandHotkeyLabel(app, commandId)` from `commons/modal` returns Obsidian's
 native display label for a command's first effective shortcut. It reads the

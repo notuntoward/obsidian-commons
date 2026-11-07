@@ -6,6 +6,8 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Perplexity Saver transcript search accepts a match without playback and restores full-row browsing; Emacs/Obsidian exit modes and Always/On demand/Off highlight policy shared with Incremental Search, with all-words/phrase preferences (2026-11-06; failing-before-fix regressions, 311 commons tests, 731 Saver tests, 528 Incremental Search tests, 27 Chromium tests and both configured production builds pass)
+
 - [x] Incremental Search blur dismissal preserves the clicked editor selection instead of committing the pending match; keyboard acceptance/cancellation unchanged (2026-10-31; eight failing-before-fix interface/mode/pop-out regressions, 528 consumer unit tests, 24 Chromium tests and full required checks pass)
 
 - [x] Incremental Search command display names changed to Forward Emacs and Reverse Emacs without changing IDs, assigned hotkeys or mode availability (2026-10-31; README updated, 35 command tests and production build pass)

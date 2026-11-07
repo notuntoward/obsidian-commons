@@ -4,6 +4,48 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-06 - Accept transcript matches and share search behavior
+
+- Perplexity Saver now has an explicit checkmark accept action. Tab always
+  accepts the selected match without playing: clears the search, reveals the
+  full transcript despite the saved filter preference, and focuses the matched
+  row so arrows traverse surrounding nonmatches. Ctrl/Cmd+Enter still plays.
+- Transcript panel settings offer Emacs/Obsidian keyboard behavior, all-words
+  or literal-phrase matching, and Always/On demand/Off secondary highlighting.
+  Obsidian remains the default: Enter/Shift+Enter navigate, Escape accepts.
+  Emacs Enter accepts and Escape cancels; Ctrl/Cmd+G cancels both modes,
+  restoring the original row and scroll position. A highlighter button handles
+  demand visibility without taking the playback shortcut. Hints update with
+  preferences; narrow toolbar controls wrap instead of squeezing the input.
+- Ctrl/Cmd+G is also reserved in the search view's scope so a global binding
+  cannot consume it first. Scope/input/list processing deduplicates the same
+  keyboard event in either order; two additional failing-before-fix tests caught
+  duplicate playback and the missing scope-level cancellation registration.
+- New `commons/search` `searchExitAction`, `shouldShowAllMatches` and their
+  types are used by both Saver and Incremental Search. Incremental Search
+  re-exports the highlight helper/types for compatibility, with no intended
+  behavior change. Matching reuses existing commons literal range/all-word
+  helpers; no Markdown/PDF engine or plugin-specific link options copied.
+- Tests first: nine Saver behavior regressions failed before the fix; shared
+  policy tests failed before extraction. Final checks: commons 311 tests,
+  Saver 731 tests, Incremental Search 528 tests, 3 Saver layout Chromium tests
+  (240/320/760px) and all 24 Incremental Search Chromium tests pass, as do both
+  configured production builds. Existing pop-out source guard remains green;
+  behavior includes an owning-document stand-in and cancellation scroll checks.
+- Browser harness needed a pure search-policy alias, like its existing
+  hint-renderer alias, to avoid bringing unrelated Obsidian picker API imports
+  into the small browser mock. Required Playwright Chromium revision was
+  absent and installed after the initial missing-executable failure.
+- Built and fingerprint-verified original runtime artifacts:
+  `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` and
+  `C:\Users\scott\repos\obsidian-incremental-search\main.js`. Main vault's
+  existing `obsidian-perplexity-saver` and `obsidian-incremental-search` links
+  still resolve to those original Git roots. No dependency manifests, settings
+  files, links or release tags changed.
+- Next/user action: reload both plugins, then try Tab/checkmark acceptance
+  with filtering enabled and both keyboard modes in Obsidian, including a real
+  pop-out. Live Obsidian behavior remains a manual smoke check.
+
 ## 2026-11-06 - Word search for the Perplexity Saver transcript panel
 
 - New `commons/search` `matchAllWords(text, query)`: every whitespace-separated
