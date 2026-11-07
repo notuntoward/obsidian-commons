@@ -42,6 +42,12 @@ new session by reading the top entries.
   existing `obsidian-perplexity-saver` and `obsidian-incremental-search` links
   still resolve to those original Git roots. No dependency manifests, settings
   files, links or release tags changed.
+- Commits: commons `818298e`, Saver `067e1e7`, Incremental Search `90cd7ee`;
+  not pushed. Saver emitted a permission warning cleaning stale review-worktree
+  metadata, but the commit completed and the original checkout is clean; no
+  worktree or vault link was changed. Incremental Search's commit hook required
+  two bullets for its three changed files; the message was corrected and the
+  commit retried normally, without bypassing hooks.
 - Next/user action: reload both plugins, then try Tab/checkmark acceptance
   with filtering enabled and both keyboard modes in Obsidian, including a real
   pop-out. Live Obsidian behavior remains a manual smoke check.
