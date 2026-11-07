@@ -4,6 +4,43 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-06 - Native directional commands for transcript search
+
+- User feedback: transcript Emacs acceptance worked, but Incremental Search's
+  existing Forward Emacs / Reverse Emacs shortcuts did not advance transcript
+  matches, and the transcript hints omitted directional command bindings.
+- Add `commons/search` `dispatchSearchNavigation` / `onSearchNavigation`.
+  A cancelable owner-document DOM event carries direction and availability
+  checking between independently bundled plugin copies, with no shared module
+  registry, imports between consumers or another shortcut/keymap registration.
+  A receiver returns true to claim; checking does not advance. Cleanup removes
+  the input's receiver when the transcript rerenders or closes.
+- Incremental Search offers its unchanged forward/backward native commands to
+  the focused search control before editor/PDF target resolution. Saver's
+  transcript input handles them in either keyboard mode, preserving query,
+  input focus, counter and playback state. With focus outside that input,
+  Incremental Search's existing note/PDF behavior remains unchanged.
+- Emacs transcript hints and arrow tooltips show current bindings for
+  `incremental-search:forward` / `incremental-search:backward`, refreshed on
+  focus and navigation, or dimmed Unassigned hints. No hardcoded Ctrl+S/R
+  handlers. Existing F3 aliases remain; Enter accepts, Escape cancels, Tab
+  accepts and Ctrl/Cmd+Enter plays as before. Incremental Search must be
+  enabled to use its commands; documented in both consumer READMEs/settings.
+- Validation: new failing-before-implementation navigation/hint tests,
+  full commons check (315 tests), Saver 738 tests, Incremental Search 530
+  tests, all 27 consumer Chromium tests and both configured production builds
+  pass. Regressions cover native command callbacks/checking, bidirectional
+  routing, no editor fallback, rebinding, no duplicate key dispatch, pop-out
+  owner documents and receiver teardown.
+- Rebuilt original runtime artifacts:
+  `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` and
+  `C:\Users\scott\repos\obsidian-incremental-search\main.js`. Existing Main
+  vault links still target those original Git roots. No dependency manifests,
+  settings files, shortcut assignments, links or release tags changed.
+- Next/user action: reload both plugins. With transcript search focused, use
+  the existing assigned Forward Emacs / Reverse Emacs shortcuts (the user's
+  example is Ctrl+S / Ctrl+R). Live Obsidian/pop-out smoke testing remains manual.
+
 ## 2026-11-06 - Accept transcript matches and share search behavior
 
 - Perplexity Saver now has an explicit checkmark accept action. Tab always

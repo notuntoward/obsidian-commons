@@ -48,6 +48,16 @@ host-specific shortcuts (Ctrl/Cmd+Enter highlights in Incremental Search but
 plays a match in Perplexity Saver). Transcript matching reuses `matchAllWords`
 and `findLiteralRanges`; it does not copy the Markdown/PDF search engine.
 
+`dispatchSearchNavigation(target, direction, checking)` offers a native command
+to a focused search control before the command provider falls back to its own
+editor/PDF backend. `onSearchNavigation(element, handler)` receives it and
+returns a cleanup function. Availability checks never mutate the search.
+The cancelable `commons:search-navigation` DOM event is created by the target's
+own document, so independently bundled plugin copies communicate without
+imports between plugins or a module-global registry. Incremental Search's
+existing directional commands use this path for Perplexity Saver's transcript
+input; shortcut registration remains solely with Obsidian.
+
 `getCommandHotkeyLabel(app, commandId)` from `commons/modal` returns Obsidian's
 native display label for a command's first effective shortcut. It reads the
 current assignment each time; an unassigned command or unavailable internal
