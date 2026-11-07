@@ -4,6 +4,33 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-06 - Start transcript search with directional commands
+
+- Runtime feedback clarified the missing behavior: Ctrl+S/Ctrl+R must initially
+  focus transcript search from a row, not only navigate an already-focused input.
+  The earlier tests exercised command callbacks only after focusing search.
+- Saver's commons navigation receiver now lives on the transcript content
+  container. From a row or toolbar control it focuses search without advancing;
+  from the input it advances/reverses. Saver's standalone commands dispatch from
+  the focused element anywhere in that panel. Availability checks do not move
+  focus. Other panels remain unclaimed, and receiver cleanup is unchanged.
+- Incremental Search's existing routing now reaches that same receiver from
+  transcript rows. No Incremental Search source changes or rebuild were needed.
+  Saver's hints prefer its own bindings and fall back to Incremental Search's
+  optional bindings; keep the keys assigned to one command owner, not both.
+- Six failing-before-fix cases cover initial focus, restarting after acceptance,
+  main/pop-out documents and optional binding hints. Final gates: all 743 Saver
+  tests, its lint/typecheck/production build and all 315 commons tests/checks
+  pass. No layout changes; Chromium layout tests were not rerun.
+- Rebuilt and fingerprint-verified
+  `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` at 20:23 local time.
+  Main vault's existing plugin link still resolves to the original Saver Git
+  root. No saved settings, dependency manifests or hotkey assignments changed.
+- User reloaded Saver and confirmed "All steps work": start from a transcript
+  row with Ctrl+S, type a query, advance/reverse, accept with Tab, restart search,
+  and display the existing Incremental Search bindings. Real pop-out checking
+  remains manual; automated second-document regressions pass.
+
 ## 2026-11-06 - Remove transcript navigation's plugin dependency
 
 - Correction to the preceding entry: Incremental Search cannot be assumed

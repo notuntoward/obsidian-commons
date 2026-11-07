@@ -56,9 +56,12 @@ The cancelable `commons:search-navigation` DOM event is created by the target's
 own document, so independently bundled plugin copies communicate without
 imports between plugins or a module-global registry. Incremental Search's
 existing directional commands optionally use this path for Perplexity Saver's
-transcript input. Saver registers its own standalone transcript forward/reverse
-commands and displays their bindings, so no other plugin is required; shortcut
-registration remains solely with Obsidian.
+transcript panel. Its panel-level receiver first focuses search from rows or
+toolbar controls, then advances matches when the input already has focus.
+Saver registers standalone transcript forward/reverse commands and displays
+their bindings, falling back to optional Incremental Search bindings when
+unassigned. No other plugin is required; shortcut registration remains solely
+with Obsidian.
 
 `getCommandHotkeyLabel(app, commandId)` from `commons/modal` returns Obsidian's
 native display label for a command's first effective shortcut. It reads the

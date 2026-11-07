@@ -6,6 +6,8 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Transcript directional commands start search from focused rows/toolbar controls before repeat presses navigate; optional Incremental Search bindings appear in hints when Saver commands are unassigned (2026-11-06; main/pop-out, standalone/shared command and restart regressions)
+
 - [x] Perplexity Saver owns standalone Transcript search: Forward Emacs / Reverse Emacs commands and hints; Incremental Search is optional, not a dependency (2026-11-06; absent-plugin/main/pop-out command regressions, 740 Saver tests, 315 commons tests, three Chromium tests and original vault-linked production build pass)
 
 - [x] Incremental Search's existing Forward Emacs / Reverse Emacs commands navigate a focused Perplexity Saver transcript search using their current assigned shortcuts; shared cross-bundle DOM dispatch, live Emacs binding hints and receiver cleanup (2026-11-06; 315 commons tests, 738 Saver tests, 530 Incremental Search tests, 27 Chromium checks and both vault-linked production builds pass)
