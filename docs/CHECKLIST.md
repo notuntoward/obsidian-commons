@@ -6,6 +6,9 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Saver's transcript show/toggle/go-to/search/cycle paths share commons reveal/activation/control focus, synchronize the exact playing or paused position, and open missing cycle parts; opt-in sidebar DOM focus preserves the editor-navigation default (2026-11-07).
+  - Regression coverage includes stale editor activeLeaf, delayed focus races, pop-out owner frames/closure, missing panels/transcripts, unrelated notes, follow-off navigation and error reporting. No vault links or settings changed.
+
 - [x] Saver's default-on Collapse transcript on open setting uses guarded native editor/Reading folds via `commons/workspace`; preserves other folds and stops after opening, with metadata/render retries and pop-out timer cleanup (2026-11-06; 331 commons tests/check, 768 Saver tests and vault-linked production build/fingerprint verification)
   - Correct creation/restored-tab lifecycle gaps: first activation/deferred-view initialization, programmatic editor loads, and a post-cursor-placement Zotero folding callback; regression tests cover the previously missed paths (2026-11-06).
 

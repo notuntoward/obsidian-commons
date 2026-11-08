@@ -16,11 +16,13 @@ export {
     closePopoutWindowIfEmpty,
     findLeafForFile,
     focusLeafAndWindow,
+    revealAndFocusLeaf,
     getActiveLeafInFocusedWindow,
     neighborInTabStrip,
     openFileInLeaf,
     revealInFileExplorer,
     type FocusOptions,
+    type RevealFocusOptions,
     type OpenFileOptions,
 } from './actions';
 export { TargetHighlighter, getTabHeadersForFiles, type HighlightTarget } from './highlight';

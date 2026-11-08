@@ -6,6 +6,7 @@ import {
     closePopoutWindowIfEmpty,
     findLeafForFile,
     focusLeafAndWindow,
+    revealAndFocusLeaf,
     getActiveLeafInFocusedWindow,
     getEditorLeafLocations,
     getLeafFileKey,
@@ -208,6 +209,113 @@ describe('actions', () => {
         const a = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
         fw.setActive(fw.addSidebarLeaf('left'));
         expect(getActiveLeafInFocusedWindow(asApp(fw))).toBe(a);
+    });
+
+    it('can opt into the active sidebar without changing the editor-navigation default', () => {
+        const editor = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
+        const sidebar = fw.addSidebarLeaf('right');
+        fw.setActive(sidebar);
+        expect(getActiveLeafInFocusedWindow(asApp(fw), { includeSidebars: true })).toBe(sidebar);
+        expect(getActiveLeafInFocusedWindow(asApp(fw))).toBe(editor);
+    });
+
+    it('finds sidebar DOM focus when Obsidian still reports an editor as globally active', () => {
+        const editor = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
+        const sidebar = fw.addSidebarLeaf('right');
+        const content = document.createElement('div');
+        const input = content.appendChild(document.createElement('input'));
+        document.body.appendChild(content);
+        sidebar.view.containerEl = content;
+        fw.setActive(editor);
+        input.focus();
+        expect(getActiveLeafInFocusedWindow(asApp(fw), { includeSidebars: true })).toBe(sidebar);
+        expect(getActiveLeafInFocusedWindow(asApp(fw))).toBe(editor);
+        content.remove();
+    });
+
+    it('reveals and activates a sidebar before focusing its own control on the next frame', async () => {
+        const sidebar = fw.addSidebarLeaf('right');
+        const order: string[] = [];
+        vi.spyOn(fw.workspace, 'revealLeaf').mockImplementation(async () => { order.push('reveal'); });
+        vi.spyOn(fw.main.win, 'requestAnimationFrame').mockImplementation((callback) => {
+            order.push('frame');
+            callback(0);
+            return 1;
+        });
+        const focused = await revealAndFocusLeaf(asApp(fw), asLeaf(sidebar), {
+            onFocus: (leaf) => {
+                expect(fw.workspace.activeLeaf).toBe(leaf);
+                order.push('control');
+            },
+        });
+        expect(focused).toBe(true);
+        expect(order).toEqual(['reveal', 'frame', 'control']);
+        vi.restoreAllMocks();
+    });
+
+    it('does not steal focus if the user switches leaves before the scheduled control focus', async () => {
+        const a = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
+        const b = fw.addLeaf(fw.addGroup(fw.main), 'b.md');
+        const control = vi.fn();
+        vi.spyOn(fw.main.win, 'requestAnimationFrame').mockImplementation((callback) => {
+            fw.setActive(b);
+            callback(0);
+            return 1;
+        });
+        expect(await revealAndFocusLeaf(asApp(fw), asLeaf(a), { onFocus: control })).toBe(false);
+        expect(control).not.toHaveBeenCalled();
+        vi.restoreAllMocks();
+    });
+
+    it('focuses sidebar controls even when native activation retains the editor activeLeaf', async () => {
+        const editor = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
+        const sidebar = fw.addSidebarLeaf('right');
+        fw.setActive(editor);
+        vi.spyOn(fw.workspace, 'setActiveLeaf').mockImplementation(() => {});
+        vi.spyOn(fw.main.win, 'requestAnimationFrame').mockImplementation((callback) => { callback(0); return 1; });
+        const control = vi.fn();
+        expect(await revealAndFocusLeaf(asApp(fw), asLeaf(sidebar), { onFocus: control })).toBe(true);
+        expect(control).toHaveBeenCalledWith(sidebar);
+        vi.restoreAllMocks();
+    });
+
+    it('uses the pop-out frame and skips a control if that window closes before the frame', async () => {
+        const pop = fw.addPopout();
+        const leaf = fw.addLeaf(fw.addGroup(pop), 'a.md');
+        const control = vi.fn();
+        Object.assign(pop.win, { requestAnimationFrame: (callback: FrameRequestCallback) => {
+            fw.closeWindow(pop);
+            callback(0);
+            return 1;
+        } });
+        const mainFrame = vi.spyOn(fw.main.win, 'requestAnimationFrame');
+        expect(await revealAndFocusLeaf(asApp(fw), asLeaf(leaf), { onFocus: control })).toBe(false);
+        expect(mainFrame).not.toHaveBeenCalled();
+        expect(control).not.toHaveBeenCalled();
+        vi.restoreAllMocks();
+    });
+
+    it('does not focus an older request after a later sidebar activation', async () => {
+        const a = fw.addSidebarLeaf('left');
+        const b = fw.addSidebarLeaf('right');
+        const callbacks: FrameRequestCallback[] = [];
+        vi.spyOn(fw.main.win, 'requestAnimationFrame').mockImplementation((callback) => {
+            callbacks.push(callback);
+            return callbacks.length;
+        });
+        const first = vi.fn();
+        const second = vi.fn();
+        const oldRequest = revealAndFocusLeaf(asApp(fw), asLeaf(a), { onFocus: first });
+        await vi.waitFor(() => expect(callbacks).toHaveLength(1));
+        const newRequest = revealAndFocusLeaf(asApp(fw), asLeaf(b), { onFocus: second });
+        await vi.waitFor(() => expect(callbacks).toHaveLength(2));
+        callbacks[0](0);
+        callbacks[1](0);
+        expect(await oldRequest).toBe(false);
+        expect(await newRequest).toBe(true);
+        expect(first).not.toHaveBeenCalled();
+        expect(second).toHaveBeenCalledWith(b);
+        vi.restoreAllMocks();
     });
 
     it('closePopoutWindowIfEmpty closes an empty pop-out', () => {
@@ -457,4 +565,3 @@ describe('tab opening', () => {
         expect(getEditorLeafLocations(dummyApp)).toEqual([]);
     });
 });
-

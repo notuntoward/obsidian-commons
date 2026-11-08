@@ -40,6 +40,18 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 `src/internals.ts` is **the only file allowed to read undocumented Obsidian
 structure**. `tests/guardrails.test.ts` enforces that.
 
+`revealAndFocusLeaf(app, leaf, { raiseWindow, onFocus })` loads deferred views,
+reveals the leaf (including collapsed sidebars), activates/raises its window,
+then invokes a consumer-owned control-focus callback on that window's next
+frame. Newer requests, later active-leaf changes, detached leaves and closed
+windows cancel stale control focus. Sidebar activation need not replace the
+editor-valued `workspace.activeLeaf`. Errors from reveal/control focus propagate.
+`getActiveLeafInFocusedWindow(app, { includeSidebars: true })` opts into real
+DOM focus, including sidebars when native `activeLeaf` still names an editor.
+Its default remains editor-only for existing navigation consumers. Saver uses
+these helpers for note/video/transcript commands; video time, transcript chunk
+selection and whether a missing part should open remain consumer policy.
+
 `foldHeadingInView(view, from, to)` from `commons/workspace` adds a native
 heading fold in the current editor or Reading view, preserving existing folds
 and leaving cursor, focus and Markdown alone. Lines are zero-based and inclusive.

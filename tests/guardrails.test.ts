@@ -32,6 +32,16 @@ const files = sourceFiles(SRC).map((file) => ({
 const library = files.filter((f) => !f.rel.startsWith('testing/'));
 
 describe('commons guardrails', () => {
+    it('deferred control focus checks leaf ownership before calling the consumer', () => {
+        const actions = library.find((f) => f.rel === 'workspace/actions.ts')!.code;
+        const focus = actions.slice(actions.indexOf('export async function revealAndFocusLeaf'), actions.indexOf('export function focusLeafAndWindow'));
+        expect(focus).toContain('requestFrameIn(win,');
+        expect(focus).toContain('isLeafDetached(leaf)');
+        expect(focus).toContain('app.workspace.activeLeaf !== activatedLeaf');
+        expect(focus).toContain('focusRequests.get(app) !== request');
+        expect(focus.indexOf('app.workspace.activeLeaf !== activatedLeaf')).toBeLessThan(focus.indexOf('options.onFocus?.(leaf)'));
+    });
+
     it('reads undocumented Obsidian structure only in internals.ts', () => {
         // When Obsidian changes a private field there must be exactly one file to fix.
         const forbidden = [

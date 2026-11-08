@@ -14,7 +14,7 @@ import {
     windowHasOpenModal,
 } from '../internals';
 import { getEditorLeafLocations } from './model';
-import { setTimeoutIn } from '../windows';
+import { requestFrameIn, setTimeoutIn } from '../windows';
 
 export interface FocusOptions {
     /**
@@ -23,6 +23,52 @@ export interface FocusOptions {
      * `win.focus()` alone is often ignored by the OS.
      */
     raiseWindow?: (win: Window, context?: App | WorkspaceLeaf) => void;
+}
+
+export interface RevealFocusOptions extends FocusOptions {
+    /** Focus a view-specific control after native leaf activation has settled. */
+    onFocus?: (leaf: WorkspaceLeaf) => void;
+}
+
+const focusRequests = new WeakMap<App, object>();
+
+/** Load, reveal and activate a leaf, then focus its control in its owning window. */
+export async function revealAndFocusLeaf(
+    app: App,
+    leaf: WorkspaceLeaf,
+    options: RevealFocusOptions = {},
+): Promise<boolean> {
+    if (isLeafDetached(leaf)) return false;
+    const request = {};
+    focusRequests.set(app, request);
+    await loadLeafIfDeferred(leaf);
+    if (focusRequests.get(app) !== request || isLeafDetached(leaf)) return false;
+    await app.workspace.revealLeaf(leaf);
+    if (focusRequests.get(app) !== request || isLeafDetached(leaf)) return false;
+    focusLeafAndWindow(app, leaf, options);
+    // Sidebar activation may retain the editor activeLeaf; only a later change cancels.
+    const activatedLeaf = app.workspace.activeLeaf;
+    if (!options.onFocus) return true;
+    const win = getWindowForLeaf(leaf);
+    if (!win || win.closed) {
+        console.warn('commons/revealAndFocusLeaf: target window is unavailable');
+        return false;
+    }
+    return new Promise<boolean>((resolve, reject) => {
+        requestFrameIn(win, () => {
+            if (win.closed || isLeafDetached(leaf)
+                || focusRequests.get(app) !== request || app.workspace.activeLeaf !== activatedLeaf) {
+                resolve(false);
+                return;
+            }
+            try {
+                options.onFocus?.(leaf);
+                resolve(true);
+            } catch (error) {
+                reject(error);
+            }
+        });
+    });
 }
 
 /** Activates a leaf and brings its (possibly pop-out) window to the front. Never throws. */
@@ -213,13 +259,32 @@ export async function openFileInLeaf(
  * The leaf to treat as "current": the globally active leaf when it is an editor
  * leaf in the focused window; otherwise an editor leaf in the focused window;
  * otherwise the globally active editor leaf; otherwise null.
+ * With includeSidebars, prefer the leaf containing DOM focus (Obsidian may
+ * retain an editor activeLeaf while a sidebar control owns keyboard focus).
  */
-export function getActiveLeafInFocusedWindow(app: App): WorkspaceLeaf | null {
+export function getActiveLeafInFocusedWindow(
+    app: App,
+    options: { includeSidebars?: boolean } = {},
+): WorkspaceLeaf | null {
     const globalActive = app.workspace.activeLeaf;
     const usable = (leaf: WorkspaceLeaf | null): leaf is WorkspaceLeaf =>
-        !!leaf && !isLeafDetached(leaf) && !isSidebarLeaf(app, leaf);
+        !!leaf && !isLeafDetached(leaf) && (options.includeSidebars === true || !isSidebarLeaf(app, leaf));
     const focused = getActiveWindow();
 
+    if (options.includeSidebars) {
+        let domFocused: WorkspaceLeaf | null = null;
+        app.workspace.iterateAllLeaves((leaf) => {
+            if (domFocused || isLeafDetached(leaf)) return;
+            const win = getWindowForLeaf(leaf);
+            if (focused && win !== focused) return;
+            const el = leaf.view?.containerEl;
+            const active = el?.ownerDocument?.activeElement;
+            if (active && active !== el.ownerDocument.body && typeof el.contains === 'function' && el.contains(active)) {
+                domFocused = leaf;
+            }
+        });
+        if (domFocused) return domFocused;
+    }
     if (!focused) return usable(globalActive) ? globalActive : null;
     if (usable(globalActive) && getWindowForLeaf(globalActive) === focused) return globalActive;
     const inFocused = getEditorLeafLocations(app).find((loc) => loc.window === focused);
@@ -336,4 +401,3 @@ export function revealInFileExplorer(
         return false;
     }
 }
-

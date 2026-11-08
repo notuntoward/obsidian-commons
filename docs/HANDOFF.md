@@ -4,6 +4,48 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-07 - Unify Saver transcript activation and extend shared focus navigation
+
+- User reports viewer transcript button/toggle do not activate row/search keys,
+  go-to misses the paused/live position, and cycling never opens closed parts.
+  Earlier key-handler regressions were insufficient: show intentionally used
+  active:false, go-to never queried the player, and cycle skipped closed parts.
+- Add commons/workspace revealAndFocusLeaf and RevealFocusOptions: load/reveal,
+  native activation/OS raising, then owner-window control focus. Later requests,
+  active-leaf changes, detached leaves and closed windows cancel stale callbacks.
+  Snapshot native activeLeaf after activation rather than requiring it to equal
+  a sidebar: native sidebar focus can retain the editor-valued activeLeaf.
+- Add opt-in includeSidebars to getActiveLeafInFocusedWindow, preferring DOM
+  focus even when native activeLeaf still names an editor. Existing editor-only
+  callers/defaults are unchanged. Only commons scans leaves for this focus
+  resolution; Saver uses shared file-key, open-file and reveal/focus helpers.
+  Tests use FakeWorkspace; guardrails enforce delayed focus ownership checks.
+- Saver show, toggle, go-to, search and cycle reuse one activation path. Read
+  VideoView.getPlaybackSeconds after activation; focusPlayback clears search
+  and browses/centers the current chunk without seeking or starting playback.
+  Explicit activation works with following off and with paused/restored time.
+  Cycling follows all three parts in either direction, opening missing ones.
+- Fix wrong-note/window targeting: show uses the caller's viewer; search uses
+  the current note's panel, not the first panel globally. Hide returns keyboard
+  focus to the viewer and closes only matching-note panels in its window.
+  Unlinked viewers and missing transcripts notify instead of closing an
+  unrelated panel. New reveal failures are logged/notified at UI boundaries.
+  Reset stale playback/search state when the panel changes notes.
+- Regressions fail before the fixes for toggle activation, missing-part cycle,
+  current-position selection, sidebar lookup and stale native activeLeaf.
+  Expanded tests cover main/second documents, pop-out panels, hidden/reused/
+  absent panels, unrelated viewers/notes, follow-off and error outcomes.
+  Commons architecture and Saver README document the changed cycle policy.
+- Final checks: commons full check passes (339 tests); Saver full tests pass
+  (796 tests) and configured consumer production build passes. Verify shared
+  helper fingerprint in C:\Users\scott\repos\obsidian-perplexity-saver\main.js.
+  Original Main vault symlink and commons junction remain unchanged. No install,
+  release, tag or push; changes are uncommitted.
+- User next step: reload Saver and confirm viewer-button, toggle, go-to and
+  forward/backward cycles in live Obsidian, including a paused video and a
+  pop-out. These native focus/scroll interactions are not fully reproduced by
+  jsdom; no live Obsidian or browser-layout check was run.
+
 ## 2026-11-06 - Fix transcript folding after Zotero creation and background-tab restoration
 
 - User confirms a fresh Zotero open of an existing note works, but creating a
