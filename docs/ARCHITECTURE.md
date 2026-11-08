@@ -29,7 +29,7 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 | `commons/workspace` | navigation model (windows -> tab groups -> tabs), `LeafRecency`, `focusLeafAndWindow`, `closePopoutWindowIfEmpty`, `getActiveLeafInFocusedWindow`, `neighborInTabStrip`, window/leaf predicates | the heart of the library |
 | `commons/windows` | `forEachWindow` (per-window setup, pop-out aware), `onEachDocument`, `setTimeoutIn`, `requestFrameIn`, clipboard in a window, `ownerWindow`, `eventWindow` | the fix for "works in main window only" |
 | `commons/modal` | safe chooser helpers, `registerEmacsMotionKeys`, `addPickerHeader`, `closeOnEscapeFromOtherWindows`, fuzzy-highlight helpers | |
-| `commons/search` | orderless picker search (`matchParts`, `joinedSearch`), literal transcript ranges, shared search exit/highlight policy | |
+| `commons/search` | orderless picker search (`matchParts`, `joinedSearch`), literal transcript ranges, shared search exit/highlight/repeat policy | |
 | `commons/links` | keyboard link-activation handoff and reversible native follow-link adapter | consumers own URL parsing and opening policy |
 | `commons/geometry` | `ringOrder`, `cyclicNeighbor`, `relativeDirection`, `windowScreenRect` | pure, no Obsidian |
 | `commons/properties` | vault property/tag catalog, property-value suggestions, compact single/multi-value picker | public metadata APIs only |
@@ -68,6 +68,16 @@ each consumer owns focus restoration, settings persistence, hints, and
 host-specific shortcuts (Ctrl/Cmd+Enter highlights in Incremental Search but
 plays a match in Perplexity Saver). Transcript matching reuses `matchAllWords`
 and `findLiteralRanges`; it does not copy the Markdown/PDF search engine.
+
+`searchRepeatAction(active, query, previousQuery)` is the shared start / recall /
+advance policy used by Incremental Search's Markdown/PDF sessions and Saver's
+Emacs transcript search. Opening a fresh search does not recall history; a
+repeat command in an already active, exactly empty search recalls a non-empty
+previous query. Otherwise it advances the current query without replacing typed
+text. Consumers own query storage and directional match selection. Saver keeps
+the last non-empty accepted/cancelled query for the panel's lifetime and recalls
+the next/previous matching row from the new search origin, wrapping at the ends.
+Its Obsidian-style behavior is unchanged.
 
 `dispatchSearchNavigation(target, direction, checking)` offers a native command
 to a focused search control before the command provider falls back to its own

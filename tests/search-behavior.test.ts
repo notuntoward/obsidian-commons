@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { searchExitAction, shouldShowAllMatches } from '../src/search';
+import { searchExitAction, searchRepeatAction, shouldShowAllMatches } from '../src/search';
 
 describe('shared search behavior', () => {
+    it.each([
+        [false, '', 'previous', 'start'],
+        [false, 'selected text', 'previous', 'start'],
+        [true, '', 'previous', 'recall'],
+        [true, '', '', 'advance'],
+        [true, 'new text', 'previous', 'advance'],
+        [true, ' ', 'previous', 'advance'],
+    ] as const)('repeat active=%s query=%s history=%s gives %s', (active, query, previous, action) => {
+        expect(searchRepeatAction(active, query, previous)).toBe(action);
+    });
+
     it.each([
         ['emacs', 'Enter', false, 'accept'],
         ['emacs', 'Enter', true, 'accept'],

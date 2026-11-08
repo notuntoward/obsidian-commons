@@ -2,6 +2,13 @@ export type SearchExitBehavior = 'emacs' | 'obsidian';
 export type AllMatchesDisplayMode = 'always' | 'on-demand' | 'off';
 export type SearchExitAction = 'accept' | 'cancel' | 'next' | 'previous';
 export type SearchNavigationDirection = 'forward' | 'backward';
+export type SearchRepeatAction = 'start' | 'recall' | 'advance';
+
+/** A fresh search starts empty; only an empty, already active search recalls history. */
+export function searchRepeatAction(active: boolean, query: string, previousQuery: string): SearchRepeatAction {
+    if (!active) return 'start';
+    return query === '' && previousQuery !== '' ? 'recall' : 'advance';
+}
 
 const SEARCH_NAVIGATION_EVENT = 'commons:search-navigation';
 

@@ -4,6 +4,97 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-07 - Align transcript focus accent with note/video headers
+
+- User confirms note/video accent visibility, but screenshots show the
+  transcript accent below its controls/hints instead of the shared baseline.
+  Replace that underline with a non-interactive 2px overlay anchored to the
+  transcript leaf content at `var(--header-height) - 2px`. It spans the pane
+  width, independent of search/row hint height or transcript scrolling.
+- Keep the labeled Format as paragraphs button: shrinking it is unnecessary
+  for alignment. No control moves, extra header, focus changes or settings
+  changes. Native note/video underlines and default-on toggle are preserved.
+  No commons source/API changes; update Saver README.
+- New Chromium regression fails before the CSS fix and measures equal accent
+  Y coordinates at 1152x768 for 32/40/48px theme header heights, sidebar and
+  normal panes, search/row focus, scrolling, no layout changes and disabled
+  indicator. Real iframe-focus and prior geometry tests remain green.
+- Saver full browser suite passes (7), full unit suite passes (828), production
+  build/check and fresh bundle verification pass; commons full check passes
+  (345). Verify CSS selector/position through unchanged Main-vault link to
+  C:\Users\scott\repos\obsidian-perplexity-saver\styles.css; fresh bundle is
+  C:\Users\scott\repos\obsidian-perplexity-saver\main.js.
+- User next step: reload Saver and confirm alignment in the real fullscreen
+  layout/pop-out. Live Obsidian geometry remains a manual check. No install,
+  release, tag, commit or push; existing dirty work/links/settings preserved.
+
+## 2026-11-07 - Correct focus header visibility and transcript Emacs recall
+
+- User sees a focus line only in the transcript. Confirm installed Obsidian's
+  native header is inside `.workspace-leaf-content`, not directly under the
+  leaf; correct Saver's selector. Keep the existing default-on Video note
+  focus indicator setting and 2px accent style.
+- A real Chromium probe also finds iframe entry emits parent-window blur with
+  `document.hasFocus()` still true. Refresh from the owner document on blur
+  instead of clearing unconditionally; actual app/window blur still clears.
+  Unit and real embedded-player click regressions fail before that fix.
+- Ctrl+Home/End focus the first/last visible transcript timestamp from rows,
+  search or toolbar controls, without playback/seek. The native view scope
+  reserves them and deduplicates DOM handling. Filters remain respected;
+  modified selection shortcuts and existing unmodified Home/End are retained.
+- Add public `searchRepeatAction` in commons/search and adopt it in Saver and
+  Incremental Search's Markdown/PDF repeat branches. Saver remembers its last
+  non-empty accepted/cancelled query for the panel lifetime. A fresh search
+  starts empty; the next directional command recalls and selects the next/
+  previous row from the new origin, wrapping. Typed text is not replaced and
+  Saver's Obsidian-style behavior is unchanged. Query storage/matching stay
+  consumer-owned; no dependency or settings schema changes.
+- Regression coverage includes accept/Tab/ESC/Ctrl+G, native Saver/shared
+  command paths, both directions, check-only calls, empty cancellation,
+  rerender, wraparound, main/second documents and owner-window source scans.
+- Full commons check passes (345 tests), Saver unit/browser suites pass
+  (828/6), Incremental Search unit/browser suites pass (530/24), and both
+  configured consumer production builds pass. Verify fresh shared recall
+  fingerprint in both bundles and the first/last timestamp hint in Saver:
+  C:\Users\scott\repos\obsidian-perplexity-saver\main.js and
+  C:\Users\scott\repos\obsidian-incremental-search\main.js.
+- Existing Main vault links still resolve to those exact original checkouts;
+  their commons junctions resolve to this repository. Existing dirty changes,
+  links and saved settings are preserved. No install, release, tag or push.
+- User next step: reload both plugins and confirm header visibility at their
+  fullscreen scale plus Ctrl+Home/End and repeat Emacs searches in Obsidian,
+  including a real pop-out. Native Obsidian/YouTube and physical fullscreen
+  visibility remain manual checks; Chromium is not a live Obsidian test.
+
+## 2026-11-07 - Saver video framing, list insertion and optional focus headers
+
+- After reviewing the user's fullscreen screenshot, they chose a proportionate
+  16:9 picture area and a 2px theme-accent header line. No added control strip.
+- Saver's capture stage no longer fills tall panes; controls sit directly
+  beneath it. Whole-picture captures exclude unused pane space. Genuine video
+  black backgrounds/letterboxing remain; unusual aspect ratios can still have
+  bars inside the YouTube iframe.
+- Timestamp and both screenshot insertions create sibling bullets immediately
+  below an end-of-bullet cursor, preserving indentation/list markers. Empty
+  bullets are reused; embeds remain indented inside the new item. Six list
+  regressions failed before the shared insertion formatting fix.
+- Remove only the playback chunk's inset left stripe; keep shading and the
+  separate search-selection outline.
+- Default-on Video note focus indicator setting controls a single header
+  underline across note/player/transcript, including controls and Reading view.
+  Saver reuses commons/windows forEachWindow; focus/blur and cleanup use the
+  owning document, with second-document and stale focusout regressions.
+  No commons source/API changes; existing vault links/settings remain intact.
+- Saver production build/check, 820 unit tests and all five Chromium checks
+  pass. Chromium measures 16:9 stage/frame geometry, control placement, 2px
+  header accents without layout shifts, and shaded playback without a stripe.
+  Commons full check passes (339 tests). Verified fresh focus-setting
+  fingerprint in C:\Users\scott\repos\obsidian-perplexity-saver\main.js through
+  the unchanged Main vault plugin link. No install, release, commit or push.
+- User next step: reload Saver and check live capture pixels, sibling placement
+  and header visibility at their actual fullscreen scale, including a pop-out.
+  Native Obsidian/YouTube capture and real pop-out focus remain manual checks.
+
 ## 2026-11-07 - Unify Saver transcript activation and extend shared focus navigation
 
 - User reports viewer transcript button/toggle do not activate row/search keys,

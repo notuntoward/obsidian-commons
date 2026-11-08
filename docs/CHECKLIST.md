@@ -6,6 +6,15 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Saver transcript focus accent aligns to native note/video header baseline using theme header height, without resizing its labeled format button or moving controls (2026-11-07).
+  - Failing-before-fix Chromium alignment test covers 1152x768, 32/40/48px headers, sidebar/normal panes, hints, scrolling, toggle and layout stability; full Saver unit (828)/browser (7), production build/artifacts and commons check (345) pass.
+
+- [x] Fix Saver focus headers for native leaf wrappers and embedded-player focus; Ctrl+Home/End navigate transcript edges; shared `searchRepeatAction` keeps Emacs empty-search recall in sync with Incremental Search (2026-11-07).
+  - Failing-before-fix native-wrapper Chromium, iframe-focus and main/pop-out keyboard regressions; commons check (345), Saver unit (828)/browser (6), Incremental Search unit (530)/browser (24), both configured production builds and fresh vault-linked bundle fingerprints pass.
+
+- [x] Saver picture/capture area stays 16:9 in tall panes; timestamp/snipped/whole-picture insertions preserve sibling-bullet hierarchy; playback chunks use shading only; optional default-on 2px focus header line reuses commons per-window registration (2026-11-07).
+  - Six list regressions fail before the fix; 820 Saver unit tests, five Chromium geometry/style checks, production bundle fingerprint and 339 commons tests pass. Real Obsidian capture and fullscreen/pop-out focus visibility still need manual confirmation.
+
 - [x] Saver's transcript show/toggle/go-to/search/cycle paths share commons reveal/activation/control focus, synchronize the exact playing or paused position, and open missing cycle parts; opt-in sidebar DOM focus preserves the editor-navigation default (2026-11-07).
   - Regression coverage includes stale editor activeLeaf, delayed focus races, pop-out owner frames/closure, missing panels/transcripts, unrelated notes, follow-off navigation and error reporting. No vault links or settings changed.
 
