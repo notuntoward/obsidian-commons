@@ -6,6 +6,13 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Saver Show YouTube captions setting defaults off, controls on-picture captions independently of transcript panel and applies to open/new/restored viewers (2026-11-07).
+  - Live off/on module probes succeed; failing-first readiness/setting/reload/bounded-API-event tests, owner-window timer cleanup, full Saver units (871), browser (12), production build/fingerprints and commons check (345) pass. No freeze-frame or paused-overlay fix yet; final settings UI needs live confirmation.
+  - Correct late caption startup after original retry exhausted: explicit unchanged requests reapply, reported starts/resumes trigger bounded 250/1000/3000ms retries, and preference changes cancel stale timers. Simulated late visibility regression fails before fix; Saver full units (875), build/fingerprint and commons check (345) pass. User confirms captions stay off after reload/startup/resume in live Obsidian; real pop-out not checked.
+
+- [x] Saver timestamp/camera toolbar destination setting defaults to Insert into note; right-click offers copy/insert and area/whole-picture choices (2026-11-07).
+  - Shift-click selects whole picture without changing destination; reuse tracked note insertion and keep explicit commands unchanged. Failing-first setting/routing/menu/owner-document regressions, full Saver units (862), Chromium (12), lint/typecheck, vault-linked production bundle fingerprints and commons check (345) pass. README updated; live Obsidian/pop-out confirmation remains manual.
+
 - [x] Saver Layout menu reduced to Show pane tabs and navigation plus Toggle transcript below / beside video (2026-11-07).
   - Exact menu-shape regression fails before fix; full Saver units (852), production build/fingerprint and commons check (345) pass. Sidebar default and bound legacy shortcuts remain unchanged.
 

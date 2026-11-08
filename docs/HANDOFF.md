@@ -4,6 +4,100 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-07 - Commit Saver toolbar and caption controls
+
+- User requests README review, commit and push. README already documents
+  current copy/insert menus, Shift-click destination, caption startup retries
+  and the remaining paused-overlay limitation; no further README edit needed.
+- Saver commit 40ff72d contains toolbar destinations, explicit caption control,
+  regression coverage and README updates. Prior validation and live caption
+  startup/resume confirmation stand; no source changes since those checks.
+- Both upstreams were current before committing. Saver Git reports a permission
+  warning pruning unrelated review-worktree metadata but operations succeed;
+  leave that metadata untouched. No generated bundle, settings or links staged.
+- Include these session handoff/checklist entries in the commons documentation
+  commit. Real pop-out check and frozen-frame implementation remain outstanding.
+
+## 2026-11-07 - Correct late-loading Saver captions despite Off preference
+
+- User reports visible captions with Off. Live probe shows setting=false,
+  requested=false, ready=true, retryUsed=true, playing; direct unloadModule
+  works. Previous single API-event retry was exhausted before captions loaded,
+  and unchanged-value setCaptions skipped reapplying Off.
+- Reapply explicit caption requests even when the requested value is unchanged.
+  Track reported playback state separately from optimistic local state, so
+  actual starts/resumes reapply Off. Retry at 250/1000/3000ms after readiness,
+  actual playback starts and explicit requests; not indefinitely or on each
+  time update. Cancel startup timers on setting change/reload/destroy.
+  Existing bounded API-event correction remains; all callbacks use current
+  preference, so switching On cannot be undone by stale Off retries.
+- Regression simulates captions becoming visible after readiness and the first
+  API retry, verifying actual simulated visibility, not only posted commands.
+  That and unchanged-Off/resume regressions fail before fix. Full Saver units
+  pass (875), configured build/lint/typecheck and commons check (345) pass.
+  Browser suite not rerun for this player-protocol-only change.
+- Verify [250,1e3,3e3] fingerprint in fresh Main vault-linked artifact
+  C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-perplexity-saver\main.js,
+  built 23:21 local through unchanged original-checkout link.
+  User reloads and confirms captions stay off on startup and after resume.
+- Saver README updated. No commons source/API, installs, vault settings/link
+  edits, commits or releases. Real pop-out confirmation still not performed.
+  Frozen-frame pause/screenshot behavior remains unimplemented.
+
+## 2026-11-07 - Explicit Saver on-picture YouTube caption setting
+
+- User confirms live iframe unloadModule/loadModule captions requests hide and
+  restore captions during playback. Add Show YouTube captions, default off,
+  in both Saver settings UIs; new/restored viewers inherit it and open viewers
+  update when settings save without seek, playback or transcript-panel changes.
+- Apply at readiness and once after a late onApiChange module event; cap that
+  correction at one per iframe load to prevent load/unload event loops.
+  Timer belongs to the iframe's owner window and cancels on reload/destroy.
+  Document the undocumented on/off protocol and caption-track dependency;
+  burned-in text and YouTube paused overlays are not removed by this change.
+- Earlier pre-pause capture console experiment visibly froze a clean picture
+  except captions. No persistent freeze/screenshot change made: exact frame/
+  pause timing remains unmeasured. This step only implements caption control.
+- User reports non-passive touchstart warning in YouTube captions.js and a
+  separate 52ms Next Tab Group interval warning; neither was a failed request.
+  No changes to those scripts/plugins or to screenshot/pause behavior.
+- Default/readiness/change/reload/API-event tests fail before implementation;
+  full Saver units pass (871), browser regressions pass (12), configured
+  production build/lint/typecheck and commons full check (345) pass.
+  Verify Show YouTube captions and unloadModule fingerprints in fresh artifact:
+  C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-perplexity-saver\main.js,
+  built 23:13 local through unchanged link to the original Saver checkout.
+- No commons source/API changes, installs, vault-link/settings edits, commits,
+  tags or pushes. Existing toolbar-setting work remains. User next step: reload
+  Saver and confirm saved caption toggle on the real video in main/pop-out
+  windows; live module probes succeeded, but final setting UI is not live-tested.
+
+## 2026-11-07 - Saver toolbar capture destination setting and right-click menus
+
+- User chooses Insert into note as the default for both timestamp and camera
+  toolbar clicks, including installations without an explicit saved choice.
+  Add Copy to clipboard alternative in both settings UIs; refresh open viewer
+  labels when saving. Explicit copy/insert commands keep their behavior.
+- Reuse existing tracked-note insertion paths, including pause, sibling bullet
+  formatting, attachment saving and note focus. Missing editable targets show
+  the existing notice, never silently copy. Insertion leaves clipboard intact.
+- Shift-click changes only camera capture area: whole picture, same configured
+  destination. Right-click timestamp offers both destinations; camera offers
+  both destinations for selected area and whole picture. Menus use the button's
+  owner document, not the main document. No additional toolbar controls.
+- Update Saver README for the setting, menus, insertion prerequisites, actual
+  copy/capture playback behavior and current transcript layout/toggle controls.
+- New default/routing/menu/label/pop-out regressions fail on pre-change code.
+  Full Saver units pass (862), Chromium suite passes (12), lint/typecheck and
+  configured production build pass; commons full check passes (345). Verify
+  setting and whole-picture menu literals in the unchanged Main vault link:
+  C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-perplexity-saver\main.js,
+  built 22:41 local from C:\Users\scott\repos\obsidian-perplexity-saver.
+- No commons source/API changes, dependency installs, vault settings/link edits,
+  releases, tags, commits or pushes. User next step: reload Saver and confirm
+  clicks/right-click menus in Obsidian, including a real pop-out; automated
+  browser fixtures are not live Obsidian verification.
+
 ## 2026-11-07 - Reduce Saver Layout menu to two explicit controls
 
 - User chooses only Show pane tabs and navigation and Toggle transcript below /
