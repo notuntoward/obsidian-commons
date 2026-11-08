@@ -4,6 +4,171 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-07 - Reduce Saver Layout menu to two explicit controls
+
+- User chooses only Show pane tabs and navigation and Toggle transcript below /
+  beside video; name the transcript explicitly. Remove all three explicit
+  placement entries and the unnecessary separator. Keep sidebar default and
+  already-bound legacy placement shortcuts unchanged; update Saver README.
+- Exact two-item menu assertion fails before the fix; retain chrome restoration
+  and shared orientation dispatch coverage. Saver full unit tests (852), lint,
+  typecheck, configured production build and commons full check (345) pass.
+- Verify the new toggle literal in the vault-linked artifact:
+  C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-perplexity-saver\main.js,
+  built 21:30 local via unchanged link to the original Saver checkout.
+  No commons source/API or CSS changes, installs, settings/link edits or commits.
+- User next step: reload Saver. Browser suite not rerun for menu-only change;
+  live Obsidian menu confirmation remains manual.
+
+## 2026-11-07 - Audit Saver commands and fix sidebar placement and video notch
+
+- User approves preserving already-bound compatibility commands while removing
+  unbound duplicates. Keep the original show-transcript ID, rename it Toggle
+  YouTube transcript panel and route it through the viewer/C visibility toggle.
+  The same note's visible transcript is controlled across windows, including an
+  explicit main-sidebar placement from a pop-out; unrelated notes are untouched.
+- One Transcript: toggle below / beside video command replaces the unbound
+  explicit placement commands. Read the current layout through commons'
+  navigation model, falling back to session/default placement for absent or
+  unmeasurable panes. Keep a labeled Layout button beside Paragraphs with the
+  same toggle, three explicit placements and the existing chrome-restore option.
+- Remove unbound Open YouTube video viewer in favor of Go to YouTube video
+  viewer. Bound old open, viewer-transcript and three move IDs remain as legacy
+  shortcuts; no hotkey/settings writes. Correct the old open command's note
+  resolution and reveal an existing viewer rather than reopening/resetting it.
+  Distinct playback/seek/rate/capture, search and focus/cycle commands stay.
+  Hide unavailable empty-viewer/mobile-capture commands and report execution
+  failures. Audit other registered import/sync/link/cleanup commands: distinct
+  note operations, not layout duplicates; leave them unchanged.
+- Sidebar root cause confirmed in installed Obsidian: ensureSideLeaf reuses the
+  first transcript anywhere, not necessarily in the requested sidebar. Replace
+  it with right-sidebar-only reuse or native getRightLeaf(false) creation,
+  initialize before detaching the old pane, preserve session/search state and
+  retain collapse-on-close tracking. Missing sidebars reject with a clear error.
+  Commons isSidebarLeaf gains an optional left/right argument; all old callers
+  retain their behavior. Add side-specific FakeWorkspace assertions and update
+  the migration API table.
+- User's read-only main-window DOM probe identifies titlebar-button.mod-close
+  above the upper-right video corner. Enabled shorter_tabs snippet shrinks the
+  tab row below native window-button height. Saver adds a scoped minimum native
+  header height only to a top-right-control group containing video, outside
+  fullscreen. No vault snippet/settings/link edits and no video cropping.
+- Regressions fail before fixes: right-sidebar placement/unavailability,
+  command consolidation/check-only behavior, cross-window visibility, labeled
+  layout control, restored orientation and measured native-button overlap.
+  Full command registration tests cover bound/unbound aliases and applicability.
+  Saver full units pass (852), browser suite passes (12), lint/typecheck and
+  configured consumer production build pass; commons full check passes (345).
+- Fresh C:\Users\scott\repos\obsidian-perplexity-saver\main.js built 21:20 local;
+  verify Toggle YouTube transcript panel, Toggle below / beside video and Right
+  sidebar is unavailable literals plus deployed corner CSS through the unchanged
+  Main vault plugin symlink to that original checkout. Commons dependency is
+  still local; only Saver needs rebuilding for this additive helper adoption.
+- No dependency install/change, tag, release, commit or push. Existing earlier
+  changes remain. User next step: reload Saver and confirm sidebar movement,
+  Layout toggle and corner appearance in the main window and a real pop-out.
+  Browser fixtures are not live Obsidian verification.
+
+## 2026-11-07 - Hide the lower video navigation row
+
+- User requests removing only the redundant native Video navigation row beneath
+  the top tab strip. Saver CSS targets the header of a leaf containing its video
+  view; top tabs, closing/dragging/window controls and other view headers remain.
+- Move the video focus indicator from the hidden header to a non-interactive
+  2px overlay at the pane's top boundary, sharing existing overlay styling.
+  Preserve transcript and note indicators and the existing indicator toggle.
+  No source/API, workspace, settings or vault-link changes; update Saver README.
+- New Chromium regression fails before the CSS change and verifies the picture
+  starts immediately beneath the 30px tab strip instead of beneath another 40px
+  row. Checks include visible note navigation, top tabs, zero geometry cost for
+  focus accent and toggle removal; real iframe-focus fixture asserts the new
+  video overlay instead of its old hidden-header underline.
+- Saver full browser suite passes (11), unit suite passes (841), configured
+  production build/lint/typecheck passes and commons full check passes (345).
+  Verify deployed header/overlay CSS through unchanged Main vault link to
+  C:\Users\scott\repos\obsidian-perplexity-saver; fresh bundle is
+  C:\Users\scott\repos\obsidian-perplexity-saver\main.js (20:52 local).
+- No install, release, tag, commit or push. Earlier session work is preserved.
+  User next step: reload Saver. Live Obsidian/theme/pop-out appearance remains
+  a manual confirmation; browser fixtures are not live Obsidian.
+
+## 2026-11-07 - Remove redundant transcript chrome and video-control whitespace
+
+- User approves least-disruptive native-pane approach. Saver CSS hides the
+  tab strip and duplicate native Transcript navigation header only in a
+  non-top, non-stacked group whose sole leaf is the transcript. A second tab
+  automatically restores both. Keep native divider, pane lifecycle, restoration
+  and top-window/sidebar/window controls; no workspace mutations or private reads.
+- Layout menu adds Show pane tabs and navigation for the pane's lifetime,
+  restoring native dragging/pane menus. Toolbar X closes the transcript through
+  existing visibility/sidebar-collapse plumbing and focuses its associated
+  viewer, including when that viewer is in another window. Keep the focus
+  accent at the compact pane's top boundary; normal-pane/sidebar anchors remain.
+- Read installed Obsidian 1.15.0 app.js/app.css from its existing asar read-only
+  to verify native tab DOM and identify the whitespace root cause:
+  `.workspace-leaf-content .view-content` overrides Saver's old low-specificity
+  padding and reserves 32px below controls. Increase only the viewer selector's
+  specificity; use 4px vertical padding/gaps and 4px seek-bar padding (12px hit
+  height). No smaller buttons; timeline/control flex items must not shrink.
+- Failing-first browser tests show native bottom padding at 32px and picture/
+  control spacing at 36px; new values are 4px and 20px, respectively. In a
+  700x260 fixture the whole 16:9 picture is 202px tall with the full 30px controls
+  in bounds. Test 200/260/420/720px heights, 240/320px transcript toolbar widths,
+  single/multi-tab restoration, stacked/top groups, explicit restore and divider
+  visibility. A new exact-height assertion exposed empty controls shrinking
+  during sizing; fix flex shrink and assert controls stay 30px high.
+- Saver full unit tests pass (841), browser tests pass (10), production build/
+  lint/typecheck passes, and commons full check passes (345). Verify fresh
+  restore/close labels in C:\Users\scott\repos\obsidian-perplexity-saver\main.js
+  (built 20:44 local) plus deployed singleton/spacing CSS through the unchanged
+  C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-perplexity-saver link.
+- No commons source/API change, dependencies/install, release/tag, commit or
+  push. Existing earlier session changes, vault links and saved settings remain.
+  Update Saver README and this checklist/handoff.
+- User next step: reload Saver and confirm space reclaimed in the live theme,
+  including a real pop-out. Native Obsidian appearance/dragging is still a manual
+  smoke check; browser regression fixtures are not a live Obsidian session.
+
+## 2026-11-07 - Compact Saver transcript and changeable laptop layouts
+
+- User chooses sidebar, below-video and beside-video placement controls plus
+  a compact toolbar, on-demand search/help and a height-fitting video.
+- Saver's saved setting is now Default transcript panel location. Three move
+  commands and the transcript's layout menu change the current note's placement
+  for the plugin session without saving a new default. Below/beside also work
+  in pop-outs; the sidebar default still maps to beside a pop-out viewer, while
+  an explicit sidebar move uses the main sidebar.
+- Native split/recreation initializes the replacement before detaching the old
+  leaf; retain formatting/filter preference and search recall, clean up failed
+  split initialization, and preserve the old panel on failure. No workspace
+  layout serialization, private-field reads, vault link or saved-data changes.
+- Combine title/count/formatting/icons into one wrapping toolbar. Search is
+  hidden until invoked by button, Ctrl/Cmd+F, search commands or row Escape;
+  accept/cancel hides it. Leaving the transcript cancels without refocusing,
+  preserving last-query recall; internal controls/filtered browsing keep it open.
+  Owner-document focus and window-blur listeners clean up on rerender/close.
+  Keyboard help is opt-in via the question-mark button, not automatic row hints.
+- Native VideoView.onResize fits the whole 16:9 stage within pane height minus
+  actual timeline/toolbar/padding/gaps. Controls remain below; zoomed pan scales
+  with the picture. Tall panes retain width-based framing. Users can drag the
+  native horizontal divider upward instead of losing controls below the video.
+- Failing-first search/placement regressions and a Chromium measurement show
+  pre-fix controls overflowing a 260px viewer to 428.75px; post-fix 200/260/420/
+  720px panes retain 16:9 with controls in bounds. A 700x210px transcript fixture
+  reserves at most 56px overhead, leaving at least 154px of transcript; 240/320px
+  toolbar widths avoid horizontal overflow. Include second-document dismissal,
+  pan sizing, recall, rerender cleanup, failure recovery and existing focus tests.
+- Saver full unit suite passes (839), browser suite passes (9), configured
+  production build/check passes, and commons full check passes (345). Verify
+  fresh placement/help/video-sizing literals in
+  C:\Users\scott\repos\obsidian-perplexity-saver\main.js (built 20:29 local) and
+  hidden-search/help/compact-title CSS through the unchanged Main vault link.
+- No commons source/API changes, dependency changes, install, release, tag,
+  commit or push. Update Saver README and this checklist/handoff.
+- User next step: reload Saver, try its transcript layout menu, and drag the
+  divider to choose comfortable video/transcript heights. Real Obsidian/theme
+  and focused pop-out smoke checks remain manual; Chromium is not live Obsidian.
+
 ## 2026-11-07 - Align transcript focus accent with note/video headers
 
 - User confirms note/video accent visibility, but screenshots show the

@@ -97,6 +97,11 @@ describe('window resolution', () => {
         const main = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
         const popLeaf = fw.addLeaf(fw.addGroup(pop), 'b.md');
         expect(isSidebarLeaf(asApp(fw), asLeaf(side))).toBe(true);
+        expect(isSidebarLeaf(asApp(fw), asLeaf(side), 'left')).toBe(true);
+        expect(isSidebarLeaf(asApp(fw), asLeaf(side), 'right')).toBe(false);
+        const right = fw.addSidebarLeaf('right');
+        expect(isSidebarLeaf(asApp(fw), asLeaf(right), 'right')).toBe(true);
+        expect(isSidebarLeaf(asApp(fw), asLeaf(main), 'right')).toBe(false);
         expect(isSidebarLeaf(asApp(fw), asLeaf(main))).toBe(false);
         expect(isMainLeaf(asApp(fw), asLeaf(main))).toBe(true);
         expect(isMainLeaf(asApp(fw), asLeaf(popLeaf))).toBe(false);

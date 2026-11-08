@@ -6,6 +6,21 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Saver Layout menu reduced to Show pane tabs and navigation plus Toggle transcript below / beside video (2026-11-07).
+  - Exact menu-shape regression fails before fix; full Saver units (852), production build/fingerprint and commons check (345) pass. Sidebar default and bound legacy shortcuts remain unchanged.
+
+- [x] Saver command audit: unified transcript visibility/orientation toggles, labeled Layout menu, bound-only legacy aliases, real right-sidebar placement and native window-button overlap fix (2026-11-07).
+  - Add optional side to commons `isSidebarLeaf`; existing two-argument behavior unchanged. Failing-first sidebar/command/restored-orientation/corner regressions, Saver full units (852), browser (12), production build and commons check (345) pass. Verify fresh bundle and CSS through the unchanged Main vault link; live main/pop-out smoke check remains manual.
+
+- [x] Saver hides only the video pane's lower native navigation row, preserving top tabs/window controls and a zero-height-cost 2px focus accent at the pane top (2026-11-07).
+  - Failing-first Chromium header/geometry regression plus embedded-player focus coverage; Saver unit (841)/browser (11), production build/deployed CSS and commons check (345) pass.
+
+- [x] Saver hides redundant singleton transcript tab/navigation chrome while retaining native panes, multi-tab/stacked/top-window controls and an explicit restore-menu option; reduces native video padding and control gaps (2026-11-07).
+  - Failing-first Chromium tests cover single/multi-tab restoration, divider visibility, focus-line anchoring and the installed native 32px bottom-padding override. Preserve control height/seek hit area; add toolbar close with viewer focus. Saver unit (841)/browser (10), production bundle/CSS verification and commons check (345) pass.
+
+- [x] Saver laptop transcript layout: saved default plus sidebar/below/beside move menu and commands, compact toolbar, on-demand search/help, and height-fitting 16:9 video (2026-11-07).
+  - Preserve per-note session placement, formatting/filter preference and search recall; cancel on leaving without focus theft. Failing-first search/move and measured video-overflow regressions, main/pop-out coverage, Saver full unit (839)/browser (9), production build/artifacts and commons check (345) pass. No commons API/source changes.
+
 - [x] Saver transcript focus accent aligns to native note/video header baseline using theme header height, without resizing its labeled format button or moving controls (2026-11-07).
   - Failing-before-fix Chromium alignment test covers 1152x768, 32/40/48px headers, sidebar/normal panes, hints, scrolling, toggle and layout stability; full Saver unit (828)/browser (7), production build/artifacts and commons check (345) pass.
 

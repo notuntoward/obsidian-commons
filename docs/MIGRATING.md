@@ -33,7 +33,7 @@ Do ONE plugin per sitting, as its own branch, in small verified steps. next-tab-
    | `iterateAllLeaves` scan to find editor leaves, `iterateRootLeaves` for pop-out-aware work | `buildNavigationModel(app, activeLeaf, { recency })` / `getEditorLeafLocations(app)` |
    | `leaf.getContainer()?.win`, `containerEl.ownerDocument.defaultView` for a leaf | `getWindowForLeaf(leaf)` |
    | `=== window`/`=== activeWindow` main-window tests, `rootSplit.win` | `getMainWindow(app)`, `isMainLeaf(app, leaf)`, `WindowEntry.isMain` |
-   | `leftSplit`/`rightSplit` sidebar tests | `isSidebarLeaf(app, leaf)` |
+   | `leftSplit`/`rightSplit` sidebar tests | `isSidebarLeaf(app, leaf)`; optional third argument `"left"` / `"right"` restricts the side |
    | `(leaf as any).detached`, `leaf.id` | `isLeafDetached(leaf)`, `getLeafId(leaf)` |
    | `leaf.parent.children`, `tabHeaderEl` | `getGroupChildren(parent)`, `getTabHeaderEl(leaf)` |
    | `win.focus()` after `setActiveLeaf` | `focusLeafAndWindow(app, leaf, { raiseWindow })` |

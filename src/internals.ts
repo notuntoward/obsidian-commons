@@ -274,12 +274,13 @@ export function getMainWindow(app: App): Window | undefined {
     return typeof window === 'undefined' ? undefined : liveWindow(window);
 }
 
-/** True when a leaf lives in the left or right sidebar rather than the editor area. */
-export function isSidebarLeaf(app: App, leaf: WorkspaceLeaf): boolean {
+/** True when a leaf lives in either sidebar, or the specified side. */
+export function isSidebarLeaf(app: App, leaf: WorkspaceLeaf, side?: 'left' | 'right'): boolean {
     try {
         const root = leafOf(leaf)?.getRoot?.();
         if (root === undefined || root === null) return false;
         const ws = workspaceOf(app);
+        if (side) return root === ws[side === 'left' ? 'leftSplit' : 'rightSplit'];
         return root === ws.leftSplit || root === ws.rightSplit;
     } catch {
         return false;
