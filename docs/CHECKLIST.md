@@ -6,6 +6,17 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Saver Direct userscript 8.13 fixes export processing errors and stuck busy cleanup from an undeclared blob registry (2026-11-09).
+  - Initialize its private Map before hooks. Whole-script regression fails before the fix and covers successful copying, failed-read native fallback, busy reset and retry without injecting a test registry. Saver lint/typecheck, 909 units and script syntax check pass; clean-page live repeated exports capture the four current turns and unlock. Install 8.13 and reload; real Tampermonkey clipboard delivery remains manual. No plugin bundle or commons API/source changes.
+
+- [x] Saver Direct userscript 8.12 restores the polished one-click export controls without Complexity (2026-11-09).
+  - Port the Obsidian icon, purple hover, theme-aware button/toasts and responsive composer placement. Automate native Markdown selection; retain manual export and verified session capture. Guard duplicate clicks, navigation, failures and stalled exports; coalesce layout/theme updates and reinject removed controls.
+  - Thirteen toolbar/lifecycle regressions; Saver production build and 908 units, commons check and 345 tests pass. Live repeated one-click/manual session exports preserve all three prompts/responses and 18/16/6 sources; wide/narrow and light/dark checked with a stubbed clipboard bridge. Update Tampermonkey to 8.12; real clipboard/import confirmation remains manual. No commons API/source, dependency or vault-link changes.
+
+- [x] Saver Direct userscript 8.11 restores full prompts omitted by native `/session/` Markdown exports without Complexity (2026-11-09).
+  - Bounded known-prop React ancestry retrieves all queries even with earlier turns unmounted. Verify native response text, numbered citations, every source URL and turn ordering; preserve native download and clipboard on failure. Native named-reference citations may add verified footnotes. Existing `/search/` behavior remains unchanged.
+  - Failing-first regressions and importer coverage; Saver full build/check and 895 tests, commons check and 345 tests pass. Final live native export with one mounted prompt captures all three full prompts/responses and 18/16/6 sources using a stubbed clipboard bridge. Update Tampermonkey to 8.11 and manually confirm import; no commons API/source, dependency or vault-link changes.
+
 - [x] Visible Cursor block gets an adaptive 1px black/white outline only when local contrast degrades relative to the plain editor (2026-11-09).
   - Supersedes the always-on inset outline below. User-approved hysteresis above contrast 1, three background samples, transparent fills/layers, owner-document sampling, style/theme invalidation and opt-in diagnostics without note contents. Consumer production build (175 units), 27 Chromium tests and commons check (345) pass; fresh Main vault-linked artifact verified. Original purple highlight and real pop-out still need live confirmation.
   - Initial version: 1px inset outline in the theme's normal text color, retaining fill and measured geometry over colored highlights.

@@ -4,6 +4,93 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-09 - Fix Saver Direct export error and stuck busy state
+
+- User reports "Could not process export" and a busy cursor in 8.12. Root cause:
+  `blobRegistry` is referenced by URL interception, export processing and
+  cleanup but was never declared. Processing throws, then cleanup throws again
+  before `finishExport`. Initialize a private Map before installing the hooks;
+  bump the standalone userscript to 8.13.
+- Earlier helper tests injected their own registry, masking missing script
+  initialization. Add a complete-script regression without that injected state:
+  execute startup, create an object URL, intercept the anchor, verify session
+  clipboard output, native fallback on a read failure, unlocked control and
+  successful retry. Confirm the pre-fix run raises the missing-registry error.
+- Saver lint/typecheck and 909 unit tests pass; script syntax check passes.
+  Clean-page live test confirms no ambient registry, two successful exports,
+  all four current dialog turns captured and aria-busy=false afterward.
+  Clipboard is stubbed; actual Tampermonkey clipboard delivery remains manual.
+- README flags the broken 8.12 version. No commons source/API, plugin bundle,
+  dependencies, vault links/settings, commits or release tags changed.
+  Next: replace the Tampermonkey Direct script with 8.13, save, reload Perplexity
+  (clearing old hooks), then retry the floating button.
+
+## 2026-11-09 - Restore the Saver export button without Complexity
+
+- Direct userscript 8.12 ports the legacy circular Obsidian icon, purple hover,
+  theme-aware glass button/toasts and composer-relative positioning. Wide pages
+  place the button beside the composer; narrow pages put it above. DOM, theme
+  and resize updates are frame-coalesced; removed buttons are reinjected once.
+- One click opens Perplexity's native session menu and selects Markdown.
+  Keep manual native-menu capture, the verified session assembly from 8.11 and
+  existing search processing. Do not copy Complexity selectors or clipboard
+  read polling: Direct writes its own verified result.
+- Pending state prevents duplicate clicks; menu failures, failed reads,
+  navigation and a 60-second timeout unlock the control. Check navigation again
+  before clipboard writing. Failed content verification retains native download.
+- Thirteen control/lifecycle regressions cover menu polling/reuse, errors,
+  timeout, duplicate prevention, cleanup, responsive placement, safe themed
+  status text, cancellation and coalesced reinjection. Saver production build
+  and all 908 units pass; commons check and 345 tests pass. No commons source/API
+  or dependency changes.
+- Live session tests with a stubbed clipboard bridge exercise repeated one-click
+  and manual-menu exports: all three full prompts/responses and 18/16/6 sources.
+  Wide/narrow positioning and light/dark styling verified. Surprise: computed
+  theme colors must be sampled after the 200ms transition, not just two frames.
+  Thread-options fallback is fixture-tested, not live-tested on `/search/`.
+  Final userscript SHA-256 matches the live-tested copy. Saver's fresh
+  `main.js` is rebuilt through the unchanged Main vault link, but this browser
+  interface is delivered only in the userscript, not the plugin bundle.
+- Next: replace the Tampermonkey Direct script with 8.12, disable the old
+  via-Complexity exporter, reload Perplexity and click the floating Obsidian
+  icon. Real Tampermonkey clipboard delivery and manual Obsidian import remain
+  user checks. No vault link/settings changes, commits or release tags.
+
+## 2026-11-09 - Restore omitted Saver prompts in native session Markdown exports
+
+- Direct userscript 8.11 adds a verified `/session/` path; no Complexity
+  dependency or commons API/source changes. Preserve the legacy `/search/`
+  processing and retain the optional older Complexity script.
+- Live inspection confirms collapsed prompt text is already present in its
+  bubble, but earlier turns can be unmounted. A bounded parent-only React
+  lookup reads the known `placeholderResults` prop, including full queries,
+  quoted context, completed answers and source URLs; no recursive hook/global
+  search or forced expansion/scrolling in the exporter.
+- Native Markdown omits the first and third prompts in the reported case.
+  Reinsert queries from structured data; retain native response Markdown and
+  footnotes. Verify response text ignoring formatting/citation syntax, source
+  number/URL mapping and complete turn ordering. Reject incomplete/unsupported
+  data or mismatches before clipboard writes; preserve the native download.
+- Surprise: native export resolves named publisher references into additional
+  footnotes even when raw answer text has no corresponding numeric marker.
+  Require raw numbered citations to survive, allow extra native references
+  only to verified source definitions. Do not require identical citation sets.
+- Failing-first regressions cover missing prompts, quoted context, code/rule
+  boundaries, uncited answers, non-ASCII text, source/citation corruption,
+  partial/extra turns, bounded/cyclic React ancestry, clipboard failure routing
+  literal comparison expressions and Obsidian parser compatibility. Full Saver
+  build/check and 895 units pass;
+  commons check and 345 tests pass. README documents behavior and limitations.
+- Final live native-export test starts with only one mounted prompt, yet
+  retrieves three complete prompts (549/390/612 characters), three answers and
+  18/16/6 source URLs. Clipboard bridge is stubbed for this test; the real
+  Tampermonkey bridge and manual Obsidian import remain user checks.
+- Saver production bundle rebuilt in the unchanged Main vault-linked original
+  checkout. Browser userscript is a separate artifact, not part of `main.js`.
+  Next: replace the Tampermonkey Direct script with 8.11, disable the older
+  via-Complexity exporter, reload Perplexity and use native Export as Markdown.
+  No dependency installs, vault link/settings changes, commits or release tags.
+
 ## 2026-11-09 - Make the Visible Cursor outline adaptive
 
 - Replace the always-on edge with a 1px external black/white outline only when
