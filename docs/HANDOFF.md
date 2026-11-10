@@ -4,6 +4,28 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-10 - Scope Saver's focus line to video note-taking
+
+- Saver marked every focused Markdown pane. Limit note eligibility to the
+  file associated with a visible player or transcript, across windows.
+  Keep the existing single indicator on the focused note, player or transcript;
+  unrelated notes and notes with only hidden/background media stay unmarked.
+- Reuse commons file-key and collapsed-sidebar helpers plus native
+  `getLeavesOfType` and `isShown`; no commons source/API changes. Refresh on
+  layout and active-leaf changes so closing/hiding media removes stale marks.
+  Preserve the setting, CSS geometry, iframe focus and per-window cleanup.
+- All six added unit cases fail against the original implementation. Coverage
+  includes unrelated notes, absent/hidden/closed media, both media types, layout/
+  tab changes and the associated literature note in a second document.
+  Saver lint/typecheck, 930 units, eight Chromium layout/focus tests, consumer
+  production build and commons check (345 tests) pass.
+- Verify the fresh fingerprint in
+  `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` through the unchanged
+  Main vault plugin junction. README and setting description explain the scope.
+- Next: reload Saver/Obsidian and confirm the three-pane workflow, including a
+  real pop-out. Actual Obsidian interaction and the unrelated full browser suite
+  were not run. No dependencies, settings, vault links, commits or tags changed.
+
 ## 2026-11-10 - Fix transparent footnote destination emphasis
 
 - User sees no destination emphasis. A bounded read-only runtime probe confirms

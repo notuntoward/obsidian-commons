@@ -6,6 +6,9 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Saver focus indicator is limited to video/transcript panes and their associated literature note while media is visible (2026-11-10).
+  - Unrelated notes and notes with only hidden/background media remain unmarked. Layout/active-tab changes clear stale marks; note/player/transcript focus, embedded-player focus and pop-outs retain one indicator. Reuse commons file-key/sidebar helpers, with no library source/API changes. Six failing-before regressions, Saver lint/typecheck/930 units, eight Chromium layout/focus tests, consumer production build/artifact fingerprint and commons check/345 tests pass. Reload for actual Obsidian and real pop-out confirmation.
+
 - [x] Saver emphasizes the reached footnote source line for two seconds (2026-11-10).
   - Theme highlight plus accent edge, no layout change or animation. CodeMirror decorations clear on edits; repeated jumps restart an owner-window cleanup timer, cancelled on editor destruction. Failing-first destination assertion, main/second-document lifecycle coverage, 924 Saver units, targeted Chromium appearance/reduced-motion check, consumer production build/artifact fingerprint and commons check (345 tests) pass. Real Obsidian/main-pop-out visual check remains manual after reload.
   - Follow-up: live probe finds fully transparent highlight background despite loaded decoration/CSS. Replace normal text-highlight color with 24% accent mixed into primary background; scoped priority defeats competing editor backgrounds. Failing-first transparent-theme light/dark Chromium tests, Saver production build/924 units and commons check/345 tests pass. Reload for actual Obsidian confirmation.
