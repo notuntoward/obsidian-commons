@@ -6,6 +6,11 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Visible Cursor block gets an adaptive 1px black/white outline only when local contrast degrades relative to the plain editor (2026-11-09).
+  - Supersedes the always-on inset outline below. User-approved hysteresis above contrast 1, three background samples, transparent fills/layers, owner-document sampling, style/theme invalidation and opt-in diagnostics without note contents. Consumer production build (175 units), 27 Chromium tests and commons check (345) pass; fresh Main vault-linked artifact verified. Original purple highlight and real pop-out still need live confirmation.
+  - Initial version: 1px inset outline in the theme's normal text color, retaining fill and measured geometry over colored highlights.
+  - Failing-first light/dark browser regressions cover seven simulated highlight backgrounds; bar/thinbar transitions clear the outline. Consumer production build (lint, 149 units, typecheck), 21 browser tests and commons check (345) pass. Verify the fresh bundle through the unchanged Main vault link; real Obsidian/pop-out visual confirmation remains manual. No commons source/API changes.
+
 - [x] Saver Show YouTube captions setting defaults off, controls on-picture captions independently of transcript panel and applies to open/new/restored viewers (2026-11-07).
   - Live off/on module probes succeed; failing-first readiness/setting/reload/bounded-API-event tests, owner-window timer cleanup, full Saver units (871), browser (12), production build/fingerprints and commons check (345) pass. No freeze-frame or paused-overlay fix yet; final settings UI needs live confirmation.
   - Correct late caption startup after original retry exhausted: explicit unchanged requests reapply, reported starts/resumes trigger bounded 250/1000/3000ms retries, and preference changes cancel stale timers. Simulated late visibility regression fails before fix; Saver full units (875), build/fingerprint and commons check (345) pass. User confirms captions stay off after reload/startup/resume in live Obsidian; real pop-out not checked.

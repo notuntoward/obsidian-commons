@@ -4,6 +4,56 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-09 - Make the Visible Cursor outline adaptive
+
+- Replace the always-on edge with a 1px external black/white outline only when
+  local contrast falls below a plain-editor-calibrated threshold. Keep settings,
+  glyph contrast and cursor geometry unchanged. Pure parser/compositing/contrast/
+  decision tests live in the consumer; no commons source/API changes.
+- User approves correcting hysteresis to scale above contrast 1: the proposed
+  T*0.9 boundary is 0.99 at T=1.1 and can never trigger. Plain background resets
+  the outline; three samples select minimum visibility and maximum worst-case
+  black/white edge contrast. Baseline/local fills composite independently.
+- Hook CustomCursorViewPlugin.buildMeasureReq.write into coalesced owner-window
+  frame/CM6 measurement. Sample the computed fill after positioning, reconstruct
+  element backgrounds including transparent and pointer-events:none inline
+  highlights, and observe editor/ancestor style mutations without polling or
+  observing the cursor's own writes. css-change invalidates the background cache.
+- Opt-in debugAdaptiveOutline property logs ratios, sampled colors and layer
+  tags/classes without note text; README documents activation and limitations:
+  images/gradients, pseudo-elements, ancestor opacity and blending are heuristic.
+- Consumer production build (lint, 175 unit tests, typecheck), 27 Chromium tests
+  and commons check (345) pass. Browser coverage includes light/dark, transparent
+  fill/layers, inline highlights, theme invalidation, no polling, style switches,
+  unchanged geometry and a second-document owner-window root.
+- Verify fresh artifact through unchanged Main link to original consumer root:
+  C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-visible-cursor\main.js,
+  built 2026-11-09 15:59 local, with adaptive diagnostic/error fingerprints.
+  Work is on adaptive-block-cursor-outline, branched from commons-adoption.
+  No dependency installs, settings/link changes or release tags.
+- Next: reload Visible Cursor, visually check the original purple highlight and
+  real pop-out window. The fixture uses cm-highlight, not a confirmed live
+  Obsidian highlight class; real-note diagnostics can identify additional cases.
+
+## 2026-11-09 - Outline the Visible Cursor block over colored highlights (superseded above)
+
+- User chooses the simple outline, not background-adaptive cursor colors.
+  Add a 1px solid outline using --text-normal with -1px offset in the block
+  renderer. Preserve fill, character color, geometry and navigation; clear the
+  outline when switching to bar/thinbar. Document behavior in the plugin README.
+- Light/dark Chromium regressions fail on the missing outline before the fix,
+  then pass across seven simulated highlight backgrounds including lavender.
+  Check unchanged bounds/fill and add unit coverage for both bar transitions.
+  Consumer configured production build (lint, 149 units, typecheck), browser
+  suite (21) and commons full check (345) pass.
+- Verify fresh main.js contains the outline literal through existing link:
+  C:\Users\scott\obsidian\Main\.obsidian\plugins\obsidian-visible-cursor\main.js,
+  built 2026-11-09 15:00 local; target matches original Git root
+  C:\Users\scott\repos\obsidian-visible-cursor. No dependency, settings or link
+  changes; no commons source/API changes, installs, commits, tags or pushes.
+- Next: reload Visible Cursor and visually confirm the outlined block on the
+  real Obsidian highlight in main/pop-out windows; not live-tested here.
+
 ## 2026-11-07 - Commit Saver toolbar and caption controls
 
 - User requests README review, commit and push. README already documents
