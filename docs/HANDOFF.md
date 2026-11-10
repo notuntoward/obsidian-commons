@@ -4,6 +4,33 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-09 - Repair native citation labels mis-exported as display math
+
+- User reports dead footnotes; Reading/PDF view shows a math error swallowing
+  subsequent Markdown. The saved note and earlier captured export contain
+  `$$` around a multiline ITEP title inside a table. Read-only bounded live
+  inspection confirms the structured answer instead has a bracketed named
+  reference. This corruption originates in Perplexity's native Markdown, not
+  source-link rendering or clipboard delivery.
+- Direct userscript 8.14 restores that exact multiline dollar-block pattern
+  only when followed by a native footnote and its bracketed label exists in
+  the structured response. Preserve blocks already present in the original
+  response; do not strip arbitrary math. Existing source/answer checks remain.
+- Two regressions cover the damaged table/continued headings/imported source URL
+  and preservation of real math/code. The table regression fails before the
+  fix. Saver lint/typecheck, 911 tests and script syntax check pass.
+- Repair just the malformed table row in the user's attached
+  `Politics\Seattle\ai-searches\WA shift to income tax speed.md` note. Preserve
+  all four turns, 55 definitions and the already relinked literature-note
+  citation. No user note content is copied into repository fixtures.
+- Fresh live export with clipboard stub captures four turns and 18/16/6/15
+  sources, a single-line corrected table row, no spurious dollar blocks and
+  cleared busy state. Actual Obsidian Reading/PDF link interaction remains a
+  manual check; its debugging endpoint is unavailable.
+- Next: update Tampermonkey Direct to 8.14 and reload Perplexity for future
+  captures. Existing note is already repaired; no reimport needed. No commons
+  source/API, plugin bundle, dependency, vault-link/settings, commit/tag changes.
+
 ## 2026-11-09 - Fix Saver Direct export error and stuck busy state
 
 - User reports "Could not process export" and a busy cursor in 8.12. Root cause:

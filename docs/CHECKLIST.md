@@ -6,6 +6,9 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Saver Direct userscript 8.14 restores named citation labels mis-exported as multiline display math, preventing broken tables and swallowed footnotes (2026-11-09).
+  - Confirm the bracketed label against structured answer data and require a following native footnote; preserve original math/code. Failing-first table regression, preservation coverage, Saver lint/typecheck and 911 units pass. Fresh live capture retains four turns and 18/16/6/15 sources. Repair the attached existing note's one damaged row without changing its 55 source definitions; actual Obsidian Reading/PDF interaction still needs manual confirmation.
+
 - [x] Saver Direct userscript 8.13 fixes export processing errors and stuck busy cleanup from an undeclared blob registry (2026-11-09).
   - Initialize its private Map before hooks. Whole-script regression fails before the fix and covers successful copying, failed-read native fallback, busy reset and retry without injecting a test registry. Saver lint/typecheck, 909 units and script syntax check pass; clean-page live repeated exports capture the four current turns and unlock. Install 8.13 and reload; real Tampermonkey clipboard delivery remains manual. No plugin bundle or commons API/source changes.
 
