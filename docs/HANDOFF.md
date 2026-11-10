@@ -4,6 +4,79 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-10 - Fix transparent footnote destination emphasis
+
+- User sees no destination emphasis. A bounded read-only runtime probe confirms
+  the stylesheet and decoration are loaded, but computed background is fully
+  transparent; the inset accent edge is present. The initial isolated browser
+  fixture supplied an opaque highlight variable and missed this theme case.
+- Saver CSS now mixes 24% theme accent into the primary background, independent
+  of `--text-highlight-bg`. A narrowly scoped important declaration prevents
+  editor/theme line backgrounds from hiding this transient navigation cue.
+  Keep the existing two-second cleanup and accent edge; no note/source changes.
+- Light/dark Chromium fixtures with transparent highlight variables and a
+  competing editor background fail before the CSS fix and pass afterward.
+  Check no geometry shift, adjacent-line isolation and reduced-motion behavior.
+  Saver production build, all 924 units and commons check (345 tests) pass.
+  Fresh vault-linked main.js fingerprint and loaded stylesheet are verified.
+- Next: reload Saver/Obsidian and confirm the visible tinted source line.
+  Real Obsidian visual confirmation and the unrelated full browser suite were
+  not run. No dependencies, userscript, vault links/settings, commits or tags.
+
+## 2026-11-10 - Emphasize the reached footnote source
+
+- User confirms Ctrl-click navigation works, but adjacent sources make the
+  destination unclear. Saver now decorates the reached source line with a
+  theme-highlight background and inset accent edge for two seconds. No
+  animation or layout shift; reduced-motion users get the same visible cue.
+- Reuse CodeMirror line decorations, not DOM mutation or undocumented
+  Obsidian methods. An editor view plugin restarts cleanup on repeated jumps,
+  clears emphasis on edits and cancels its owner-window timer on destruction.
+  Commons `setTimeoutIn` keeps timer creation/cancellation in the right window.
+  No commons API/source change is needed.
+- Destination assertion fails against the previous navigation implementation.
+  Main/second-document timer regressions cover expiry, repeat jumps, edits,
+  destruction and unchanged note text. Chromium checks exact background/accent,
+  unchanged geometry, adjacent-line isolation and reduced-motion behavior.
+- Saver production build via consumer check, all 924 units, targeted Chromium
+  test and commons check (345 tests) pass. Verify the fresh fingerprint in
+  `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` and the existing
+  Main vault link; stylesheet remains loaded from that same checkout.
+- Next: reload Saver/Obsidian and confirm the two-second source emphasis in
+  the real main window and pop-outs. Real Obsidian visual confirmation and
+  the unrelated full browser suite were not run. Existing note contents,
+  userscript, dependencies, vault links/settings, commits and tags unchanged.
+
+## 2026-11-10 - Navigate Saver footnote markers to definitions
+
+- The existing note already contains valid native footnotes: Obsidian reports
+  55 definitions and 45 references. The reported "preview" is Live Preview
+  (`mode: source`); Ctrl-hover shows the definition's link, but Ctrl-clicking
+  the marker does not jump. User-provided DOM confirms `.cm-footref` spans.
+  Earlier class-based console probes missed these spans; the debug endpoint
+  is unavailable, so real Obsidian clicks cannot be automated here.
+- Add Saver's `src/normalize/footnoteNavigation.ts`, registered on load:
+  Ctrl/Cmd-click resolves the clicked editor's native metadata reference and
+  scrolls/focuses its definition, never its URL. Plain Live Preview clicks
+  also navigate outside the editing line. Keep raw editing, native Reading
+  view and hover previews unchanged. Reject stale cache coordinates.
+  Commons `onEachDocument` owns registration across main and pop-out windows.
+- Direct userscript 8.15 unwraps confirmed bracketed labels immediately beside
+  native footnotes after export verification. Preserve label text, punctuation,
+  IDs, definitions, ordinary links and code. Three cleanup regressions fail
+  against 8.14; navigation regressions cover native metadata, URL/literature/
+  Zotero definitions, stale/missing targets, editing behavior and a second
+  document with deliberately main-window globals.
+- Saver production build via the consumer check, all 921 unit tests, script
+  syntax, and commons check (345 tests) pass. Verify `.cm-footref` in the fresh
+  `C:\Users\scott\repos\obsidian-perplexity-saver\main.js` through the unchanged
+  Main vault plugin link. README documents both changes.
+- Next: reload Saver/Obsidian and confirm Ctrl-clicking a marker jumps to
+  `# Sources`, including in a real pop-out. Install Direct 8.15 and reload
+  Perplexity for future label cleanup. No existing note, commons source/API,
+  dependencies, vault links/settings, commits or tags changed. Browser suite
+  and real Tampermonkey export were not run for this change.
+
 ## 2026-11-09 - Repair native citation labels mis-exported as display math
 
 - User reports dead footnotes; Reading/PDF view shows a math error swallowing

@@ -6,6 +6,14 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Saver emphasizes the reached footnote source line for two seconds (2026-11-10).
+  - Theme highlight plus accent edge, no layout change or animation. CodeMirror decorations clear on edits; repeated jumps restart an owner-window cleanup timer, cancelled on editor destruction. Failing-first destination assertion, main/second-document lifecycle coverage, 924 Saver units, targeted Chromium appearance/reduced-motion check, consumer production build/artifact fingerprint and commons check (345 tests) pass. Real Obsidian/main-pop-out visual check remains manual after reload.
+  - Follow-up: live probe finds fully transparent highlight background despite loaded decoration/CSS. Replace normal text-highlight color with 24% accent mixed into primary background; scoped priority defeats competing editor backgrounds. Failing-first transparent-theme light/dark Chromium tests, Saver production build/924 units and commons check/345 tests pass. Reload for actual Obsidian confirmation.
+
+- [x] Saver native footnote markers navigate to definitions; Direct 8.15 unwraps confirmed redundant citation labels (2026-11-10).
+  - Ctrl/Cmd-click uses the clicked editor's Obsidian footnote cache and rejects stale coordinates; plain Live Preview navigation leaves the editing line alone. URL, Zotero and literature-note definitions share the same target. Commons handles per-document registration; second-document and source-global regressions cover pop-outs. Keep native Reading view/hover behavior and existing notes unchanged.
+  - Saver production build, 921 unit tests, userscript syntax and commons check (345 tests) pass; fresh Main vault-linked bundle fingerprint verified. Reload Saver and install Direct 8.15; actual Obsidian/pop-out navigation and Tampermonkey export remain manual checks.
+
 - [x] Saver Direct userscript 8.14 restores named citation labels mis-exported as multiline display math, preventing broken tables and swallowed footnotes (2026-11-09).
   - Confirm the bracketed label against structured answer data and require a following native footnote; preserve original math/code. Failing-first table regression, preservation coverage, Saver lint/typecheck and 911 units pass. Fresh live capture retains four turns and 18/16/6/15 sources. Repair the attached existing note's one damaged row without changing its 55 source definitions; actual Obsidian Reading/PDF interaction still needs manual confirmation.
 
