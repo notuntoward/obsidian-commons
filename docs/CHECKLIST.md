@@ -6,6 +6,9 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Consolidate newer non-automation consumer work onto commons-adoption and require branch-aware completion (2026-11-10).
+  - Audit commons plus all ten consumers. Fast-forward/push Property Porter conflict-ui (12 commits, plus one unpublished adoption commit) and Visible Cursor adaptive outline (2 commits), then safely delete those topics locally/remotely. Create adoption in commons and template; preserve main/master and exclude CI/dependency automation. PLAN D4 previously allowed main/risk branches and completion lacked integration ancestry checks. AGENTS now requires adoption preflight, explicit push destination and merge-back before topic completion. Property Porter build/290 units, Visible Cursor build/175 units/27 Chromium tests, commons check/345 tests and both live bundle fingerprints pass. All original checkouts left on adoption; see HANDOFF for per-repository audit and limitations.
+
 - [x] Saver transcript-only workspaces support background audio without opening a video pane (2026-11-10).
   - User-selected background playback: transport/speed/timestamp commands, row playback and timestamp clicks share a transcript-owned YouTubeEmbed, with highlighting/following and no focus/layout changes. Video/audio handoff preserves time, speed and play intent; note-only/close/unload stop and remember audio. Zoom/capture require a visible player. Reuse commons plumbing and shared note insertion/marker helpers; no library API/source changes. Initial failing regression, 973 Saver units, nine Chromium layout/focus checks, consumer production build/artifact fingerprint and commons check/345 tests pass. Audible playback and real pop-outs still need manual confirmation after reload; no new commits or pushes.
 

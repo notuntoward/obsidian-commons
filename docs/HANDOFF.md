@@ -4,6 +4,66 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-10 - Consolidate consumer work onto commons-adoption
+
+- Audit all ten entries in scripts/consumers.json plus commons, fetching origin
+  and inspecting local/remote refs, unique commits, changed paths and worktrees.
+  User confirms main/master must never be deleted, newer non-automation work
+  there should be integrated, and CI/CD/dependency automation is excluded.
+- Fast-forward Property Porter's commons-adoption from 2b4dace to b5ffefa:
+  conflict-ui held 12 newer commits. Its local adoption branch also had one
+  unpublished commit, so the push integrates 13 commits relative to origin.
+  Fast-forward Visible Cursor from 4f970ed to f9f0e75: the adaptive outline
+  topic held two commits. No merge conflicts or history rewriting.
+- Publish both adoption branches, verify exact remote source and integration
+  tips, confirm source ancestry and no checked-out source worktree, then delete
+  conflict-ui and adaptive-block-cursor-outline locally and on origin.
+- Commons had only main; create commons-adoption at a0fb1ab before the policy
+  documentation commit. Template also lacked adoption; create and publish it
+  at local main 0c4e2e8. Template's newer origin/main contains only the excluded
+  attribution-policy workflow. Preserve every main/master ref and all older
+  unrelated topics/worktrees; do not merge unrelated Property Porter histories.
+
+| Repository | Audit outcome |
+|---|---|
+| obsidian-commons | Create adoption from main; commit branch policy here |
+| next-tab-group | No newer non-automation work; newer master/hook branches are CI policy |
+| obsidian-perplexity-saver | Adoption current; remaining feature branches older |
+| obsidian-property-porter | Integrate conflict-ui; newer remote master is CI policy on unrelated history |
+| obsidian-file-palette | Newer remote main is CI policy/dependency automation; excluded |
+| obsidian-incremental-search | No newer eligible work |
+| obsidian-visible-cursor | Integrate adaptive outline; newer remote master is CI policy |
+| page-color-prop | No newer eligible work |
+| obsidian-steady-links | No newer eligible work |
+| obsidian-multi-tab | Newer remote master is CI policy only; excluded |
+| obsidian-plugin-template | Create adoption from local main; exclude newer remote CI policy |
+
+- Cause: Visible Cursor reflog records topic creation from HEAD on Nov 9 and
+  both adaptive commits there; Property Porter records conflict-ui creation on
+  Oct 25 followed by the UI commits. PLAN D4 explicitly allowed main/risk
+  branches, global guidance allowed main or a short branch, and AGENTS had no
+  required integration branch or merge-back completion gate. Vault links resolve
+  directories, not branches: runtime builds and handoff checks could succeed
+  while adoption remained behind. This establishes the workflow failure, not
+  which tool or person originally chose each branch.
+- Replace D4 and add AGENTS "Required working branch": commons and every
+  inventoried consumer work on commons-adoption; inspect branch before edits/
+  tests/builds/commits/pushes; topics need user authorization and integration
+  before completion; push explicit adoption destination; verify ancestry,
+  publication and worktree safety before authorized deletion. Keep main/master.
+  This is an instruction gate, not a claim that Git now rejects every wrong-
+  branch commit; existing Git hooks were not changed.
+- Property Porter build/lint/typecheck and 290 units pass. Visible Cursor
+  build/lint/typecheck, 175 units and all 27 Chromium tests pass. Commons full
+  check passes (345 tests). Rebuild and verify unique literals in
+  C:\Users\scott\repos\obsidian-property-porter\main.js and
+  C:\Users\scott\repos\obsidian-visible-cursor\main.js through unchanged Main
+  vault links. Other consumers and template have no source changes, so no
+  rebuilds; real Obsidian behavior remains a manual check.
+- Next: keep all original checkouts on adoption; commit/publish these policy
+  records there. No dependencies, user settings, vault links, default branches
+  or global instructions changed. Reload the two rebuilt plugins if needed.
+
 ## 2026-11-10 - Restore playback commands in Saver's transcript-only workspace
 
 - Transcript-only previously detached the video leaf that every playback command

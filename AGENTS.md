@@ -28,6 +28,43 @@ GitHub repo public, or dropping a supported Obsidian version).
 - Line endings: LF everywhere (`.gitattributes`, `core.autocrlf=input` set locally).
   Kilo's file tools may write CRLF on Windows; normalize before committing.
 
+## Required working branch
+
+During commons adoption, `commons-adoption` is the integration and working branch
+for this library AND every repository in `scripts/consumers.json`. This overrides
+older guidance to use `main` or a short-lived feature branch.
+
+- Before editing, testing, building or committing in any of these repositories,
+  print its Git root and `git branch --show-current`. Require
+  `commons-adoption`; never infer the branch from a clean tree, the workspace
+  name, the vault link or a previous session.
+- If another branch is checked out, inspect its status and compare both local
+  and fetched remote refs against `commons-adoption`. Do not carry dirty work
+  across a switch or silently start a new topic branch. Preserve the work and
+  resolve the branch choice before editing. If adoption is missing, ask before
+  creating it from an explicitly identified base.
+- Work directly on `commons-adoption` unless the user explicitly authorizes a
+  topic branch. Before declaring authorized topic work complete, merge it into
+  `commons-adoption`, run the affected repository's full checks there, and leave
+  the original vault-linked checkout on `commons-adoption`. A successful build
+  on a topic branch is not integration.
+- Before committing and again before pushing, recheck the branch. Push the
+  explicit destination `HEAD:refs/heads/commons-adoption` with tags disabled;
+  when first publishing, set its upstream to `origin/commons-adoption`.
+  Commit/push only when authorized by the task.
+- Never delete `main` or `master`. Reconcile newer non-automation work from
+  those branches into adoption, retaining both refs; exclude CI/CD and
+  dependency-bot work unless requested. Inspect unique commits and changed
+  paths, not just tip dates or branch-name heuristics. Never merge unrelated
+  histories automatically.
+- Delete a topic branch only when authorized, after its exact tip is an
+  ancestor of adoption, validation has passed, and the integration tip is
+  published if the source is remote. Check other worktrees and the remote
+  source tip again before deletion; never force-delete or remove worktrees.
+- Completion reports identify each repository's current branch, integrated
+  source/tip, validation and push status. Do not mark adoption work complete
+  while its commits remain only on a topic branch.
+
 ## Consumer discovery
 
 Start consumer discovery by reading `scripts/consumers.json`. It is the source of

@@ -19,7 +19,7 @@ developers' work are out of scope.
 | D1 | Repo `obsidian-commons`, package name `commons`, private, ESM, source-only | no publish/build step; plugin esbuild links it |
 | D2 | Standardize every plugin on Obsidian 1.14: `minAppVersion 1.14.0`, `obsidian ~1.14.4` | one API surface to test against; 1.14.4 is on npm |
 | D3 | Local `file:` dependency during migration, flip to git tags at the end | instant edit loop; tags only matter once there are releases |
-| D4 | Plain git on main, no required PRs (solo). Local attribution hooks reject prohibited credit before pushing; GitHub also validates every pushed commit. `npm run check` + guardrail tests are the code gate; branches for risky steps | PRs add ceremony without a reviewer; a PR-only required status check cannot gate direct pushes |
+| D4 | Plain git on `commons-adoption` in commons and every inventoried consumer during adoption, no required PRs (solo). Topic branches require explicit user authorization and integration before completion. Preserve main/master; local attribution hooks and GitHub validate outgoing commits. Full repository checks run on the integration branch | One persistent integration branch prevents validated fixes being stranded on topics; PRs add ceremony without a reviewer |
 | D5 | The AI decides when to change commons, runs checks, adopts it in consumers, and tells the user; the user does not run builds | user instruction |
 | D6 | Colors are a separate sub-path (`commons/color`), phase 4 | several plugins are starting to duplicate it; do window/tab first |
 | D7 | OS raising is a separate sub-path (`commons/os`), desktop-only | keep Electron/child_process out of plugins that do not need it (community review) |
@@ -35,11 +35,18 @@ developers' work are out of scope.
    understand or modify the behavior of one of its commands.
 2. Take the first unchecked item of the earliest incomplete phase, unless the
    user directed otherwise. One focused item per sitting.
+   Before changes in commons or any consumer, verify the original Git root,
+   clean/dirty status, vault link where applicable, and current branch.
+   Follow `AGENTS.md` "Required working branch": work on `commons-adoption`,
+   compare local/remote unique commits when another branch is active, and
+   never treat a topic-branch build as completed integration.
 3. Work. Keep commons green: `npm run check`. For a consumer, run its full
    check (`node scripts/consumers.mjs check <name>`).
 4. Before stopping: tick the checklist, add a `HANDOFF.md` entry (newest first:
    done, decisions, surprises, next step, anything the user must do), and tell
-   the user the same thing in your final message.
+   the user the same thing in your final message. Include the branch and
+   integrated source tip for every affected repository; verify that its
+   original checkout is left on `commons-adoption`.
 5. If the plan is wrong, change the plan (here) and say so.
 
 Parallel AIs: one consumer per AI at a time; commons itself is edited by one AI
@@ -132,6 +139,8 @@ the log, update `CHECKLIST.md`, `AGENTS.md`, and the global rule if affected, an
 tell the user. Never leave the docs describing a workflow nobody follows.
 
 ## Decision log
+
+- 2026-11-10: Require `commons-adoption` for commons and all inventoried consumers, superseding D4's main/risk-branch workflow. Reflogs show Visible Cursor's adaptive-outline work and Property Porter's conflict UI were committed on topics and never integrated, although runtime builds and handoff records were complete. Root/vault checks did not verify branch identity; completion had no ancestry gate. Require branch checks before work/commit/push, explicit integration and validation before topic completion, and safe retirement only after ancestry/publication verification. Preserve main/master and leave excluded CI/dependency automation untouched.
 
 - 2026-11-06: Add the user-approved Steady Links / Saver keyboard activation handshake (D10). Saver reversibly adapts the installed native follow-link command so it also works alone; Steady Links offers eligible plain Enter before native fallback. No changes to plain Enter without Steady Links or to unrelated link destinations.
 - 2026-10-20: D1-D8 recorded. Dependency mode `file:` verified working with
