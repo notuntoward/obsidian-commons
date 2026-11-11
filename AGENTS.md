@@ -39,7 +39,9 @@ older guidance to use `main` or a short-lived feature branch.
   `commons-adoption`; never infer the branch from a clean tree, the workspace
   name, the vault link or a previous session.
 - If another branch is checked out, inspect its status and compare both local
-  and fetched remote refs against `commons-adoption`. Do not carry dirty work
+  and fetched refs from every configured remote against `commons-adoption`.
+  Do not assume the remote is named `origin` (Page Color uses `upstream`).
+  Do not carry dirty work
   across a switch or silently start a new topic branch. Preserve the work and
   resolve the branch choice before editing. If adoption is missing, ask before
   creating it from an explicitly identified base.
@@ -50,7 +52,8 @@ older guidance to use `main` or a short-lived feature branch.
   on a topic branch is not integration.
 - Before committing and again before pushing, recheck the branch. Push the
   explicit destination `HEAD:refs/heads/commons-adoption` with tags disabled;
-  when first publishing, set its upstream to `origin/commons-adoption`.
+  when first publishing, set its upstream to the configured publishing remote's
+  `commons-adoption` (usually `origin`, but `upstream` for Page Color).
   Commit/push only when authorized by the task.
 - Never delete `main` or `master`. Reconcile newer non-automation work from
   those branches into adoption, retaining both refs; exclude CI/CD and

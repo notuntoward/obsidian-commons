@@ -6,7 +6,7 @@ new session by reading the top entries.
 
 ## 2026-11-10 - Consolidate consumer work onto commons-adoption
 
-- Audit all ten entries in scripts/consumers.json plus commons, fetching origin
+- Audit all ten entries in scripts/consumers.json plus commons, fetching configured remotes
   and inspecting local/remote refs, unique commits, changed paths and worktrees.
   User confirms main/master must never be deleted, newer non-automation work
   there should be integrated, and CI/CD/dependency automation is excluded.
@@ -33,7 +33,7 @@ new session by reading the top entries.
 | obsidian-file-palette | Newer remote main is CI policy/dependency automation; excluded |
 | obsidian-incremental-search | No newer eligible work |
 | obsidian-visible-cursor | Integrate adaptive outline; newer remote master is CI policy |
-| page-color-prop | No newer eligible work |
+| page-color-prop | No newer eligible work on local/upstream refs; existing adoption is two commits ahead of upstream, left unchanged |
 | obsidian-steady-links | No newer eligible work |
 | obsidian-multi-tab | Newer remote master is CI policy only; excluded |
 | obsidian-plugin-template | Create adoption from local main; exclude newer remote CI policy |
@@ -60,8 +60,12 @@ new session by reading the top entries.
   C:\Users\scott\repos\obsidian-visible-cursor\main.js through unchanged Main
   vault links. Other consumers and template have no source changes, so no
   rebuilds; real Obsidian behavior remains a manual check.
-- Next: keep all original checkouts on adoption; commit/publish these policy
-  records there. No dependencies, user settings, vault links, default branches
+- Publish policy commit 3968265 on the new commons adoption branch. Final
+  remote audit also checks Page Color's upstream (not origin); no additional
+  eligible branches. Its two pre-existing unpublished adoption commits are
+  outside branch consolidation and remain local. Record this remote-name
+  exception in the branch preflight rather than assuming origin.
+- Next: keep all original checkouts on adoption. No dependencies, user settings, vault links, default branches
   or global instructions changed. Reload the two rebuilt plugins if needed.
 
 ## 2026-11-10 - Restore playback commands in Saver's transcript-only workspace
