@@ -6,6 +6,12 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Saver transcript-only workspaces support background audio without opening a video pane (2026-11-10).
+  - User-selected background playback: transport/speed/timestamp commands, row playback and timestamp clicks share a transcript-owned YouTubeEmbed, with highlighting/following and no focus/layout changes. Video/audio handoff preserves time, speed and play intent; note-only/close/unload stop and remember audio. Zoom/capture require a visible player. Reuse commons plumbing and shared note insertion/marker helpers; no library API/source changes. Initial failing regression, 973 Saver units, nine Chromium layout/focus checks, consumer production build/artifact fingerprint and commons check/345 tests pass. Audible playback and real pop-outs still need manual confirmation after reload; no new commits or pushes.
+
+- [x] Saver combines opening/changing/closing video layouts into a remembered workspace picker; cycling only visits visible associated panes (2026-11-10).
+  - Preferred media layout first when closed (default note + video); current layout first when open. Note-only preserves the preference and playback recall. Existing cycle IDs/hotkeys retained, with hidden tabs/collapsed sidebars skipped and no implicit opens. Transcript-only never creates a video pane; workspace transcripts remain tied to their note. Native placement defaults, unrelated media and cross-window focus preserved. Initial failing regressions, Saver lint/typecheck/955 units, eight Chromium checks, consumer production build/artifact fingerprints and commons check/345 tests pass. Real native picker/pop-out validation remains manual after reload; no new commits or pushes.
+
 - [x] Saver focus indicator is limited to video/transcript panes and their associated literature note while media is visible (2026-11-10).
   - Unrelated notes and notes with only hidden/background media remain unmarked. Layout/active-tab changes clear stale marks; note/player/transcript focus, embedded-player focus and pop-outs retain one indicator. Reuse commons file-key/sidebar helpers, with no library source/API changes. Six failing-before regressions, Saver lint/typecheck/930 units, eight Chromium layout/focus tests, consumer production build/artifact fingerprint and commons check/345 tests pass. Reload for actual Obsidian and real pop-out confirmation.
 

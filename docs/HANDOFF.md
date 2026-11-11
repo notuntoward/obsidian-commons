@@ -4,6 +4,76 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-10 - Restore playback commands in Saver's transcript-only workspace
+
+- Transcript-only previously detached the video leaf that every playback command
+  required. User explicitly chose background audio with only note/transcript
+  visible. Add a transcript-owned YouTubeEmbed transport, not a hidden workspace
+  tab or fake VideoView. Reuse the existing iframe transport, commons clipboard/
+  window plumbing, note timestamp insertion and note-marker extraction.
+- Play/pause, skip, speed, note-marker jumps, timestamp copy/insertion and
+  open-in-browser now work from the associated note or transcript without opening
+  or focusing a video pane. Transcript row actions and note timestamp clicks use
+  the same session; highlighting/following and visible-only cycling use its time.
+  Zoom/capture remain unavailable without a video pane.
+- Transfer current position, speed and playing/paused intent between visible
+  player and audio, destroying the old transport before starting the replacement.
+  Note-only, transcript closure and unload stop audio and save position; reopened
+  sessions remain paused. Transcript placement replacement transfers its audio;
+  file changes/deletion clean up, renames keep association. Guard concurrent
+  creation and transcript closure during metadata loading; unrelated media stays
+  untouched. Audio lives in the transcript's owner document, clipped and excluded
+  from keyboard/pointer focus with no pane geometry changes.
+- Initial transcript-only regression fails before implementation. Saver lint/
+  typecheck, all 973 units, nine Chromium layout/focus checks, consumer production
+  build and commons check (345 tests) pass. Verify the fresh
+  `perplexity-saver-background-playback` fingerprint in
+  `C:\Users\scott\repos\obsidian-perplexity-saver\main.js`
+  (2026-11-11T02:59:26.716Z) through the unchanged Main vault plugin junction.
+- Next: reload Saver and confirm audible YouTube playback and hotkeys with
+  note + transcript, then switch to video/both and note-only, including a real
+  pop-out. Actual Obsidian/YouTube audio and the unrelated full browser suite were
+  not exercised; tests establish transport/routing/lifecycle/geometry, not sound.
+  No commons source/API, dependencies, vault links or user data changed.
+  No new commits or pushes; earlier local focus-fix commits remain.
+
+## 2026-11-10 - Add Saver's remembered video workspace picker
+
+- Implement the agreed combined `Video workspace...` command and note file/
+  more-options menu entry. With no visible media, preferred layout is first
+  (`Open preferred: ...`); Enter opens it. With media visible, current layout
+  is first and marked; offer note-only, video, transcript or both.
+- Save a preferred media layout in plugin data, initially note + video.
+  Note-only closes associated media without changing that preference. Save
+  playback per note with its video ID on workspace changes, player closure
+  and plugin unload; rename/delete keep the stored paths consistent. Reopening
+  starts paused at the saved position only when the video ID still matches.
+- Retain both cycle command IDs/hotkeys but rename them to cycle visible
+  literature-note panes. Skip hidden/background tabs and collapsed sidebars,
+  never open a missing part. Note-only stays in the note; both directions and
+  note/transcript/player combinations work across windows.
+- Reuse commons ItemSuggestModal, file-key/window/sidebar helpers and navigation
+  model; no commons source/API changes. New workspace openings do not repurpose
+  unrelated media. Transcript-only bypasses the old implicit-player placement
+  path; workspace transcript association is pinned and restored in view state.
+  Split same-group media tabs only when necessary to show the chosen panes
+  simultaneously, preserving player time/play state and transcript preferences.
+- Missing content is reported before closing existing media; failed new-player
+  initialization detaches its new leaf. Layout application returns focus to the
+  note. Existing placement/captions/following defaults and explicit go-to/
+  transcript-toggle actions remain; README and preferred-layout setting explain
+  the two-command common workflow.
+- Initial cycle/layout tests fail against the previous implementation. Final
+  Saver lint/typecheck, 955 units, eight Chromium layout/focus checks, consumer
+  production build and commons check (345 tests) pass. Verify the fresh bundle
+  fingerprints at `C:\Users\scott\repos\obsidian-perplexity-saver\main.js`
+  through the unchanged Main vault plugin junction.
+- Next: reload Saver/Obsidian and try the picker plus Enter, all four layouts,
+  both cycle directions and real pop-outs. Actual Obsidian/native picker and
+  the unrelated full browser suite were not exercised. Per user request, no
+  new commits or pushes; earlier local focus-fix commits remain. No dependency,
+  vault link or user data changes.
+
 ## 2026-11-10 - Scope Saver's focus line to video note-taking
 
 - Saver marked every focused Markdown pane. Limit note eligibility to the
