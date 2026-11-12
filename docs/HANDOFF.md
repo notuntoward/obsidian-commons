@@ -4,6 +4,49 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-12 - File Palette incremental suggestions beyond the first 100
+
+- User reports PageDown/Home stop below a file in `lit\lit_notes`. The folder has
+  1011 entries; with the parent row, sorted entry 98 (`Bogage25houseBillDeficit`)
+  is suggestion 99 of `limit = 100`. The palette was capped, not frozen.
+- Obsidian's `SuggestModal` chooser already binds PageUp/PageDown/Home/End on the
+  modal scope; its key listener runs in window capture and stops propagation, so
+  the plugin's input listener never received those keys. Removed the duplicate
+  paging handler; Obsidian's plain Home/End is the platform behavior.
+- File Palette now renders the first `limit` entries and keeps the remainder for
+  incremental loading. Near the end of the selection or after scrolling near the
+  bottom, the next batch appends through the chooser's undocumented
+  `addSuggestion`, now declared as optional `ChooserLike.addSuggestion` here.
+  Appended rows use the existing `renderSuggestion`, so footer actions and
+  `entryBySuggestion` keep working. A new query replaces the pending batch.
+- Native PageDown was still sticking inside a 100-row batch with variable-height
+  rows: its page size divides the viewport by the selected row's height. File
+  Palette now adds a window-capture keydown listener in `onOpen` that runs after
+  Obsidian's same-window listener (Obsidian stops propagation but not same-target
+  listeners) and re-applies PageUp/PageDown/Home/End from the selection recorded
+  before the key, using visible row rects. It therefore neither double-advances
+  when Obsidian already moved nor stalls when it does not. The listener is
+  removed on close and only acts while the palette input owns focus, so the
+  rename modal and other windows are unaffected.
+- Commons `npm run check` passes (345 tests). `consumers.mjs check
+  obsidian-file-palette` passes; plugin suite is 172 tests, lint/typecheck/build
+  clean, and `main.js` contains `lastObservedSelection`.
+- Live verification in a real Obsidian 1.15.1: launched an isolated instance
+  (`--remote-debugging-port=9333 --user-data-dir=<temp profile>`) on a temp vault
+  holding a copy of the reported `lit_notes` (1009 files), drove it over CDP with
+  Playwright and trusted `keyboard.press`. With the plugin listener active,
+  PageDown advanced 25-27 rows per press to the final item (index 1009 of 1010)
+  in 48 presses; one End press appended all pending rows and selected the true
+  last item in 124 ms; Home returned to index 0 in 38 ms. Blocking only the new
+  window listener (monkey-patched `addEventListener`) reproduced the reported
+  stall: native pages of 12-14 rows, then one row per press from index 68.
+  Plugin enable took 10 ms and the palette opened in 20-42 ms, so onload is not
+  the cause of slow Obsidian startup.
+- The isolated instance was stopped and its temp vault/profile removed after the
+  run. Next: reload or toggle File Palette in the user's Main vault so the new
+  `main.js` is loaded; the previous bundle still contains native paging only.
+  No commits, tags, pushes, dependency changes, or vault-link changes.
+
 ## 2026-11-10 - Consolidate consumer work onto commons-adoption
 
 - Audit all ten entries in scripts/consumers.json plus commons, fetching configured remotes

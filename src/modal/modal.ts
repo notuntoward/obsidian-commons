@@ -7,6 +7,12 @@ export interface ChooserLike {
     // boolean "scroll into view" flag. Callers must not pass a boolean here:
     // see the try/catch usage below.
     setSelectedItem(index: number, event?: unknown): void;
+    /**
+     * Appends one value to the rendered list without re-rendering existing
+     * suggestions; Obsidian uses it for incremental results. Optional because
+     * older builds may not expose it.
+     */
+    addSuggestion?(value: unknown): void;
 }
 
 /**
