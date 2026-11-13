@@ -6,6 +6,9 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Saver uses native YouTube word offsets first, with caption-bounded WhisperX only for missing internal timing and note-owned offline caches (2026-11-13).
+  - Supersedes broad-window acoustic localization. Live full GARCH lecture: 11,327/11,328 native word starts, 1,902 exact caption anchors, zero caption-boundary violations, and one 1.84-second fallback interval; one uncertain word remains flagged. Version-2 caches invalidate old broad results; **Time words**, **Word-timed sentences** and **Compare** retain the original text and interface. Saver build/1,121 units/five Python/six Chromium tests, commons check/350 tests, real-output TypeScript cache validation/578 sentence rows and fresh artifact fingerprint pass. Actual Obsidian/listening/persistence checks remain manual; no commons source/API changes or publication, both repositories on `commons-adoption`.
+
 - [x] Saver has an opt-in, reversible Jev transcript sentence/paragraph experiment with note-owned offline probability caches (2026-11-13).
   - Saver-only implementation `4cb0849`, integrated from `experiment/jev-transcript-boundaries` into `commons-adoption`, with viewport-anchor follow-up `590f7e3`; no commons source/API changes or publication. Explicit consent and native secret storage, bounded per-word classification, per-batch persistence/resume and source fingerprint invalidation. Existing panel adds punctuation/Jev sentence and original/Jev paragraph comparison with preserved source position and offline thresholds. Saver production build/1,109 units/six focused Chromium tests, commons check/350 tests and fresh artifact fingerprints pass. No live model-quality or actual Obsidian/pop-out result yet; disable to abandon without changing captions, and record a trial verdict in the note.
 
