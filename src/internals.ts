@@ -10,7 +10,19 @@
  *
  * Nothing here may throw: a failed lookup yields `undefined`/`false`/`null`.
  */
-import type { App, Command, MarkdownSubView, MarkdownView, WorkspaceLeaf, WorkspaceParent } from 'obsidian';
+import type { App, Command, MarkdownSubView, MarkdownView, Scope, WorkspaceLeaf, WorkspaceParent } from 'obsidian';
+
+export function inheritScopeFocusTrap(parent: Scope, child: Scope): void {
+    try {
+        const container = (parent as Scope & { tabFocusContainerEl?: HTMLElement | null }).tabFocusContainerEl;
+        const target = child as Scope & { setTabFocusContainerEl?: (element: HTMLElement) => void };
+        if (container?.nodeType === 1 && typeof container.contains === 'function' && typeof target.setTabFocusContainerEl === 'function') {
+            target.setTabFocusContainerEl(container);
+        }
+    } catch {
+        return;
+    }
+}
 
 interface FoldInfo {
     folds: { from: number; to: number }[];

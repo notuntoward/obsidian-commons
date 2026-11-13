@@ -28,7 +28,7 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 |---|---|---|
 | `commons/workspace` | navigation model (windows -> tab groups -> tabs), `LeafRecency`, `focusLeafAndWindow`, `closePopoutWindowIfEmpty`, `getActiveLeafInFocusedWindow`, `neighborInTabStrip`, window/leaf predicates | the heart of the library |
 | `commons/windows` | `forEachWindow` (per-window setup, pop-out aware), `onEachDocument`, `setTimeoutIn`, `requestFrameIn`, clipboard in a window, `ownerWindow`, `eventWindow` | the fix for "works in main window only" |
-| `commons/modal` | safe chooser helpers, `registerEmacsMotionKeys`, `addPickerHeader`, `closeOnEscapeFromOtherWindows`, fuzzy-highlight helpers | |
+| `commons/modal` | safe chooser helpers, `attachSuggestionPaging`, `registerEmacsMotionKeys`, `addPickerHeader`, `closeOnEscapeFromOtherWindows`, fuzzy-highlight helpers | |
 | `commons/search` | orderless picker search (`matchParts`, `joinedSearch`), literal transcript ranges, shared search exit/highlight/repeat policy | |
 | `commons/links` | keyboard link-activation handoff and reversible native follow-link adapter | consumers own URL parsing and opening policy |
 | `commons/geometry` | `ringOrder`, `cyclicNeighbor`, `relativeDirection`, `windowScreenRect` | pure, no Obsidian |
@@ -39,6 +39,12 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 
 `src/internals.ts` is **the only file allowed to read undocumented Obsidian
 structure**. `tests/guardrails.test.ts` enforces that.
+
+`attachSuggestionPaging(modal)` installs a child scope before opening the modal,
+leaving native keys in its parent while replacing only PageUp/PageDown. The guarded
+adapter in `internals.ts` copies the parent's native tab-focus container to the
+child: Obsidian checks only the currently active scope when enforcing focus.
+If the native container or setter is unavailable, the adapter does nothing.
 
 `revealAndFocusLeaf(app, leaf, { raiseWindow, onFocus })` loads deferred views,
 reveals the leaf (including collapsed sidebars), activates/raises its window,

@@ -623,6 +623,46 @@ export class MockModal {
     }
 }
 
+export class Scope {
+    registrations: Array<{
+        modifiers: string[] | null;
+        key: string | null;
+        func: (event: KeyboardEvent) => boolean | void;
+    }> = [];
+
+    tabFocusContainerEl: HTMLElement | null = null;
+
+    constructor(public parent?: Scope) {}
+
+    setTabFocusContainerEl(containerEl: HTMLElement | null): void {
+        this.tabFocusContainerEl = containerEl;
+    }
+
+    register(modifiers: string[] | null, key: string | null, func: (event: KeyboardEvent) => boolean | void) {
+        const handler = { modifiers, key, func };
+        this.registrations.push(handler);
+        return handler;
+    }
+
+    unregister(handler: (typeof this.registrations)[number]): void {
+        const index = this.registrations.indexOf(handler);
+        if (index >= 0) this.registrations.splice(index, 1);
+    }
+
+    handleKey(event: KeyboardEvent): boolean {
+        for (const handler of this.registrations) {
+            if (handler.key && handler.key.toLowerCase() !== event.key.toLowerCase()) continue;
+            if (handler.modifiers) {
+                const actual = [event.ctrlKey && 'Ctrl', event.metaKey && 'Meta', event.shiftKey && 'Shift', event.altKey && 'Alt'].filter(Boolean);
+                if (actual.length !== handler.modifiers.length || !handler.modifiers.every((modifier) => actual.includes(modifier))) continue;
+            }
+            const result = handler.func(event);
+            if (result !== undefined || handler.key !== null || handler.modifiers !== null) return result !== false;
+        }
+        return this.parent?.handleKey(event) ?? true;
+    }
+}
+
 export class MockSuggestModal<T> {
     app: MockApp;
     placeholder = '';

@@ -1,4 +1,5 @@
-import { setIcon, type Modal, type SuggestModal } from 'obsidian';
+import { Scope, setIcon, type Modal, type SuggestModal } from 'obsidian';
+import { inheritScopeFocusTrap } from '../internals';
 
 export interface ChooserLike {
     selectedItem?: number;
@@ -32,6 +33,35 @@ export function setSelectedItemSafely(chooser: ChooserLike, index: number): void
 
 export function getChooser(modal: SuggestModal<unknown>): ChooserLike | undefined {
     return (modal as unknown as { chooser?: ChooserLike }).chooser;
+}
+
+export function attachSuggestionPaging(modal: SuggestModal<unknown>): void {
+    const scope = new Scope(modal.scope);
+    inheritScopeFocusTrap(modal.scope, scope);
+    modal.scope = scope;
+    const page = (direction: -1 | 1) => (event: KeyboardEvent): boolean => {
+        if (event.isComposing) return true;
+        if (modal.inputEl.ownerDocument.activeElement !== modal.inputEl) return true;
+        const rows = Array.from(modal.resultContainerEl.querySelectorAll<HTMLElement>('.suggestion-item'));
+        const current = rows.findIndex((row) => row.classList.contains('is-selected'));
+        const chooser = getChooser(modal);
+        const viewport = modal.resultContainerEl.clientHeight;
+        if (current < 0 || !chooser || viewport <= 0) return false;
+        const origin = rows[current].getBoundingClientRect().top;
+        let next = current;
+        while (next + direction >= 0 && next + direction < rows.length) {
+            const candidate = next + direction;
+            const distance = Math.abs(rows[candidate].getBoundingClientRect().top - origin);
+            if (distance > viewport && next !== current) break;
+            next = candidate;
+            if (distance >= viewport) break;
+        }
+        event.preventDefault();
+        if (next !== current) setSelectedItemSafely(chooser, next);
+        return false;
+    };
+    scope.register([], 'PageUp', page(-1));
+    scope.register([], 'PageDown', page(1));
 }
 
 /**
@@ -151,8 +181,7 @@ function selectNeighbor(
 /**
  * Registers Emacs-style motion keys on a SuggestModal/FuzzySuggestModal.
  *
- * Ctrl+F / Ctrl+B move the input cursor right/left (mirroring the arrow keys),
- * and Ctrl+N / Ctrl+P move the suggestion selection down/up.
+ * Ctrl+F / Ctrl+B move the input cursor right/left (mirroring the arrow keys).
  */
 export function registerEmacsMotionKeys(
     modal: SuggestModal<unknown>,
@@ -211,39 +240,6 @@ export function registerEmacsMotionKeys(
             inputEl.setSelectionRange(start, start);
         } else if (start > 0) {
             inputEl.setSelectionRange(start - 1, start - 1);
-        }
-        return false;
-    });
-
-    scope.register(['Ctrl'], 'N', (evt) => {
-        evt.preventDefault();
-        const chooser = getChooser(modal);
-        if (!chooser || typeof chooser.setSelectedItem !== 'function') {
-            return false;
-        }
-
-        const current = typeof chooser.selectedItem === 'number' ? chooser.selectedItem : 0;
-        const count = Array.isArray(chooser.values) ? chooser.values.length : 0;
-        const next = current + 1;
-
-        if (next >= 0 && next < count) {
-            setSelectedItemSafely(chooser, next);
-        }
-        return false;
-    });
-
-    scope.register(['Ctrl'], 'P', (evt) => {
-        evt.preventDefault();
-        const chooser = getChooser(modal);
-        if (!chooser || typeof chooser.setSelectedItem !== 'function') {
-            return false;
-        }
-
-        const current = typeof chooser.selectedItem === 'number' ? chooser.selectedItem : 0;
-        const previous = current - 1;
-
-        if (previous >= 0) {
-            setSelectedItemSafely(chooser, previous);
         }
         return false;
     });

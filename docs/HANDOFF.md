@@ -4,7 +4,53 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
-## 2026-11-12 - File Palette incremental suggestions beyond the first 100
+## 2026-11-13 - Commit shared suggestion navigation and consumers
+
+- Committed the commons suggestion paging, focus-trap preservation, and native-key consolidation changes on `commons-adoption`, along with four consumer updates: Next Tab Group `21058d1`, Saver `17f1b5f`, Property Porter `7cf2f2b`, and Multi Tab `6dfd8ca`. File Palette was committed separately as `9df7b4c`.
+- Validation passed: commons `npm run check` (350 tests), all ten configured consumer checks, Saver's full suite (1,074 tests) and bundle fingerprint verification, and Property Porter's full suite (286 tests). The verified Saver artifact is `C:/Users/scott/repos/obsidian-perplexity-saver/main.js`.
+- Nothing was pushed or tagged. All consumers remain in local commons mode and are not releasable until switched to a tagged commons dependency.
+
+## 2026-11-12 - Navigation consolidation integration verified
+
+- Committed the pre-refactor snapshots as requested: File Palette `ba7a7fc`, commons `fd28730`, and Page Color Prop `032d501`. At this handoff checkpoint the navigation refactor was still uncommitted on `commons-adoption`; see the 2026-11-13 entry for its later commits. Nothing was pushed or tagged.
+- Shared suggestion paging is opt-in and installed before open. Only PageUp/PageDown are overridden; native Home/End, arrows, Enter, and Ctrl+N/P remain inherited. The shared Emacs helper retains Ctrl+A/E/B/F and neighbor navigation; its redundant Ctrl+N/P registrations are gone. Next Tab Group and Property Porter regression expectations were updated without removing their required helper calls.
+- Saver removed its Ctrl+Home/End scope bindings and header interception. Plain Home/End focuses the first/last filtered timestamp without seeking or starting playback. Modified edge keys and IME composition are left alone. Video playback keys and editor navigation were not changed.
+- Final validation passed: commons check (350 tests); File Palette (175 tests); Saver (1,074 unit tests and 5 focused browser tests); Next Tab Group (387 tests and test typecheck); Property Porter (286 tests). `node scripts/consumers.mjs check all` passed for all ten consumers after the final shared-code change.
+- Live isolated Obsidian/CDP checks passed in the main window and an actual pop-out using 1,100 generated notes with mixed-height property rows plus the parent row. One PageDown moves 0 to 7 (386.6 px in a 395 px viewport), instead of the old correction moving 0 to 18. Repeated paging reaches index 1,100 in 184 presses with a fixed 68,001 px scroll range; instrumenting the inherited native page handler recorded zero calls. Native edge keys, arrows, Ctrl+N/P wrapping, nested F2 cancellation, and scope restoration also passed.
+- The child scope retains the exact parent focus-container reference. Programmatic outside-focus containment passed in the main window. In the pop-out it matched the native Quick Switcher, which also does not trap this programmatic focus attempt; no additional workaround was introduced. The CDP harness explicitly delivered the owner-window focus notification before opening a modal because selecting a DevTools target alone did not update Obsidian's active window.
+- Saver live main-window and pop-out checks used a programmatically prepared filtered transcript fixture and trusted keyboard events. Home/End focused the two matching rows; Ctrl+Home/End kept focus in search and moved its caret to 0/6. No media calls occurred.
+- SHA-256 comparison confirmed the live-tested File Palette and Saver bundles match the final repository artifacts. Other affected bundles were checked for retained Ctrl+A/E/B/F registrations and absent duplicate Ctrl+N/P registrations. All runtime artifacts below were freshly rebuilt.
+
+| Consumer | Verified repository artifact |
+|---|---|
+| Next Tab Group | `C:/Users/scott/repos/next-tab-group/main.js` |
+| Perplexity Saver | `C:/Users/scott/repos/obsidian-perplexity-saver/main.js` |
+| Property Porter | `C:/Users/scott/repos/obsidian-property-porter/main.js` |
+| File Palette | `C:/Users/scott/repos/obsidian-file-palette/main.js` |
+| Incremental Search | `C:/Users/scott/repos/obsidian-incremental-search/main.js` |
+| Visible Cursor | `C:/Users/scott/repos/obsidian-visible-cursor/main.js` |
+| Page Color Prop | `C:/Users/scott/repos/page-color-prop/main.js` |
+| Steady Links | `C:/Users/scott/repos/obsidian-steady-links/main.js` |
+| Multi Tab | `C:/Users/scott/repos/obsidian-multi-tab/main.js` |
+| Plugin Template | `C:/Users/scott/repos/obsidian-plugin-template/main.js` |
+
+- The isolated Obsidian process was stopped, its debug port closed, and its generated vault, profile, launcher, and harnesses removed. The user's running Obsidian instance, vault links, settings, and plugin data were not changed. Next: reload affected plugins to load their rebuilt bundles; review and commit the navigation changes when requested.
+
+## 2026-11-12 - Preserve native picker focus containment
+
+- The opt-in suggestion paging child scope now inherits the parent modal scope's exact native tab-focus container through a guarded adapter in `src/internals.ts`. This preserves Obsidian's focus trap because its keymap checks the current scope rather than walking parents; unsupported native shapes are ignored without throwing.
+- Regression tests failed on the previous child scope in both main and simulated pop-out documents, then passed with the adapter. Coverage includes missing/throwing native APIs, scope lifecycle and the boundary guardrail. Real Obsidian and pop-out validation remain coordinated separately.
+- Validation: commons `npm run check` passed (350 tests); File Palette `npm run build` and `npm run test:run` passed (175 tests). The updated focus-container fingerprint was verified in `C:/Users/scott/repos/obsidian-file-palette/main.js`.
+
+## 2026-11-12 - Stable full-list picker paging
+
+- File Palette renders the complete directory with `limit = 0`; there is no incremental batching, so its scrollbar and End key cover the full list. The incremental attempt described below is superseded.
+- `attachSuggestionPaging` opts a suggestion modal into geometric PageUp/PageDown using a child scope installed before open. It reads the selected row and cumulative row positions, and prevents the native page handler from running first. Plain Home/End, arrows, Enter and Ctrl+N/P remain native; unrelated Emacs caret and neighbor bindings remain available.
+- Removed redundant Ctrl+N/P registrations from `registerEmacsMotionKeys` while retaining its API and other bindings. Mixed-height, scrolling, inherited-key and simulated second-document regressions cover paging. Real Obsidian and real pop-out confirmation remain separate checks.
+- Validation: `npm run check` in commons passed (347 tests); File Palette `npm run build` and `npm run test:run` passed (174 tests). The geometry and PageUp/PageDown scope registrations were verified in the freshly rebuilt `C:/Users/scott/repos/obsidian-file-palette/main.js`. Full consumer checks and real Obsidian verification are being coordinated separately.
+- Commons and File Palette remain on `commons-adoption`; changes are uncommitted. No vault links, settings, commits, tags or pushes changed.
+
+## 2026-11-12 - File Palette incremental suggestions beyond the first 100 (superseded)
 
 - User reports PageDown/Home stop below a file in `lit\lit_notes`. The folder has
   1011 entries; with the parent row, sorted entry 98 (`Bogage25houseBillDeficit`)

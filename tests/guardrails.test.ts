@@ -56,6 +56,7 @@ describe('commons guardrails', () => {
             /\.hotkeyManager\b/,
             /\.commands\b/,
             /\.(getFoldInfo|applyFoldInfo)\b/,
+            /\.(tabFocusContainerEl|setTabFocusContainerEl)\b/,
             /\.getConfig\b/,
         ];
         const offenders = library

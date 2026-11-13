@@ -52,15 +52,13 @@ describe('registerEmacsMotionKeys', () => {
         document.body.innerHTML = '';
     });
 
-    it('registers Ctrl+F, Ctrl+B, Ctrl+N, Ctrl+P, Ctrl+A, and Ctrl+E', () => {
+    it('registers Ctrl+F, Ctrl+B, Ctrl+A, and Ctrl+E', () => {
         const { modal, scope } = createMockModal();
         registerEmacsMotionKeys(modal);
 
         const keys = scope.registrations.map((r) => r.key);
         expect(keys).toContain('F');
         expect(keys).toContain('B');
-        expect(keys).toContain('N');
-        expect(keys).toContain('P');
         expect(keys).toContain('A');
         expect(keys).toContain('E');
     });
@@ -159,44 +157,11 @@ describe('registerEmacsMotionKeys', () => {
         expect(inputEl.selectionEnd).toBe(1);
     });
 
-    it('moves the selection down with Ctrl+N', () => {
-        const { modal, chooser } = createMockModal();
-        chooser.selectedItem = 0;
+    it('leaves Ctrl+N and Ctrl+P to native suggestion navigation', () => {
+        const { modal, scope } = createMockModal();
         registerEmacsMotionKeys(modal);
-
-        triggerKey(modal.scope as unknown as MockScope, 'N');
-
-        expect(chooser.selectedItem).toBe(1);
-    });
-
-    it('moves the selection up with Ctrl+P', () => {
-        const { modal, chooser } = createMockModal();
-        chooser.selectedItem = 2;
-        registerEmacsMotionKeys(modal);
-
-        triggerKey(modal.scope as unknown as MockScope, 'P');
-
-        expect(chooser.selectedItem).toBe(1);
-    });
-
-    it('does not move the selection past the last suggestion', () => {
-        const { modal, chooser } = createMockModal();
-        chooser.selectedItem = 2;
-        registerEmacsMotionKeys(modal);
-
-        triggerKey(modal.scope as unknown as MockScope, 'N');
-
-        expect(chooser.selectedItem).toBe(2);
-    });
-
-    it('does not move the selection before the first suggestion', () => {
-        const { modal, chooser } = createMockModal();
-        chooser.selectedItem = 0;
-        registerEmacsMotionKeys(modal);
-
-        triggerKey(modal.scope as unknown as MockScope, 'P');
-
-        expect(chooser.selectedItem).toBe(0);
+        expect(scope.registrations.map((r) => r.key)).not.toContain('N');
+        expect(scope.registrations.map((r) => r.key)).not.toContain('P');
     });
 
     describe('left/right neighbor navigation', () => {
@@ -270,8 +235,7 @@ describe('registerEmacsMotionKeys', () => {
         inputEl.setSelectionRange(0, 0);
         registerEmacsMotionKeys(modal);
 
-        expect(() => triggerKey(modal.scope as unknown as MockScope, 'N')).not.toThrow();
-        expect(() => triggerKey(modal.scope as unknown as MockScope, 'P')).not.toThrow();
+        expect(() => triggerKey(modal.scope as unknown as MockScope, 'B')).not.toThrow();
         expect(inputEl.selectionStart).toBe(0);
     });
 });
