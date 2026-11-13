@@ -6,6 +6,9 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Saver has an opt-in, reversible Jev transcript sentence/paragraph experiment with note-owned offline probability caches (2026-11-13).
+  - Saver-only implementation `4cb0849`, integrated from `experiment/jev-transcript-boundaries` into `commons-adoption`, with viewport-anchor follow-up `590f7e3`; no commons source/API changes or publication. Explicit consent and native secret storage, bounded per-word classification, per-batch persistence/resume and source fingerprint invalidation. Existing panel adds punctuation/Jev sentence and original/Jev paragraph comparison with preserved source position and offline thresholds. Saver production build/1,109 units/six focused Chromium tests, commons check/350 tests and fresh artifact fingerprints pass. No live model-quality or actual Obsidian/pop-out result yet; disable to abandon without changing captions, and record a trial verdict in the note.
+
 - [x] Consolidate newer non-automation consumer work onto commons-adoption and require branch-aware completion (2026-11-10).
   - Audit commons plus all ten consumers. Fast-forward/push Property Porter conflict-ui (12 commits, plus one unpublished adoption commit) and Visible Cursor adaptive outline (2 commits), then safely delete those topics locally/remotely. Create adoption in commons and template; preserve main/master and exclude CI/dependency automation. PLAN D4 previously allowed main/risk branches and completion lacked integration ancestry checks. AGENTS now requires adoption preflight, explicit push destination and merge-back before topic completion. Property Porter build/290 units, Visible Cursor build/175 units/27 Chromium tests, commons check/345 tests and both live bundle fingerprints pass. All original checkouts left on adoption; see HANDOFF for per-repository audit and limitations.
 
