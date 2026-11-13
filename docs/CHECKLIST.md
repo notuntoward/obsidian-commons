@@ -6,6 +6,9 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [ ] Identify and reproduce Saver's reported hard Properties freeze (2026-11-13).
+  - Preserved/pushed experiments (Saver `372b654`, commons `b1c95d1`), then removed Jev code as `19e90d9` on Saver's authorized `experiment/transcript-properties-freeze`. Existing-cache display and fresh timing runs with/without retained Jev data all stayed responsive; isolated native Properties also did not hang. Tested pre-attached heartbeat/stack watcher captured a synthetic loop but no real freeze. Saver build/1,107 units/six Chromium tests/artifact verification pass. Root cause remains unproven; experimental cleanup is committed but not integrated or published.
+
 - [x] Saver uses native YouTube word offsets first, with caption-bounded WhisperX only for missing internal timing and note-owned offline caches (2026-11-13).
   - Supersedes broad-window acoustic localization. Live full GARCH lecture: 11,327/11,328 native word starts, 1,902 exact caption anchors, zero caption-boundary violations, and one 1.84-second fallback interval; one uncertain word remains flagged. Version-2 caches invalidate old broad results; **Time words**, **Word-timed sentences** and **Compare** retain the original text and interface. Saver build/1,121 units/five Python/six Chromium tests, commons check/350 tests, real-output TypeScript cache validation/578 sentence rows and fresh artifact fingerprint pass. Actual Obsidian/listening/persistence checks remain manual; no commons source/API changes or publication, both repositories on `commons-adoption`.
 
