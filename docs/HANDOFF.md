@@ -4,6 +4,20 @@ Newest entry first. Every session adds one entry before it stops: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
 new session by reading the top entries.
 
+## 2026-11-14 - Commit one-action media cleanup
+
+- At the user's request, committed Saver's validated direct-close command, both More-menu entries, closed-note preservation, regressions and documentation as `eba6ac4d6c29cdc2d8eb0cdfdc45891766553766` on the original `commons-adoption` checkout. Saver's tree is clean; this supersedes the uncommitted status below. No push was requested or performed.
+- Source remains unchanged from the completed production build, 1,246 Saver unit tests, Chromium narrow-toolbar check and commons full check/350 tests. The verified root `C:/Users/scott/repos/obsidian-perplexity-saver/main.js` remains the build at `2026-11-14T17:15:59.430Z`; no rebuild was needed for committing. Existing identities and hooks were preserved.
+- Commons contains only the tracking updates and this commit checkpoint following `2ade54e`, committed under the same authorization. Both original checkouts remain on `commons-adoption`; no tags, releases, dependencies, user-data or vault-link changes. Reload Saver for actual Obsidian/pop-out confirmation.
+
+## 2026-11-14 - Close Saver's player and transcript together without reopening a closed note
+
+- Added **Video: close player and transcript** (`video-close-media`) to Saver's command palette/hotkey settings and **Close player and transcript** to both existing More menus. No new toolbar buttons or shortcuts assigned. Menu actions capture their own note path instead of using whichever pane becomes active. The existing transcript X still closes only that pane; independent note closure remains unchanged.
+- Reuse Saver's existing Note-only workspace cleanup, including commons leaf/window helpers, stopping background playback, preserving bookmarks, closing associated media across windows and focusing an open note. The user explicitly chose to leave an already-closed note closed: only the new close action suppresses note reopening; the workspace picker's existing behavior is unchanged. Other notes' media and the default workspace layout are untouched. Commons source/API is unchanged.
+- Failing-first tests cover command registration, invocation from note/video/transcript, preserving note/progress/unrelated player/defaults, both More menus in main/second-document stand-ins and cleanup with no open note. Saver production lint/typecheck/bundle and all **1,246 unit tests**, commons full check/**350 tests**, and the existing actual-view Chromium 240/320/700px toolbar check pass. Diff checks pass.
+- Verified fresh root `C:/Users/scott/repos/obsidian-perplexity-saver/main.js`, mtime `2026-11-14T17:15:59.430Z`, after build start `2026-11-14T17:15:27.126Z`, containing **Close player and transcript**. Saver changes follow published `cf0c121`; commons tracking changes follow published `2ade54e`. Both original checkouts remain on `commons-adoption`, with this new task uncommitted/unpushed. No dependency installs, other consumer rebuilds, tags, releases, settings/note writes or vault-link changes.
+- Next: reload Saver and use either More menu or assign the new command a hotkey; real Obsidian/focused-pop-out closure remains manual. No helper processes remain.
+
 ## 2026-11-14 - Commit and publish transcript repair and explicit video resumption
 
 - At the user's request, committed all pending Saver changes as `cf0c121439aa0f17eb87befc06dfc5b9a9cdc19e` directly on the original checkout's `commons-adoption`, then pushed the explicit branch to `origin/commons-adoption`. Remote verification matches that exact tip and Saver's tree is clean. This supersedes the uncommitted/unpushed status in the three entries below.

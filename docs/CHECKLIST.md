@@ -6,6 +6,11 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Offer one-action Saver media cleanup while keeping a closed literature note closed (2026-11-14).
+  - Add **Video: close player and transcript** to the command palette/hotkeys and both existing More menus; reuse Note-only cleanup without reopening a missing note. Preserve progress, unrelated media, defaults and the transcript X's single-pane behavior. Failing-first command/main/second-document/closed-note regressions, Saver production build/1,246 units, commons check/350 tests and Chromium narrow-toolbar fit pass. Fresh root artifact verified (mtime `2026-11-14T17:15:59.430Z`). Both original repositories remain on `commons-adoption`, this follow-up uncommitted/unpushed; commons source/API unchanged. Reload Saver for real Obsidian/pop-out confirmation.
+
+Commit checkpoint (2026-11-14): Saver's one-action media cleanup is committed as `eba6ac4` on `commons-adoption`, superseding its uncommitted status above. No push; commons has tracking-document changes only. Existing validation and artifact verification remain valid for unchanged source.
+
 - [x] Make Saver's saved video resumption explicit through the existing Play control (2026-11-14).
   - Reopen paused at zero; temporary **Play...** opens native **Resume at … / Start from beginning**, then returns to icon-only playback. Picture/Space/K/attached transcript Play share the choice; timestamp/timeline navigation overrides it. Keep unchosen bookmarks on closure/workspace bookkeeping and preserve live audio/video handoffs. Failing-first main/second-document/bookmark/retargeting tests, Saver production build/1,240 units, commons check/350 tests and actual-view Chromium 240/320/700px fit pass. Fresh root fingerprint verified (mtime `2026-11-14T09:23:20.338Z`). Both original checkouts stay on `commons-adoption`, uncommitted/unpushed; no commons source/API or user-data changes. Reload Saver; actual Obsidian/focused-pop-out playback remains manual.
 
