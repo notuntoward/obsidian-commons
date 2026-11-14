@@ -1,6 +1,10 @@
 export type { LeafLocation, NavigationModel, Recency, TabEntry, TabGroup, WindowEntry } from './types';
 export { LeafRecency, NO_RECENCY } from './recency';
 export {
+    capturePaneArrangement, restorePaneArrangement, isPaneArrangement, paneArrangementKeys,
+    type PaneArrangement, type PaneTree,
+} from './pane-layout';
+export {
     buildNavigationModel,
     buildTabEntries,
     buildTabGroups,

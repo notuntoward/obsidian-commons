@@ -99,6 +99,104 @@ interface WorkspaceInternal {
 const leafOf = (leaf: unknown): LeafInternal | undefined => (leaf ?? undefined) as LeafInternal | undefined;
 const workspaceOf = (app: App): WorkspaceInternal => app.workspace as unknown as WorkspaceInternal;
 
+interface SizedPane {
+    parent?: SizedPane | null;
+    direction?: 'horizontal' | 'vertical';
+    children?: SizedPane[];
+    containerEl?: HTMLElement;
+    setDimension?: (percent: number) => void;
+    setSize?: (pixels: number) => void;
+    size?: number;
+}
+
+/** Native 1.15 splits store percentage dimensions; sidedocks store pixel widths. */
+export function readPaneSplit(item: WorkspaceParent): {
+    direction: 'horizontal' | 'vertical';
+    branches: Array<{ item: WorkspaceParent; weight: number }>;
+} | null {
+    try {
+        const pane = item as WorkspaceParent & SizedPane;
+        if (!pane.direction || !Array.isArray(pane.children)) return null;
+        const direction = pane.direction;
+        const children = pane.children.map(child => {
+            const rect = child.containerEl?.getBoundingClientRect();
+            const weight = direction === 'vertical' ? rect?.width : rect?.height;
+            return { item: child as WorkspaceParent, weight: weight ?? 0 };
+        });
+        if (children.some(child => !Number.isFinite(child.weight) || child.weight <= 0)) return null;
+        return { direction, branches: children };
+    } catch (error) {
+        console.error('commons/workspace: could not read pane dimensions', error);
+        return null;
+    }
+}
+
+export function restorePaneWeights(branches: WorkspaceLeaf[], weights: number[]): void {
+    try {
+        const ancestors = (leaf: WorkspaceLeaf): WorkspaceParent[] => {
+            const result: WorkspaceParent[] = [];
+            let item: WorkspaceParent | null = leaf.parent;
+            while (item && !result.includes(item)) {
+                result.push(item);
+                item = item.parent;
+            }
+            return result;
+        };
+        const paths = branches.map(ancestors);
+        const common = paths[0]?.find(item => paths.every(path => path.includes(item)));
+        if (!common) throw new Error('Restored panes have no common split.');
+        const pane = common as WorkspaceParent & SizedPane;
+        const children = pane.children;
+        if (!children || !pane.direction) throw new Error('Native split dimensions are unavailable.');
+        const targets = paths.map(path => path[path.indexOf(common) - 1] as WorkspaceParent & SizedPane);
+        if (new Set(targets).size !== targets.length || targets.some(target => !target || typeof target.setDimension !== 'function')) {
+            throw new Error('Restored pane branches do not match the saved split.');
+        }
+        const sizes = children.map(child => {
+            const rect = child.containerEl?.getBoundingClientRect();
+            return (pane.direction === 'vertical' ? rect?.width : rect?.height) ?? 0;
+        });
+        const total = sizes.reduce((sum, size) => sum + size, 0);
+        const selected = children.reduce((sum, child, index) => sum + (targets.includes(child as WorkspaceParent & SizedPane) ? sizes[index] : 0), 0);
+        const sum = weights.reduce((a, b) => a + b, 0);
+        // New split nodes can be unmeasured until the next frame. With no unrelated
+        // siblings, percentages are still exact and do not need a DOM measurement.
+        if (children.length !== targets.length && (!total || !selected)) throw new Error('Split geometry is not measurable yet.');
+        const available = children.length === targets.length ? 100 : selected / total * 100;
+        children.forEach((child, index) => {
+            if (!targets.includes(child as WorkspaceParent & SizedPane)) {
+                if (typeof child.setDimension !== 'function') throw new Error('Native pane sizing is unavailable.');
+                child.setDimension(sizes[index] / total * 100);
+            }
+        });
+        targets.forEach((target, index) => target.setDimension!(available * weights[index] / sum));
+    } catch (error) {
+        console.error('commons/workspace: could not restore pane dimensions', error);
+        throw error;
+    }
+}
+
+export function readSidebarWidth(app: App, side: 'left' | 'right'): number | null {
+    try {
+        const pane = (side === 'left' ? workspaceOf(app).leftSplit : workspaceOf(app).rightSplit) as SizedPane | undefined;
+        return typeof pane?.size === 'number' && pane.size > 0 ? pane.size : null;
+    } catch (error) {
+        console.error('commons/workspace: could not read sidebar width', error);
+        return null;
+    }
+}
+
+export function restoreSidebarWidth(app: App, side: 'left' | 'right', width: number): void {
+    try {
+        const pane = (side === 'left' ? workspaceOf(app).leftSplit : workspaceOf(app).rightSplit) as SizedPane | undefined;
+        if (typeof pane?.setSize !== 'function') throw new Error('Native sidebar sizing is unavailable.');
+        pane.setSize(width);
+    } catch (error) {
+        console.error('commons/workspace: could not restore sidebar width', error);
+        throw error;
+    }
+}
+
 /** Native label for the first effective command shortcut; '' if unassigned or unavailable. */
 export function getCommandHotkeyLabel(app: App, commandId: string): string {
     try {

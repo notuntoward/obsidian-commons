@@ -58,6 +58,7 @@ describe('commons guardrails', () => {
             /\.(getFoldInfo|applyFoldInfo)\b/,
             /\.(tabFocusContainerEl|setTabFocusContainerEl)\b/,
             /\.getConfig\b/,
+            /\.(setDimension|setSize)\b/,
         ];
         const offenders = library
             .filter((f) => f.rel !== 'internals.ts')

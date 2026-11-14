@@ -40,6 +40,18 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 `src/internals.ts` is **the only file allowed to read undocumented Obsidian
 structure**. `tests/guardrails.test.ts` enforces that.
 
+`capturePaneArrangement(app, panes)` and `restorePaneArrangement(app, snapshot,
+anchorKey, anchor, initialize)` from `commons/workspace` remember and recreate
+only named session panes around an existing anchor. Snapshots contain nested
+split directions/proportions, sidebar widths and separate pop-out bounds, not
+file paths or unrelated workspace state. Restoration uses public split/pop-out
+creation and a consumer callback to initialize views. Native `setDimension(percent)`
+and sidedock `setSize(pixels)` are verified against installed Obsidian 1.15 and
+isolated in `internals.ts`. Unrelated sibling space is preserved; initialization
+failures detach only newly created leaves. Consumers own persistence, first-use
+defaults, reopening policy and unavailable-content feedback. No whole-layout or
+workspace persistence API is called.
+
 `attachSuggestionPaging(modal)` installs a child scope before opening the modal,
 leaving native keys in its parent while replacing only PageUp/PageDown. The guarded
 adapter in `internals.ts` copies the parent's native tab-focus container to the

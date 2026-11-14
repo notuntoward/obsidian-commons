@@ -6,6 +6,9 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Restore Saver viewing sessions from timestamp links, including their pane combination and geometry (2026-11-14).
+  - Add targeted `capturePaneArrangement`/`restorePaneArrangement` in commons, with native percentage/sidebar adapters confined to internals; preserve unrelated sibling space and use public split/pop-out creation. Saver remembers the last full configuration per note/video, uses its initial default only without a saved session, and retains existing open arrangements. Clarify picker/settings/docs, keep command IDs, preserve explicit timestamp playback and transcript-only audio without repurposing another note's player. Saver full build/1,257 units, commons full check/356 tests and fresh root fingerprints pass. Both original checkouts remain on `commons-adoption`; Saver is committed and pushed as `4a9627b`, and commons source/tracking changes are included in this companion commit under the same commit/push request. Reload Saver for actual Obsidian/pop-out geometry confirmation. Already-closed pre-update sessions have no recoverable geometry.
+
 - [x] Offer one-action Saver media cleanup while keeping a closed literature note closed (2026-11-14).
   - Add **Video: close player and transcript** to the command palette/hotkeys and both existing More menus; reuse Note-only cleanup without reopening a missing note. Preserve progress, unrelated media, defaults and the transcript X's single-pane behavior. Failing-first command/main/second-document/closed-note regressions, Saver production build/1,246 units, commons check/350 tests and Chromium narrow-toolbar fit pass. Fresh root artifact verified (mtime `2026-11-14T17:15:59.430Z`). Both original repositories remain on `commons-adoption`, this follow-up uncommitted/unpushed; commons source/API unchanged. Reload Saver for real Obsidian/pop-out confirmation.
 
