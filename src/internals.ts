@@ -12,6 +12,26 @@
  */
 import type { App, Command, MarkdownSubView, MarkdownView, Scope, WorkspaceLeaf, WorkspaceParent } from 'obsidian';
 
+/** A view type, undefined for an unregistered extension, or null when the registry is unavailable (logged). */
+export function getRegisteredViewType(app: App, extension: string): string | undefined | null {
+    try {
+        const registry = (app as App & {
+            viewRegistry?: { getTypeByExtension?: (extension: string) => unknown };
+        }).viewRegistry;
+        if (typeof registry?.getTypeByExtension !== 'function') {
+            throw new Error('File type registry is unavailable.');
+        }
+        const type = registry.getTypeByExtension(extension.toLowerCase());
+        if (type !== undefined && (typeof type !== 'string' || type.length === 0)) {
+            throw new Error('Unexpected file type registry result.');
+        }
+        return type;
+    } catch (error) {
+        console.error('commons/workspace: could not read file type registry', error);
+        return null;
+    }
+}
+
 export function inheritScopeFocusTrap(parent: Scope, child: Scope): void {
     try {
         const container = (parent as Scope & { tabFocusContainerEl?: HTMLElement | null }).tabFocusContainerEl;

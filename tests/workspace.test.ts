@@ -11,6 +11,7 @@ import {
     getEditorLeafLocations,
     getLeafFileKey,
     getMainWindow,
+    getRegisteredViewType,
     getWindowContainerEl,
     getWindowForLeaf,
     isLeafAttached,
@@ -27,6 +28,54 @@ import { forEachWindow, setTimeoutIn, ownerWindow } from '../src/windows';
 
 const asApp = (fw: FakeWorkspace) => fw.app as unknown as App;
 const asLeaf = (leaf: unknown) => leaf as WorkspaceLeaf;
+
+describe('file type registry', () => {
+    it('uses the live registry with normalized extensions and preserves its receiver', () => {
+        const fw = createFakeWorkspace();
+        const registry = {
+            type: 'markdown',
+            getTypeByExtension: vi.fn(function (this: { type: string }, extension: string) {
+                return extension === 'md' ? this.type : undefined;
+            }),
+        };
+        Object.assign(fw.app, { viewRegistry: registry });
+        expect(getRegisteredViewType(asApp(fw), 'MD')).toBe('markdown');
+        expect(getRegisteredViewType(asApp(fw), 'css')).toBeUndefined();
+        registry.type = 'replacement';
+        expect(getRegisteredViewType(asApp(fw), 'md')).toBe('replacement');
+        expect(registry.getTypeByExtension).toHaveBeenCalledWith('md');
+    });
+
+    it.each([
+        undefined,
+        {},
+        { getTypeByExtension: () => { throw new Error('registry changed'); } },
+        { getTypeByExtension: () => 42 },
+        { getTypeByExtension: () => '' },
+    ])('reports an unavailable or incompatible registry instead of an unregistered type: %s', (registry) => {
+        const fw = createFakeWorkspace();
+        Object.assign(fw.app, { viewRegistry: registry });
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            expect(getRegisteredViewType(asApp(fw), 'css')).toBeNull();
+            expect(log).toHaveBeenCalled();
+        } finally {
+            log.mockRestore();
+        }
+    });
+
+    it('survives a throwing registry getter', () => {
+        const fw = createFakeWorkspace();
+        Object.defineProperty(fw.app, 'viewRegistry', { get: () => { throw new Error('unavailable'); } });
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            expect(getRegisteredViewType(asApp(fw), 'css')).toBeNull();
+            expect(log).toHaveBeenCalled();
+        } finally {
+            log.mockRestore();
+        }
+    });
+});
 
 describe('window resolution', () => {
     let fw: FakeWorkspace;

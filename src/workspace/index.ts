@@ -39,6 +39,7 @@ export {
     getLeafFileKey,
     getLeafId,
     getMainWindow,
+    getRegisteredViewType,
     getTabHeaderEl,
     getWindowContainerEl,
     getWindowForContainer,

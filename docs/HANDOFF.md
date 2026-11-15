@@ -4,6 +4,14 @@ Newest entry first. Material commons/adoption work adds one entry: what was done
 decisions, surprises, the exact next step, and anything the user must do. Start a
 source/adoption session by reading only relevant top entries.
 
+## 2026-11-15 - Centralize File Palette's file-type registry adapter
+
+- Move the undocumented `app.viewRegistry.getTypeByExtension(extension)` access out of File Palette into `src/internals.ts`, exported as `getRegisteredViewType` through `commons/workspace`. Normalize extension case, retain the native receiver, query the live registry on every call, and guard missing/throwing/malformed APIs. Return `undefined` only for an unregistered extension; return `null` with an error log for unavailable/incompatible registry access.
+- File Palette now imports the adapter and retains its explicit user-visible unavailable-registry error rather than misclassifying files as unsupported. Its listing, hidden-path ribbon, read-only view, text decoding, settings and file-opening policy remain plugin-owned. No dependency or public-API removals, new module, tags or releases.
+- Seven commons registry cases failed before implementation, then passed. Extend the private-structure guardrail to forbid `.viewRegistry` outside `internals.ts`. The consumer adoption test verifies delegation and that an unavailable registry does not open a new leaf.
+- Validation: `npm run check` passed in the original commons checkout (lint/typecheck/368 tests); File Palette `npm run test:run` passed (186 tests); `node scripts/consumers.mjs check obsidian-file-palette` passed its production lint/typecheck/bundle. Verified `C:\Users\scott\repos\obsidian-file-palette\main.js`, build start `1794770814840` ms, mtime `1794770826278.321` ms, containing `commons/workspace: could not read file type registry`.
+- Both original checkouts remain on `commons-adoption`; the user authorized committing and pushing the companion commons/consumer changes, including File Palette's earlier unpushed viewer/startup commit `948b58f`. No other consumer was rebuilt because this is an additive adapter used only by File Palette. Next: reload File Palette and smoke-test normal Markdown and read-only CSS/JSON opening in Obsidian; no behavior change is intended.
+
 ## 2026-11-15 - Make the instruction hierarchy task-scoped
 
 - Compact chezmoi's canonical global workflow; cache exact instruction text and validation for unchanged inputs, scope referenced guides, and eliminate duplicate composite checks/rebundles.

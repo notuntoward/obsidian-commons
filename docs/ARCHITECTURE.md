@@ -38,6 +38,13 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 | `commons/os` | `raiseWindow`, `captureElementImage` (on-screen PNG capture, including cross-origin iframes) | desktop only; isolated so consumers that do not import it never bundle it |
 | `commons/color` | `getFilePageColor`, `applyFilePageColor`, `clearFilePageColor` | page-color lookup/styling is implemented; general parsing, contrast and picker helpers remain phase 4 work |
 
+`commons/workspace` also exports `getRegisteredViewType(app, extension)` for
+Obsidian's live file-type registry. It returns the registered view type,
+`undefined` for an unregistered extension, or `null` with an error log if the
+private registry is unavailable or incompatible. Only `internals.ts` accesses
+the registry. Consumers retain file-opening policy, text reading/viewing,
+settings and hidden-path presentation.
+
 `commons/flash` owns the fading overlay, owner-window cleanup and shared controls:
 left/right/centered modes, 200-1500 ms duration (default 1000 ms), and 4-30
 character width (default 15). Consumers supply coordinates, CSS color and

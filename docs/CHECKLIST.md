@@ -6,6 +6,9 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Centralize File Palette's native file-type registry lookup (2026-11-15).
+  - Export `getRegisteredViewType(app, extension)` from `commons/workspace`; only `internals.ts` accesses `app.viewRegistry`. Preserve live, case-normalized lookup and distinguish unregistered extensions (`undefined`) from unavailable/incompatible registries (`null`, logged). File Palette adopts the adapter while retaining hidden-file listing, opening policy, read-only rendering and path styling. Seven failing-first registry cases and an expanded private-API guardrail pass; commons check/368 tests, File Palette 186 tests, configured consumer production build and fresh adapter fingerprint pass. No dependencies, tags or other consumers changed; included in companion commits on `commons-adoption` under the user's commit-and-push authorization.
+
 - [x] Make the global/commons/consumer/template instruction hierarchy task-scoped (2026-11-15).
   - Cache exact instructions and unchanged validation; conditionally load detailed regression guides, keep short safety indexes, and give docs/publication-only work text checks instead of application/consumer builds. Keep branch, identity, literal-message, hooks and remote-tip safeguards. Source/API changes still check affected consumers once. See the newest HANDOFF entry.
 
