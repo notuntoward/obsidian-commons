@@ -6,6 +6,9 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Make the global/commons/consumer/template instruction hierarchy task-scoped (2026-11-15).
+  - Cache exact instructions and unchanged validation; conditionally load detailed regression guides, keep short safety indexes, and give docs/publication-only work text checks instead of application/consumer builds. Keep branch, identity, literal-message, hooks and remote-tip safeguards. Source/API changes still check affected consumers once. See the newest HANDOFF entry.
+
 - [x] Complete Saver's unfocused adjusted-target marker and explicit clipboard fallback; freeze screenshot playback identity/time across asynchronous capture (2026-11-14).
   - The native CodeMirror marker uses the insertion resolver and pending capture anchor without editing Markdown, moving the cursor or scrolling/unfolding the note. Missing, Reading, read-only and ambiguous editors copy instead with explanatory feedback; saved images are preserved if the target disappears. Capture links/filenames retain the frame's video/time, never transcript selection or later playback. Report post-edit errors without copying a potential duplicate. Current validation: commons check/361 tests; both consumer production builds; Saver 1,350 units and targeted Chromium marker/focus/240/320/700px toolbar check; Visible Cursor 163 units and all 27 browser tests. Both fresh root bundles verified. READMEs and active commons API/migration/workflow docs match the code; see the newest HANDOFF entry for artifact paths and remaining real-Obsidian checks. This completed follow-up supersedes the earlier insertion phases' uncommitted status when their companion commits are published.
 

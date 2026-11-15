@@ -1,8 +1,16 @@
 # Handoff log
 
-Newest entry first. Every session adds one entry before it stops: what was done,
+Newest entry first. Material commons/adoption work adds one entry: what was done,
 decisions, surprises, the exact next step, and anything the user must do. Start a
-new session by reading the top entries.
+source/adoption session by reading only relevant top entries.
+
+## 2026-11-15 - Make the instruction hierarchy task-scoped
+
+- Compact chezmoi's canonical global workflow; cache exact instruction text and validation for unchanged inputs, scope referenced guides, and eliminate duplicate composite checks/rebundles.
+- Give commons, every inventoried local consumer and both plugin templates a docs/publication-only fast path. Retain branch/identity/message/hooks, remote verification, source regressions and affected-consumer checks. Dependency-free junction edits need no install.
+- Move Next Tab Group, Incremental Search, Visible Cursor and Steady Links' detailed regression sections into conditionally read guides, retaining short always-loaded safety indexes. Preserve the detailed behavior rules; replace Next Tab Group's unconditional ten-patch history read with a bounded lookup only when current code/tests leave a question unanswered. Keep templates usable without personal rules.
+- Validation for this instruction-only task is diff/text/link/guide-preservation checking, existing changed-Markdown formatting and chezmoi render parity. No application checks, browser suites, package installs or consumer rebuilds are warranted; runtime code/artifacts are unchanged.
+- Publication is authorized for all affected original repositories on their existing branches; no tags, releases, checkout/vault-link changes or history rewrites. New Kilo/Delta/Gemini/Copilot sessions are required to load rendered global rules.
 
 ## 2026-11-14 - Complete insertion safety, shared flash and publication documentation
 

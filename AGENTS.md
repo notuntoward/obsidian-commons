@@ -2,12 +2,30 @@
 
 Shared library for the Notuntoward Obsidian plugins (package name `commons`).
 Source-only: each plugin's esbuild links it into its own `main.js`.
-Read this file, then `docs/HANDOFF.md` (newest entry first), then
-`docs/CHECKLIST.md`. The plan is `docs/PLAN.md`; the design is
-`docs/ARCHITECTURE.md`; migrating a plugin is `docs/MIGRATING.md`; known per-plugin
-bugs are `docs/PLUGIN-FINDINGS.md`. The global rule "Obsidian shared library
+Read this file once per checkout/task. For source/adoption work, read only the
+relevant newest `docs/HANDOFF.md` entries and `docs/CHECKLIST.md` items.
+Consult `docs/PLAN.md` for decisions/releases, `docs/ARCHITECTURE.md` for design,
+`docs/MIGRATING.md` for migration and `docs/PLUGIN-FINDINGS.md` for the affected
+plugin's known bugs; these are conditional references, not a recursive reading list.
+The global rule "Obsidian shared library
 (`commons`)" in `~/.config/kilo/AGENTS.md` describes the cross-repo workflow; this
 file adds only what is specific to working inside this repository.
+
+## Task scope and validation
+
+- Docs/instructions-only: review text, links and diff; run declared documentation
+  checks if relevant. No application tests/builds, installs or consumer sweeps.
+- Publication-only: reuse recorded green checks/artifacts for unchanged source,
+  dependencies/build inputs and linked commons code; validate unchecked pending
+  source once. Report reuse honestly.
+- Source/API changes: targeted tests during iteration, `npm run check` once after
+  the last relevant edit, and each affected consumer's configured check once.
+  Reuse included lint/type/test/build steps; verify the resulting bundle rather
+  than rebundling. Install only for changed dependencies or proven missing tools.
+- Cache exact instructions and verified checkout identity; restore only missing
+  or changed sections after compaction. Batch independent reads/probes, but retain
+  fresh branch/identity/message checks before commit/push and final remote verification.
+  The source/adoption loops below do not apply to docs/publication-only tasks.
 
 ## Your job here
 
@@ -20,13 +38,13 @@ GitHub repo public, or dropping a supported Obsidian version).
 
 ## Commands
 
-- `npm run check` = eslint + `tsc --noEmit` + vitest. Must be green before you stop.
+- `npm run check` = eslint + `tsc --noEmit` + vitest; final gate for source/API changes.
 - `npm test` / `npm run test:watch`, `npm run lint`, `npm run typecheck`.
 - `node scripts/consumers.mjs status | use-local <name|all> | use-tag <name|all> <tag> | check <name|all>`
 - Use `npm install` (never `npm ci`) locally; `npm ci` can fail with EPERM on Windows
   when antivirus holds `esbuild.exe`. CI uses `npm ci`.
 - Line endings: LF everywhere (`.gitattributes`, `core.autocrlf=input` set locally).
-  Kilo's file tools may write CRLF on Windows; normalize before committing.
+  Git normalizes per policy; replacement warnings are informational, not failures.
 
 ## Required working branch
 
@@ -34,8 +52,8 @@ During commons adoption, `commons-adoption` is the integration and working branc
 for this library AND every repository in `scripts/consumers.json`. This overrides
 older guidance to use `main` or a short-lived feature branch.
 
-- Before editing, testing, building or committing in any of these repositories,
-  print its Git root and `git branch --show-current`. Require
+- On first use of each checkout/task, print its cwd, Git root and branch. Cache
+  that identity until a context/checkout change; recheck before commit/push. Require
   `commons-adoption`; never infer the branch from a clean tree, the workspace
   name, the vault link or a previous session.
 - If another branch is checked out, inspect its status and compare both local
@@ -47,7 +65,7 @@ older guidance to use `main` or a short-lived feature branch.
   creating it from an explicitly identified base.
 - Work directly on `commons-adoption` unless the user explicitly authorizes a
   topic branch. Before declaring authorized topic work complete, merge it into
-  `commons-adoption`, run the affected repository's full checks there, and leave
+  `commons-adoption`, run the checks for changed inputs there, and leave
   the original vault-linked checkout on `commons-adoption`. A successful build
   on a topic branch is not integration.
 - Before committing and again before pushing, recheck the branch. Push the
@@ -70,12 +88,12 @@ older guidance to use `main` or a short-lived feature branch.
 
 ## Consumer discovery
 
-Start consumer discovery by reading `scripts/consumers.json`. It is the source of
+When consumer discovery is required, read `scripts/consumers.json` once. It is the source of
 truth for which plugins consume commons and their configured paths and checks.
 Do not use `scripts/consumers.mjs` as the consumer inventory or as the first step
 in understanding a consumer task. It is an operational utility with `status`,
 `use-local`, `use-tag`, and `check` commands. Once the inventory identifies the
-target, inspect the script when its behavior matters to the operation you plan
+target, inspect only the script sections governing the operation you plan
 to run; use `status` to check live dependency/repository state, dependency
 switching commands to change modes, and `check` to run configured consumer
 checks.
@@ -114,10 +132,12 @@ checks.
 
 ## Changing the library (the loop)
 
+For source/API changes, not documentation or publication alone:
+
 1. Write or update the test first (it must fail), then the code.
-2. `npm run check`.
+2. `npm run check` once after the last relevant source edit.
 3. In each affected consumer: `node scripts/consumers.mjs check <name>` (consumers
-   in local mode see the change at once through their junction).
+   in local mode see the change at once through their junction; no reinstall).
 4. Update `docs/CHECKLIST.md` and add a `docs/HANDOFF.md` entry (newest first).
 5. Commit following the global commit-message rule (message file, `git commit -F`,
    no hook bypass). Tag only per `docs/PLAN.md` "Releasing".

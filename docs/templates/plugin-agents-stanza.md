@@ -1,10 +1,16 @@
 ## Shared library: commons
 
-This plugin uses `commons` (repo `obsidian-commons`, normally `C:\Users\scott\repos\obsidian-commons`).
-Window, tab group, tab, pop-out, window-focus and modal-chooser logic (and later color
-logic) comes from `commons/*`. Never reimplement it here and never read Obsidian's
-undocumented fields (`leaf.detached`, `container.win`, `rootSplit`, `tabHeaderEl`,
-`chooser.setSelectedItem`, ...) in this plugin. If commons lacks something or is wrong,
-change commons and tell the user: see the global rule "Obsidian shared library" and
-`obsidian-commons/AGENTS.md`. Rules that moved to commons are enforced by its guardrail
-tests; the rules below are the plugin-specific ones that remain.
+Use commons for workspace/window/tab/focus, per-window timers/clipboard, modal,
+search, geometry, page-color and line-flash helpers; never duplicate its
+undocumented Obsidian adapters in plugin code. For an owned-area change, consult
+installed exports and relevant commons guide sections; fix the library with a
+regression test if needed, never a local copy.
+
+Cache exact instructions once per checkout/task; restore only missing/changed
+sections after compaction. Read references conditionally, not recursively.
+Docs/instructions-only work uses text/link/format checks, not application builds,
+browser suites, installs or consumer sweeps. Publication reuses checks/artifacts
+for unchanged source, dependencies/build inputs and linked commons source.
+Code changes still require affected final checks once; reuse composite steps and
+verify their output rather than rebundling. Keep fresh Git branch/identity/message,
+hooks and final remote-tip checks. Follow commons' current branch/release policy.

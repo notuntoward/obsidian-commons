@@ -19,17 +19,19 @@ developers' work are out of scope.
 | D1 | Repo `obsidian-commons`, package name `commons`, private, ESM, source-only | no publish/build step; plugin esbuild links it |
 | D2 | Standardize every plugin on Obsidian 1.14: `minAppVersion 1.14.0`, `obsidian ~1.14.4` | one API surface to test against; 1.14.4 is on npm |
 | D3 | Local `file:` dependency during migration, flip to git tags at the end | instant edit loop; tags only matter once there are releases |
-| D4 | Plain git on `commons-adoption` in commons and every inventoried consumer during adoption, no required PRs (solo). Topic branches require explicit user authorization and integration before completion. Preserve main/master; local attribution hooks and GitHub validate outgoing commits. Full repository checks run on the integration branch | One persistent integration branch prevents validated fixes being stranded on topics; PRs add ceremony without a reviewer |
+| D4 | Plain git on `commons-adoption` in commons and every inventoried consumer during adoption, no required PRs (solo). Topic branches require explicit user authorization and integration before completion. Preserve main/master; local attribution hooks and GitHub validate outgoing commits. Required checks for changed source/build inputs run once on the integration branch; docs/publication-only work reuses unchanged evidence | One persistent integration branch prevents validated fixes being stranded on topics; PRs add ceremony without a reviewer |
 | D5 | The AI decides when to change commons, runs checks, adopts it in consumers, and tells the user; the user does not run builds | user instruction |
 | D6 | Colors are a separate sub-path (`commons/color`), phase 4 | several plugins are starting to duplicate it; do window/tab first |
 | D7 | OS raising is a separate sub-path (`commons/os`), desktop-only | keep Electron/child_process out of plugins that do not need it (community review) |
 | D8 | Style: prettier 4 spaces/single quotes in commons (differs from template tabs, because the code being moved is 4-space) | avoid reformat churn |
 | D9 | Property metadata and picker controls live in a separate `commons/properties` sub-path | property/tag controls recur across plugins, but settings persistence and feature-specific property policies stay with each consumer |
 | D10 | Optional keyboard link activation uses `commons/links` and an owner-document DOM handoff | Steady Links and Saver cooperate without hard dependencies, duplicate keymaps or cross-plugin imports; URL and opening policy stay in consumers |
+| D11 | Cache exact instructions and validation per unchanged inputs; load detailed guides conditionally. Docs-only work uses text checks, publication reuses valid evidence, and source/API work checks affected consumers once | Avoid recursive document loading and repeated validation/builds while preserving behavioral and publication safeguards |
 
 ## How a work session goes (any AI, any IDE)
 
-1. Read, in order: `AGENTS.md`, `docs/HANDOFF.md` (top entries), `docs/CHECKLIST.md`.
+1. Read `AGENTS.md` once. For source/adoption work, read relevant top
+   `docs/HANDOFF.md` entries and `docs/CHECKLIST.md` items; other guides are conditional.
    For consumer discovery, read `scripts/consumers.json`. `scripts/consumers.mjs`
    is the operations utility, not the inventory; inspect it when you need to
    understand or modify the behavior of one of its commands.
@@ -41,9 +43,13 @@ developers' work are out of scope.
    Follow `AGENTS.md` "Required working branch": work on `commons-adoption`,
    compare local/remote unique commits when another branch is active, and
    never treat a topic-branch build as completed integration.
-3. Work. Keep commons green: `npm run check`. For a consumer, run its full
-   check (`node scripts/consumers.mjs check <name>`).
-4. Before stopping: tick the checklist, add a `HANDOFF.md` entry (newest first:
+3. Work. For changed source/API, run `npm run check` and affected consumers'
+   configured checks once after the last relevant edit. A consumer composite
+   build already covers its included checks/bundle. Docs/instructions-only work
+   needs text/link validation, not plugin tests/builds; publication reuses
+   recorded results when relevant inputs, including linked commons, are unchanged.
+4. Before stopping on material commons/adoption work: tick the checklist and add
+   a `HANDOFF.md` entry (newest first:
    done, decisions, surprises, next step, anything the user must do), and tell
    the user the same thing in your final message. Include the branch and
    integrated source tip for every affected repository; verify that its
