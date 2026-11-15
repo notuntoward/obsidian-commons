@@ -114,8 +114,7 @@ export function cyclicNeighbor<T>(ordered: T[], item: T, direction: -1 | 1): T |
 export type Direction = 'left' | 'right' | 'above' | 'below';
 
 /**
- * Where 	arget lies relative to 
-ef, by the dominant axis between their
+ * Where `target` lies relative to `ref`, by the dominant axis between their
  * centers. Returns null when either rectangle is unknown. Only meaningful for
  * rectangles in the same native window.
  */
