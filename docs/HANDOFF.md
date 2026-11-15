@@ -4,6 +4,15 @@ Newest entry first. Material commons/adoption work adds one entry: what was done
 decisions, surprises, the exact next step, and anything the user must do. Start a
 source/adoption session by reading only relevant top entries.
 
+## 2026-11-15 - Match multiple page-color list values
+
+- Page Color Prop now allows multiple selected values for list properties. Contains matches any selected entry; Exact matches the entire list independent of order. Existing string-valued rules remain valid, and multi-value rules persist as arrays. Switching a multi-value rule to a scalar property preserves the values and warns that scalar Exact requires one value.
+- Move the shared rule-value comparison into `commons/color` so the plugin and its settings fallback use the same list and numeric matching. Fix empty Contains matching every scalar and numeric Exact failing on equivalent representations such as `1` and `1.0`. The fallback's older priority and inline-tag differences remain unchanged.
+- Align Property, Match type and Value inputs on a shared grid row, including when ten chips wrap; stack fields at narrow widths. Metadata resolution can upgrade a picker to list mode while preserving an in-progress draft and focus in its owner document. A Chromium layout simulation checked zero, one and ten chips, status text and narrow stacking; actual Obsidian and focused pop-out checks remain manual.
+- Validation: commons `npm run check` passed (lint, typecheck, 370 tests); Page Color Prop `npm test` passed (114 tests), and its configured consumer production build passed. File Palette (186 unit tests), Property Porter and Perplexity Saver (1,392 unit tests) also passed their configured production builds. Each built `main.js` is newer than its build start and contains the changed matcher fingerprint.
+- Verified artifacts: `C:\Users\scott\repos\page-color-prop\main.js` (build start 2026-11-15T20:26:05Z; mtime 2026-11-15T20:26:14.948Z), `C:\Users\scott\repos\obsidian-file-palette\main.js`, `C:\Users\scott\repos\obsidian-property-porter\main.js`, and `C:\Users\scott\repos\obsidian-perplexity-saver\main.js`. All checkouts remain on `commons-adoption`. No tags, releases, installs, vault-link changes or note writes; push was not requested.
+- Next: reload Page Color Prop and check the rule editor and list matching in Obsidian, including a focused pop-out. Reload the other rebuilt plugins when their updated shared color fallback is needed.
+
 ## 2026-11-15 - Centralize File Palette's file-type registry adapter
 
 - Move the undocumented `app.viewRegistry.getTypeByExtension(extension)` access out of File Palette into `src/internals.ts`, exported as `getRegisteredViewType` through `commons/workspace`. Normalize extension case, retain the native receiver, query the live registry on every call, and guard missing/throwing/malformed APIs. Return `undefined` only for an unregistered extension; return `null` with an error log for unavailable/incompatible registry access.

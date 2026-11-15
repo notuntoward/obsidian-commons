@@ -325,6 +325,7 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
 ## Phase 4 - commons/color
 
 - [x] Implemented file page color resolution and styling in `commons/color` (`src/color/page-color.ts`, `src/color/index.ts`): `getFilePageColor`, `applyFilePageColor`, `clearFilePageColor` with frontmatter, `page-color-prop` live plugin (`getFileColor` and `linkDecorator`), and settings fallbacks.
+- [x] Share page-color rule matching with Page Color Prop: list Contains matches any selected entry, Exact matches the complete unordered list, and numeric Exact compares numeric values.
 - [x] Integrated `commons/color` into `commons/modal` (`FileSuggestModal` and `ItemSuggestModal` file suggestions automatically receive page colors, `--page-color`, `--page-color-prop-link-color`, `has-page-color`, `page-color-prop-link`, and `data-path`).
 - [x] Adopted `commons/color` in `obsidian-file-palette` (`VaultPathSuggestModal.renderSuggestion` colors file suggestions via `applyFilePageColor` and sets `data-path`).
 - [x] Exposed `getFileColor` and `applyFileColor` public API in `page-color-prop` and added `.file-palette-suggestion-name` and `.has-page-color` to `DEFAULT_CONTAINER_SELECTORS` and `styles.css`.
@@ -348,7 +349,7 @@ Source-checked 2026-10-23. Items marked done are verified; open items are the wo
   - 2026-10-24: Enter on Back/Create now preserves native button activation; added double-click candidate selection, bounded digit shortcuts, modifier-safe navigation, and a focusable listbox. Bumped commons to 0.6.1.
 - [x] Rank candidate names with case-insensitive exact matching and Damerau-Levenshtein distance, with focused unit coverage
 - [x] Adopt `commons/properties` in `obsidian-file-palette` for search-property settings (chips replace comma-separated input; persisted values remain a string array)
-- [x] Adopt `commons/properties` in `page-color-prop` for property/value suggestions and opt-in single-value chips (mapping schema remains string-valued; suggestions refresh after metadata resolves)
+- [x] Adopt `commons/properties` in `page-color-prop` for property/value suggestions and list-aware multi-value chips (legacy string-valued mappings remain supported; suggestions refresh after metadata resolves)
 - [x] Adopt `commons/properties` in `obsidian-property-porter` (settings pickers and `SelectPropertiesModal` for all frontmatter properties, multi-value list picking, and scalar conflict resolution)
   - 2026-10-24: Extended the consumer editor to use `ValuePicker` for property search/creation and native date/datetime inputs for custom conflict values; added selected-candidate type inference to the catalog API.
   - 2026-10-24: Moved frontmatter value provenance and datetime offset helpers into `commons/properties`; centralized scalar, conflict-other, and list picker options.

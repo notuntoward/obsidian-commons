@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { TFile, type App } from 'obsidian';
 import { FakeWorkspace } from '../src/testing';
-import { getFilePageColor, applyFilePageColor } from '../src/color';
+import { getFilePageColor, applyFilePageColor, matchesPageColorRuleValue } from '../src/color';
 
 describe('page-color resolution and element coloring', () => {
     let ws: FakeWorkspace;
@@ -10,6 +10,13 @@ describe('page-color resolution and element coloring', () => {
     beforeEach(() => {
         ws = new FakeWorkspace();
         app = ws.app as unknown as App;
+    });
+
+    it('matches numeric properties by numeric value without changing text comparisons', () => {
+        expect(matchesPageColorRuleValue(1, '1.0', 'exact')).toBe(true);
+        expect(matchesPageColorRuleValue('1', '1.0', 'exact')).toBe(false);
+        expect(matchesPageColorRuleValue(0, '', 'exact')).toBe(false);
+        expect(matchesPageColorRuleValue(1, 'not a number', 'exact')).toBe(false);
     });
 
     it('returns null when given nullish inputs or non-file paths', () => {
@@ -62,6 +69,33 @@ describe('page-color resolution and element coloring', () => {
         };
 
         expect(getFilePageColor(app, file)).toBe('#7849e4');
+    });
+
+    it('matches multiple configured list values in the settings fallback', () => {
+        const file = new TFile();
+        file.path = 'Notes/Lists.md';
+        const rule = {
+            property: 'tags',
+            value: ['alpha', 'beta'],
+            matchType: 'contains',
+            colorLight: '#123456',
+        };
+        (app as unknown as { plugins: { getPlugin: () => unknown } }).plugins = {
+            getPlugin: () => ({ settings: { colorMappings: [rule] } }),
+        };
+        let tags = ['beta', 'other'];
+        (app.metadataCache as unknown as {
+            getFileCache: () => { frontmatter: { tags: string[] } };
+        }).getFileCache = () => ({ frontmatter: { tags } });
+
+        expect(getFilePageColor(app, file)).toBe('#123456');
+        tags = ['other'];
+        expect(getFilePageColor(app, file)).toBeNull();
+        rule.matchType = 'exact';
+        tags = ['beta', 'alpha'];
+        expect(getFilePageColor(app, file)).toBe('#123456');
+        tags = ['beta', 'alpha', 'other'];
+        expect(getFilePageColor(app, file)).toBeNull();
     });
 
     it('resolves color via frontmatter fallback when direct color property is defined', () => {

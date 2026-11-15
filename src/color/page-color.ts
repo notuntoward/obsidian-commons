@@ -9,7 +9,7 @@ export interface PageColorPluginLike {
     settings?: {
         colorMappings?: Array<{
             property: string;
-            value: string;
+            value: string | string[];
             matchType: 'exact' | 'contains';
             colorLight?: string;
             colorDark?: string;
@@ -20,6 +20,32 @@ export interface PageColorPluginLike {
         colorLinks?: boolean;
     };
     isDarkTheme?: boolean;
+}
+
+/** Matches list entries by membership or complete unordered equality; scalar contains is substring matching. */
+export function matchesPageColorRuleValue(
+    propertyValue: unknown,
+    ruleValue: string | readonly string[],
+    matchType: 'exact' | 'contains',
+): boolean {
+    if (propertyValue === undefined || propertyValue === null) return false;
+    const values = typeof ruleValue === 'string' ? [ruleValue] : ruleValue;
+    if (!values.length || (matchType === 'contains' && values.some((value) => !value))) return false;
+    if (Array.isArray(propertyValue)) {
+        const actual = propertyValue.map(String);
+        if (matchType === 'contains') return values.some((value) => actual.includes(value));
+        const expected = [...values].sort();
+        return actual.length === expected.length &&
+            actual.sort().every((value, index) => value === expected[index]);
+    }
+    if (matchType === 'exact' && typeof propertyValue === 'number') {
+        return values.length === 1 && values[0].trim() !== '' &&
+            Number.isFinite(propertyValue) && Number(values[0]) === propertyValue;
+    }
+    const actual = String(propertyValue);
+    return matchType === 'contains'
+        ? values.some((value) => actual.includes(value))
+        : values.length === 1 && actual === values[0];
 }
 
 /**
@@ -96,17 +122,7 @@ export function getFilePageColor(
                     for (const mapping of pcp.settings.colorMappings) {
                         const val = fm[mapping.property];
                         if (val === undefined || val === null) continue;
-                        let matched = false;
-                        if (mapping.matchType === 'exact') {
-                            matched = String(val) === mapping.value;
-                        } else if (mapping.matchType === 'contains') {
-                            if (Array.isArray(val)) {
-                                matched = val.some((v) => String(v) === mapping.value);
-                            } else {
-                                matched = String(val).includes(mapping.value);
-                            }
-                        }
-                        if (matched) {
+                        if (matchesPageColorRuleValue(val, mapping.value, mapping.matchType)) {
                             const color = isDark
                                 ? mapping.linkColorDark || mapping.colorDark
                                 : mapping.linkColorLight || mapping.colorLight;
