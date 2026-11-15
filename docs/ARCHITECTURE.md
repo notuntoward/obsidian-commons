@@ -32,10 +32,20 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 | `commons/search` | orderless picker search (`matchParts`, `joinedSearch`), literal transcript ranges, shared search exit/highlight/repeat policy | |
 | `commons/links` | keyboard link-activation handoff and reversible native follow-link adapter | consumers own URL parsing and opening policy |
 | `commons/geometry` | `ringOrder`, `cyclicNeighbor`, `relativeDirection`, `windowScreenRect` | pure, no Obsidian |
+| `commons/flash` | `flashEditorLine` (fading line highlight in a CodeMirror scroller), `lineFlashBackground`, shared mode labels and duration/size ranges | used by Visible Cursor's view-change flash and Saver's post-insert flash; the shared `commons-flash-line` class makes concurrent flashes replace each other |
 | `commons/properties` | vault property/tag catalog, property-value suggestions, compact single/multi-value picker | public metadata APIs only |
 | `commons/testing` | `FakeWorkspace`, Obsidian mock (`commons/testing/obsidian-mock`) | for plugin tests |
-| `commons/os` (planned) | OS-level raise of a specific window (Electron/Win32/macOS/Linux) | desktop only; isolated so other plugins never bundle it |
-| `commons/color` (planned) | color parsing, contrast, light/dark pairs, picker helpers | phase 4 |
+| `commons/os` | `raiseWindow`, `captureElementImage` (on-screen PNG capture, including cross-origin iframes) | desktop only; isolated so consumers that do not import it never bundle it |
+| `commons/color` | `getFilePageColor`, `applyFilePageColor`, `clearFilePageColor` | page-color lookup/styling is implemented; general parsing, contrast and picker helpers remain phase 4 work |
+
+`commons/flash` owns the fading overlay, owner-window cleanup and shared controls:
+left/right/centered modes, 200-1500 ms duration (default 1000 ms), and 4-30
+character width (default 15). Consumers supply coordinates, CSS color and
+opacity, and retain their own Off option and triggering policy. One
+`commons-flash-line` per scroller replaces earlier flashes; styles are injected
+once per document. Visible Cursor's local renderer and line-flash CSS are
+removed. Saver's safe Markdown placement, target preview and clipboard fallback
+remain in Saver, reusing `commons/workspace` and `commons/windows`.
 
 `src/internals.ts` is **the only file allowed to read undocumented Obsidian
 structure**. `tests/guardrails.test.ts` enforces that.

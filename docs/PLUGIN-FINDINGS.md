@@ -30,6 +30,7 @@ Status of the Cross-cutting and next-tab-group items is tracked in CHECKLIST.md 
 
 ## obsidian-perplexity-saver
 
+- [x] BUG automatic timestamp/image insertion could split paragraphs or land in source blocks/properties/transcripts. Saver now resolves block boundaries and adjacent lists, previews the adjusted target while unfocused, and copies with explicit feedback when a unique editable target is unavailable. Commands/buttons share timestamp selection resolution; image links use captured playback time, not transcript selection.
 - TRICK OS-level window raise (`litNoteServer.ts:457-696`): Electron BrowserWindow lookup by temporary title marker then bounds fallback, native HWND, Win32 via Python `ctypes`, macOS `osascript`, Linux `wmctrl`/`xdotool`.
 - TRICK deferred-leaf handling (`getViewState().state.file`, `loadIfDeferred`), temp-tab lifecycle with `previousLeaf`, serialized modal queue `runExclusive` (`decisionModal.ts`).
 - [x] BUG `getWindowForLeaf`/`focusLeafAndWindow` are verbatim copies of next-tab-group's (replaced with commons/workspace).
@@ -48,6 +49,7 @@ Status of the Cross-cutting and next-tab-group items is tracked in CHECKLIST.md 
 
 ## obsidian-visible-cursor
 
+- [x] TRICK line-flash renderer, gradients and controls are shared with Saver through `commons/flash`; the local `flashRenderer.ts`, its tests and line-flash CSS are removed. Movement triggers and character decoration remain local.
 - [x] BUG `main.ts:124` bare `window.getSelection()`; click-fence listeners and frames only on the main window, no `window-open` hook (`:1186-1392`, `:2884`); `flashScheduler.ts` main-window timers. (Fixed: `ownerWindow(view.dom)?.getSelection()`, `forEachWindow` for click fence on all windows with automatic cleanup, `FlashScheduler` owner-window timers).
 - [x] BUG `utils.ts:47-96` hex parser misses short hex and mishandles decimal/percentage RGB. (Fixed: supports 3/4-digit hex, 6/8-digit hex, decimal/percentage rgb functional notation; will adopt `commons/color` in Phase 4).
 - [x] RISK `getActiveLeafInFocusedWindow` fallback (`main.ts:2395-2459`) picks the first leaf in the window, possibly hidden or in a sidebar. (Fixed: delegated to `commons/workspace` `getActiveLeafInFocusedWindow`).

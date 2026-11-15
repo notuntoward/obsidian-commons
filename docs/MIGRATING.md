@@ -1,7 +1,8 @@
 # Migrating a plugin onto commons
 
-Do ONE plugin per sitting, as its own branch, in small verified steps. next-tab-group
-(phase 1) is the worked example: see its branch `commons-adoption`.
+Do ONE plugin at a time in small verified steps on `commons-adoption`.
+next-tab-group (phase 1) is the worked example. A separate topic branch requires
+explicit authorization and integration into adoption before completion.
 
 ## Before you start
 
@@ -12,9 +13,12 @@ Do ONE plugin per sitting, as its own branch, in small verified steps. next-tab-
   the configured check); `status` is for checking live dependency/repository state,
   not discovering the consumer list.
 - Read `PLUGIN-FINDINGS.md` for the plugin; those bugs are part of the job.
-- Resolve the plugin's vault-linked checkout (global rule) and work in it.
-- `git switch -c commons-adoption`; run the plugin's full check once and note the
-  baseline (test count, any pre-existing failures).
+- Work in the original plugin checkout. Verify its Git root, current branch and
+  dirty status; do not search for a vault or change its link.
+- Require the existing `commons-adoption` branch. If it is missing or another
+  branch is active, follow `AGENTS.md` "Required working branch" before changing
+  anything; never carry dirty work across a switch. Run the plugin's full check
+  once and note the baseline (test count, any pre-existing failures).
 - State in `HANDOFF.md` that you are migrating this plugin.
 
 ## Steps
@@ -45,6 +49,7 @@ Do ONE plugin per sitting, as its own branch, in small verified steps. next-tab-
    | `setTimeout`/`requestAnimationFrame`/`navigator.clipboard` | `setTimeoutIn(win, ...)`, `requestFrameIn`, `writeClipboardIn(win, ...)` with `win` from `ownerWindow(el)`/`eventWindow(evt)`/`activeWindow` |
    | `chooser.setSelectedItem(i, ...)` | `setSelectedItemSafely`, `registerEmacsMotionKeys` |
    | `ringOrder`, neighbor/cyclic helpers | `commons/geometry`, `neighborInTabStrip` |
+   | line-flash gradients, renderer and animation CSS | `commons/flash` `flashEditorLine`, shared mode labels/ranges/formatters; retain consumer triggering policy and Off option |
    | plugin's own obsidian mock | `commons/testing` (`FakeWorkspace`, mock) |
 
 4. **Fix the plugin's findings** (`PLUGIN-FINDINGS.md`) and anything new you meet.
@@ -58,15 +63,20 @@ Do ONE plugin per sitting, as its own branch, in small verified steps. next-tab-
 7. **Plugin `AGENTS.md`:** add the stanza in `docs/templates/plugin-agents-stanza.md`
    and mark rules that moved. Keep plugin-only rules.
 8. **Full check** (`npm run build` or the plugin's documented equivalent) in the
-   vault-linked checkout; verify a unique string of your change in `main.js`
-   (minified: use `node -e "...includes('literal')"`); state the artifact path.
+   original checkout; verify that root `main.js` was rebuilt after the build
+   started and contains a unique literal from the change. Use the repository's
+   verification script or a line-length-safe Node check for minified bundles.
+   State the absolute artifact path; do not search for or change a vault link.
 9. **Manual check in Obsidian** (user-visible features only; list them for the
    user): behavior in the main window and in a pop-out; hold-key/timers with the main
    window hidden if the plugin uses them. A unit test cannot reproduce a real focused
    pop-out.
-10. **Close out:** tick `CHECKLIST.md`, add a `HANDOFF.md` entry, merge the branch
-    with plain git when green, tell the user what changed and what they must do
-    (usually: reload Obsidian).
+10. **Close out:** tick `CHECKLIST.md`, add a `HANDOFF.md` entry and confirm the
+    original checkout remains on `commons-adoption`. Integrate an explicitly
+    authorized topic branch and validate on adoption before completion.
+    Commit/push only when requested; publish the explicit adoption ref with tags
+    disabled. Tell the user what changed and what they must do (usually reload
+    Obsidian).
 
 ## Gotchas learned
 

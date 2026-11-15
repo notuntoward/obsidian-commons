@@ -36,7 +36,8 @@ developers' work are out of scope.
 2. Take the first unchecked item of the earliest incomplete phase, unless the
    user directed otherwise. One focused item per sitting.
    Before changes in commons or any consumer, verify the original Git root,
-   clean/dirty status, vault link where applicable, and current branch.
+   clean/dirty status and current branch. Verify runtime artifacts in that
+   checkout; never search for a vault or change its link.
    Follow `AGENTS.md` "Required working branch": work on `commons-adoption`,
    compare local/remote unique commits when another branch is active, and
    never treat a topic-branch build as completed integration.
@@ -89,6 +90,10 @@ model for leaf lookups, bare-global fixes. Per-plugin bug lists are in
 any found during the work (record those in the file).
 
 ### Phase 4 - `commons/color`
+
+Page-color lookup/application is already implemented (`getFilePageColor`,
+`applyFilePageColor`, `clearFilePageColor`). The general color work below remains
+planned.
 
 Unify parse/format (short hex, alpha, rgb/hsl, oklab/oklch), WCAG contrast,
 light/dark pair + theme detection, CSS-variable resolution, the native-picker
