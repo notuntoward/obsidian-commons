@@ -4,6 +4,14 @@ Newest entry first. Material commons/adoption work adds one entry: what was done
 decisions, surprises, the exact next step, and anything the user must do. Start a
 source/adoption session by reading only relevant top entries.
 
+## 2026-11-15 - Align page-color fallback matching
+
+- The settings fallback now chooses the lowest matching rule, includes normalized inline and frontmatter tags, and respects Page Color Prop's disabled UI-label setting. A matching rule without a stored color does not allow an earlier rule to win. Existing live-color resolution and enabled direct-frontmatter fallback remain in place.
+- Move the existing tag preparation unchanged into `commons/color`; Page Color Prop calls the same helper. File Palette search and Property Porter's copy/merge logic are unchanged. New priority, tags, and disabled-label regressions failed before the fix; direct-frontmatter fallback is covered too.
+- Validation: commons `npm run check` passed (374 tests); configured consumer production builds and unit tests passed for Page Color Prop (114), File Palette (186), Property Porter (286), and Perplexity Saver (1,392). The tests predate only a source-comment edit. Each root `main.js` is newer than the final 2026-11-15T20:58:54Z build start; the first contains the shared tag helper and the other three contain the disabled-label and reverse-rule-scan fingerprints.
+- Verified artifacts: `C:\Users\scott\repos\page-color-prop\main.js`, `C:\Users\scott\repos\obsidian-file-palette\main.js`, `C:\Users\scott\repos\obsidian-property-porter\main.js`, and `C:\Users\scott\repos\obsidian-perplexity-saver\main.js`. All checkouts are on `commons-adoption`. No tags, releases, installs, vault-link changes or note writes.
+- Next: reload the rebuilt plugins and manually verify colored file suggestions, overlapping rules, inline tags, and disabled UI-label coloring in Obsidian.
+
 ## 2026-11-15 - Match multiple page-color list values
 
 - Page Color Prop now allows multiple selected values for list properties. Contains matches any selected entry; Exact matches the entire list independent of order. Existing string-valued rules remain valid, and multi-value rules persist as arrays. Switching a multi-value rule to a scalar property preserves the values and warns that scalar Exact requires one value.

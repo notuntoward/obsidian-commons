@@ -98,6 +98,85 @@ describe('page-color resolution and element coloring', () => {
         expect(getFilePageColor(app, file)).toBeNull();
     });
 
+    it('uses the lowest matching rule in the settings fallback', () => {
+        const file = new TFile();
+        file.path = 'Notes/Priority.md';
+        const rules = [
+            { property: 'status', value: 'ready', matchType: 'exact', colorLight: '#aa0000' },
+            { property: 'status', value: 'ready', matchType: 'exact', colorLight: '#0000bb' },
+        ];
+        (app as unknown as { plugins: { getPlugin: () => unknown } }).plugins = {
+            getPlugin: () => ({ settings: { colorMappings: rules } }),
+        };
+        (app.metadataCache as unknown as { getFileCache: () => unknown }).getFileCache = () => ({
+            frontmatter: { status: 'ready' },
+        });
+
+        expect(getFilePageColor(app, file)).toBe('#0000bb');
+        rules[1].colorLight = '';
+        expect(getFilePageColor(app, file)).toBeNull();
+    });
+
+    it('matches normalized inline and frontmatter tags in the settings fallback', () => {
+        const file = new TFile();
+        file.path = 'Notes/Tags.md';
+        const rule = { property: 'tags', value: ['alpha', 'beta'], matchType: 'exact', colorLight: '#123456' };
+        (app as unknown as { plugins: { getPlugin: () => unknown } }).plugins = {
+            getPlugin: () => ({ settings: { colorMappings: [rule] } }),
+        };
+        (app.metadataCache as unknown as { getFileCache: () => unknown }).getFileCache = () => ({
+            frontmatter: { tags: ['#alpha'] },
+            tags: [{ tag: '#beta' }, { tag: '#alpha' }],
+        });
+
+        expect(getFilePageColor(app, file)).toBe('#123456');
+        rule.property = 'tag';
+        expect(getFilePageColor(app, file)).toBe('#123456');
+        rule.value = ['beta'];
+        rule.matchType = 'contains';
+        (app.metadataCache as unknown as { getFileCache: () => unknown }).getFileCache = () => ({
+            tags: [{ tag: '#beta' }],
+        });
+        expect(getFilePageColor(app, file)).toBe('#123456');
+        (app.metadataCache as unknown as { getFileCache: () => unknown }).getFileCache = () => ({
+            frontmatter: { tag: 'explicit' },
+            tags: [{ tag: '#beta' }],
+        });
+        expect(getFilePageColor(app, file)).toBeNull();
+    });
+
+    it('does not reapply a rule or direct color when UI label coloring is disabled', () => {
+        const file = new TFile();
+        file.path = 'Notes/Disabled.md';
+        (app as unknown as { plugins: { getPlugin: () => unknown } }).plugins = {
+            getPlugin: () => ({
+                getFileColor: () => null,
+                settings: {
+                    colorUiLabels: false,
+                    colorMappings: [{ property: 'status', value: 'ready', matchType: 'exact', colorLight: '#123456' }],
+                },
+            }),
+        };
+        (app.metadataCache as unknown as { getFileCache: () => unknown }).getFileCache = () => ({
+            frontmatter: { status: 'ready', color: '#abcdef' },
+        });
+
+        expect(getFilePageColor(app, file)).toBeNull();
+    });
+
+    it('retains the direct frontmatter fallback when label coloring is enabled and no rule matches', () => {
+        const file = new TFile();
+        file.path = 'Notes/Direct.md';
+        (app as unknown as { plugins: { getPlugin: () => unknown } }).plugins = {
+            getPlugin: () => ({ getFileColor: () => null, settings: { colorUiLabels: true, colorMappings: [] } }),
+        };
+        (app.metadataCache as unknown as { getFileCache: () => unknown }).getFileCache = () => ({
+            frontmatter: { color: '#abcdef' },
+        });
+
+        expect(getFilePageColor(app, file)).toBe('#abcdef');
+    });
+
     it('resolves color via frontmatter fallback when direct color property is defined', () => {
         const file = new TFile();
         file.path = 'Notes/Colored.md';

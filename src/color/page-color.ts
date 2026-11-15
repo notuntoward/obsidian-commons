@@ -1,4 +1,29 @@
-import { TFile, type App } from 'obsidian';
+import { getAllTags, TFile, type App, type CachedMetadata } from 'obsidian';
+import { normalizeTag } from '../properties/catalog';
+
+export type PageColorFrontmatterValue = string | number | boolean | null | undefined | PageColorFrontmatterValue[];
+export type PageColorFrontmatter = Record<string, PageColorFrontmatterValue>;
+
+/** Includes normalized inline tags alongside frontmatter for page-color rules. */
+export function getPageColorRuleProperties(cache: CachedMetadata): PageColorFrontmatter {
+    const frontmatter = (cache.frontmatter ?? {}) as PageColorFrontmatter;
+    const frontmatterTags = Array.isArray(frontmatter.tags)
+        ? frontmatter.tags.map(String)
+        : frontmatter.tags == null
+            ? []
+            : [String(frontmatter.tags)];
+    const tags = [...new Set([
+        ...frontmatterTags,
+        ...(getAllTags(cache) ?? []).map(normalizeTag).filter(Boolean),
+    ].map(normalizeTag).filter(Boolean))];
+
+    if (tags.length === 0) return frontmatter;
+    const properties: PageColorFrontmatter = { ...frontmatter, tags };
+    if (!Object.prototype.hasOwnProperty.call(frontmatter, 'tag')) {
+        properties.tag = tags;
+    }
+    return properties;
+}
 
 export interface PageColorPluginLike {
     getFileColor?: (file: TFile | string) => string | null;
@@ -53,8 +78,10 @@ export function matchesPageColorRuleValue(
  *
  * Checks in order:
  * 1. The active `page-color-prop` plugin via `getFileColor` or its `linkDecorator`
- * 2. Active `page-color-prop` plugin settings color mappings matched against file frontmatter
+ * 2. Active `page-color-prop` plugin settings color mappings matched against file metadata
  * 3. Frontmatter property `color`, `page-color`, or `pageColor`
+ *
+ * When Page Color Prop disables UI-label coloring, no fallback color is applied.
  *
  * @param app - The Obsidian App instance.
  * @param fileOrPath - A `TFile` or vault-relative path string.
@@ -113,20 +140,24 @@ export function getFilePageColor(
                 }
             }
 
+            if (pcp.settings?.colorUiLabels === false) return null;
+
             // Fallback matching against pcp settings if linkDecorator returned null/uninitialized
             if (Array.isArray(pcp.settings?.colorMappings)) {
                 const cache = app.metadataCache?.getFileCache?.(file);
-                const fm = cache?.frontmatter;
-                if (fm) {
+                if (cache) {
+                    const properties = getPageColorRuleProperties(cache);
                     const isDark = pcp.isDarkTheme ?? false;
-                    for (const mapping of pcp.settings.colorMappings) {
-                        const val = fm[mapping.property];
+                    for (let index = pcp.settings.colorMappings.length - 1; index >= 0; index--) {
+                        const mapping = pcp.settings.colorMappings[index];
+                        const val = properties[mapping.property];
                         if (val === undefined || val === null) continue;
                         if (matchesPageColorRuleValue(val, mapping.value, mapping.matchType)) {
                             const color = isDark
                                 ? mapping.linkColorDark || mapping.colorDark
                                 : mapping.linkColorLight || mapping.colorLight;
                             if (color) return color;
+                            break;
                         }
                     }
                 }
