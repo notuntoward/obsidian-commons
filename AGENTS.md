@@ -146,6 +146,13 @@ For source/API changes, not documentation or publication alone:
 
 ## Adapting
 
+For modal appearance work, follow `docs/modal-appearance.md`: use the opt-in
+`commons/modal` frame instead of copying its CSS, and preserve consumer-owned
+conflict/selection states, scrolling, focus indicators, control layouts and
+keyboard behavior. Do not blanket-restyle suggestion pickers or native dialogs.
+Prefer plain, readable, left-aligned forms over tinted instruction panels,
+decorative title icons and standard Tab/Enter/Esc hint footers.
+
 This configuration is meant to change. If a rule or the plan stops fitting reality,
 change it (here, in `docs/PLAN.md`, in the global rule via the chezmoi procedure),
 log it in the plan's decision log, and tell the user.

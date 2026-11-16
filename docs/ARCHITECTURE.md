@@ -28,7 +28,7 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 |---|---|---|
 | `commons/workspace` | navigation model (windows -> tab groups -> tabs), `LeafRecency`, `focusLeafAndWindow`, `closePopoutWindowIfEmpty`, `getActiveLeafInFocusedWindow`, `neighborInTabStrip`, window/leaf predicates | the heart of the library |
 | `commons/windows` | `forEachWindow` (per-window setup, pop-out aware), `onEachDocument`, `setTimeoutIn`, `requestFrameIn`, clipboard in a window, `ownerWindow`, `eventWindow` | the fix for "works in main window only" |
-| `commons/modal` | safe chooser helpers, `attachSuggestionPaging`, `registerEmacsMotionKeys`, `addPickerHeader`, `closeOnEscapeFromOtherWindows`, fuzzy-highlight helpers | |
+| `commons/modal` | safe chooser helpers, `attachSuggestionPaging`, `registerEmacsMotionKeys`, `addPickerHeader`, `closeOnEscapeFromOtherWindows`, fuzzy-highlight helpers, `applyModalAppearance` | [opt-in appearance standard](modal-appearance.md) |
 | `commons/search` | orderless picker search (`matchParts`, `joinedSearch`), literal transcript ranges, shared search exit/highlight/repeat policy | |
 | `commons/links` | keyboard link-activation handoff and reversible native follow-link adapter | consumers own URL parsing and opening policy |
 | `commons/geometry` | `ringOrder`, `cyclicNeighbor`, `relativeDirection`, `windowScreenRect` | pure, no Obsidian |

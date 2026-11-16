@@ -6,6 +6,8 @@ rationale: `PLAN.md`. Per-plugin bug lists: `PLUGIN-FINDINGS.md`.
 
 ## Phase 0 - bootstrap
 
+- [x] Shared opt-in modal appearance (`applyModalAppearance`), documented in `modal-appearance.md`: revised after feedback to follow Steady Links' plain, readable forms rather than tinted panels, side stripes, title icons or standard-key hints. Saver time/note-decision/author-format frames and Property Porter titles share the standard; existing conflict/selection/scroll/focus/keyboard styles remain consumer-owned. Timestamp labels/controls align on desktop and stack when narrow, with accessible format guidance. See the latest HANDOFF entry for current validation; real Obsidian main/pop-out smoke check remains manual (2026-11-15).
+
 - [x] Centralize File Palette's native file-type registry lookup (2026-11-15).
   - Export `getRegisteredViewType(app, extension)` from `commons/workspace`; only `internals.ts` accesses `app.viewRegistry`. Preserve live, case-normalized lookup and distinguish unregistered extensions (`undefined`) from unavailable/incompatible registries (`null`, logged). File Palette adopts the adapter while retaining hidden-file listing, opening policy, read-only rendering and path styling. Seven failing-first registry cases and an expanded private-API guardrail pass; commons check/368 tests, File Palette 186 tests, configured consumer production build and fresh adapter fingerprint pass. No dependencies, tags or other consumers changed; included in companion commits on `commons-adoption` under the user's commit-and-push authorization.
 
