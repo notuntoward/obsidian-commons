@@ -644,6 +644,12 @@ During adoption:
 - do not build or release a consumer with an unresolved commons dependency;
 - run package install only after dependency-manifest changes or proven missing
   dependencies.
+- inspect `package.json` for every test entry point. A configured `check` is not
+  proof that tests ran: if `build` omits `test`/`test:run`, run the non-watch
+  unit-test command separately and include its test count. Run browser/E2E
+  suites as a separately named gate when present and required by the
+  repository instructions; otherwise report them unrun. Never label a
+  `build`-only result as the repository's complete test result.
 
 For changed runtime source or build inputs:
 
@@ -825,10 +831,11 @@ Return a repository table:
 |---|---|---|---|---|---|---|---|
 
 Keep the `Checks` column consistent across every row. Use explicit, comparable
-text such as `npm run build + 1,231 tests passed`, or `npm run build passed; no
-test script configured`. Do not replace a test count with a vague `build passed`
-when the configured check actually runs tests. Distinguish failed/unrun checks
-explicitly rather than placing a different kind of status in that column.
+text such as `build passed; unit 1,231 passed; browser unrun`, or `build passed;
+no unit-test script configured; browser not configured`. Do not replace a test
+count with a vague `build passed` when the package declares tests. Distinguish
+failed/unrun checks explicitly rather than placing a different kind of status
+in that column.
 
 After the table, list:
 
