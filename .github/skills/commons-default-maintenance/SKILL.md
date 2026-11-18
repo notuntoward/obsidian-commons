@@ -824,11 +824,21 @@ Return a repository table:
 | Repository | Default branch | Dependabot | Sourcery | Adoption sync | Checks | Published tip | Blocker |
 |---|---|---|---|---|---|---|---|
 
+Keep the `Checks` column consistent across every row. Use explicit, comparable
+text such as `npm run build + 1,231 tests passed`, or `npm run build passed; no
+test script configured`. Do not replace a test count with a vague `build passed`
+when the configured check actually runs tests. Distinguish failed/unrun checks
+explicitly rather than placing a different kind of status in that column.
+
 After the table, list:
 
 - merged Dependabot PR numbers;
 - dependency fixes and exact versions;
-- deleted/skipped bot branch names and reasons;
+- branch cleanup totals: branches inventoried, deleted, and retained;
+- the names and disposition reasons for retained extra branches when the set is
+  small (20 or fewer); for larger sets, include the exact names in an attached
+  per-repository table rather than collapsing them into a count;
+- deleted branch names grouped by repository and reason;
 - remaining open Sourcery comments;
 - merge conflicts and any aborted merge;
 - runtime artifacts verified;
