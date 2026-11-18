@@ -49,7 +49,8 @@
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",
 		"check": "npm run lint && npm run typecheck && npm run test",
-		"consumers": "node scripts/consumers.mjs"
+		"consumers": "node scripts/consumers.mjs",
+		"build": "npm run check"
 	},
 	"overrides": {
 		"moment": "2.31.0"
