@@ -1,9 +1,12 @@
 ---
 name: commons-default-maintenance
-description: Maintain the default branch and synchronize security, review, and dependency fixes across obsidian-commons and every inventoried consumer on commons-adoption.
+description: Maintain the default branch and synchronize security, review, and dependency fixes across obsidian-commons and every maintenance inventory entry.
 ---
 
 # Commons Default-Maintenance Workflow
+
+For a concise operator guide, start with `README.md` in this directory; this
+`SKILL.md` remains the authoritative workflow.
 
 Use this skill when the user wants a repeatable maintenance pass across
 `obsidian-commons` and its consumers. It combines:
