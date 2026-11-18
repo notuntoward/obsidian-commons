@@ -717,11 +717,17 @@ human, agent, Jules, session or feature branch, GitHub's merged PR state is
 equally valid deletion evidence; do not leave these branches indefinitely
 merely because their names are not bot-like.
 
-A closed but unmerged PR is not deletion evidence. For those branches, compare
-the branch tip with the default branch using both ancestry and patch
-equivalence (`git cherry`). Retain the branch when it contains an unintegrated
-patch, and record the closed PR and exact patch/ancestry reason. A branch with
-no reliable PR, bot or ancestry evidence is skipped, not guessed.
+A closed Dependabot PR is deletion evidence even when it was not merged: the
+branch contains reproducible bot work, the PR is no longer active, and a later
+default-branch rescan can recreate a needed update. Verify there is no newer
+open PR using that Dependabot head, then delete it explicitly.
+
+For an ordinary closed-but-unmerged feature, agent or session branch, closed
+state alone is not deletion evidence. Compare the branch tip with the default
+branch using ancestry and patch equivalence (`git cherry`), and inspect a
+documented superseding PR when one exists. Retain the branch when it contains
+manual/unintegrated work, and record the exact patch/ancestry reason. A branch
+with no reliable PR, bot or ancestry evidence is skipped, not guessed.
 
 Branch cleanup rules:
 
