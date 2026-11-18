@@ -126,11 +126,39 @@ Use one batch approval for the complete apply plan. The plan must list:
 - adoption branches to merge and push;
 - bot branches proposed for deletion.
 
+Invoking the apply workflow for owned inventory repositories also authorizes
+owner/admin PR merges for the listed Dependabot and Sourcery work. This is
+authorization for eligible PR merges, not authorization to weaken rules,
+disable required checks, bypass failing checks, or ignore unresolved reviews.
+
 Do not ask the user to accept every PR, branch, merge, or checkout separately.
 After they approve the manifest, perform only the listed mutations. Any new
 mutation that is not in the manifest is a separate decision. A conflict,
 failed required check, unresolved attribution-policy failure, or unclassified
 branch is a separate decision rather than an invitation to continue guessing.
+
+## Status communication
+
+Every progress update must distinguish:
+
+1. **Doing now** — the concrete operation in the current step;
+2. **Why** — the exact check, merge dependency, conflict, or policy reason;
+3. **Next** — what the agent will do after this step or after the blocker clears;
+4. **User action** — the specific decision or manual task required, otherwise
+   explicitly say **"User action: none."**
+
+Do not describe a repository as "deferred", "blocked", or "handled later"
+without naming the next operation and its owner. Do not leave users to infer
+whether they must fix code, approve a policy decision, reload Obsidian, or
+wait for checks. "Blocked" means this run cannot safely continue that
+repository without a named user decision; if independent repositories are
+continuing, say so. "Coordinated update required" means the agent will create
+or finish a consolidated change, not that the user must do so.
+
+Keep routine preambles short, but retain all four fields for hard stops,
+failing checks, merge coordination, and cross-repository handoffs. At completion,
+summarize each remaining item under "User action: none" or name the one manual
+action and why only that action remains.
 
 Native Copilot/tool confirmation dialogs are separate from repository
 operations. A skill cannot remove those safely without an explicit user
@@ -394,18 +422,29 @@ Repeat this loop until no matching PR remains:
 
    Then wait for checks again.
 
-4. After every required check passes and the branch is mergeable, merge and
-   delete the branch:
+4. Re-read the PR's `mergeable` and `mergeStateStatus` after branch updates.
+   `UNKNOWN`, `BEHIND`, and other transient states do not establish a policy
+   blocker. Recalculate one bounded time, then inspect the exact required
+   checks, reviews and rules if the state remains non-final.
+5. After every required check passes and the branch reports `MERGEABLE` with
+   no conflict or unresolved review, merge and delete it. For an authorized
+   owner/admin maintenance run, use `--admin` first so an enabled repository
+   policy does not create a known rejection/retry cascade:
 
    ```bash
-   gh pr merge NUMBER --repo OWNER/REPO --merge --delete-branch
+   gh pr merge NUMBER --repo OWNER/REPO --merge --delete-branch --admin
    ```
 
-5. Use `--auto` only when the repository intentionally queues a merge after
-   policy conditions. Use `--admin` only for an explicitly authorized
-   administrator fallback after all checks are known; never use it to bypass
-   hooks or pending required checks.
-6. Fetch the default branch and verify the merged tip before addressing later
+   This authorization applies only after the checks and review state are known;
+   never use it to bypass a failing required check, unresolved review, or
+   conflict. Without apply authorization, use the ordinary merge and escalate a
+   policy rejection. Use `--auto` only when the repository intentionally supports
+   queued merges and auto-merge is enabled.
+6. Apply the same owner/admin merge rule to PRs created or updated for Sourcery
+   findings. Once those PRs pass their checks and required reviews, use
+   `--admin` in the authorized maintenance run rather than first attempting a
+   known policy-blocked ordinary merge.
+7. Fetch the default branch and verify the merged tip before addressing later
    stale PRs.
 
 Do not close or merge unrelated PRs. Do not delete remote branches except the
@@ -478,6 +517,8 @@ gh pr checkout NUMBER --repo OWNER/REPO
 ```
 
 Push the follow-up to the PR branch only after its review and build policy.
+When the resulting PR is ready to merge, apply the owner/admin merge rule above;
+the authorization covers eligible Dependabot and Sourcery PRs alike.
 
 If Sourcery finds issues in default-branch code with no existing PR:
 
@@ -677,8 +718,10 @@ gh api repos/OWNER/REPO/rulesets
 
 Use the repository's current local pre-push hooks and GitHub push/PR checks.
 Do not remove or bypass the policy in code, hooks, workflow, or commit messages.
-Do not use `--admin`, `--no-verify`, `--no-gpg-sign`, or `--force` to overcome
-it.
+Do not use `--admin` to weaken/remove this policy or to merge work with failed
+attribution checks. The authorized `--admin` PR-merge rule above is allowed only
+after the attribution status checks pass. Do not use `--no-verify`,
+`--no-gpg-sign`, or `--force` to overcome it.
 
 If the user explicitly authorizes a repository-policy change, remove or relax
 only the server-enforced **required status check** for `"No AI attribution"`,
