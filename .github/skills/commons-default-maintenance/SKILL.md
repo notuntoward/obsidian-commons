@@ -735,6 +735,17 @@ documented superseding PR when one exists. Retain the branch when it contains
 manual/unintegrated work, and record the exact patch/ancestry reason. A branch
 with no reliable PR, bot or ancestry evidence is skipped, not guessed.
 
+Also check whether the branch's effective change was applied independently:
+identify every file changed by the branch's unique commits and compare the
+resulting content/behavior with the current default and, for inventory work,
+`commons-adoption`. A closed ordinary branch is superseded when all of its
+changed paths already contain the intended resulting state (for example, both
+Dependabot ecosystems are already monthly), even if `git cherry` reports the
+patch as unique because later commits recreated it. Verify there is no open PR
+using the head and no worktree checkout, then delete it explicitly. Do not
+assume equality from matching file names or commit subjects; inspect the
+relevant file values or rerun a focused check.
+
 Branch cleanup rules:
 
 - never run `git branch -D`;
@@ -749,6 +760,8 @@ Branch cleanup rules:
 - do not delete local-only branches without both bot evidence and ancestry;
 - if a PR is merged by squash or rebase, use GitHub's merged PR state rather
   than incorrectly requiring the old branch tip to be an ancestor;
+- for a superseded ordinary branch, record the closed PR and the current
+  default/adoption values that prove its outcome is already present;
 - after each deletion, fetch/prune and verify the remote branch is gone; do not
   report cleanup success from local ref disappearance alone.
 
