@@ -1,5 +1,5 @@
 {
-  "_comment": "Plugins that use (or will use) commons. path is relative to this repo. check is the plugin's full verification command. Edit freely; scripts/consumers.mjs reads it.",
+  "_comment": "Maintenance inventory: consumers directly use commons; integrationDependents are protocol/behavior peers. Paths are relative to this repo. scripts/consumers.mjs reads it.",
   "consumers": [
     { "name": "next-tab-group", "path": "../next-tab-group", "check": "npm run build", "phase": 1 },
     { "name": "obsidian-perplexity-saver", "path": "../obsidian-perplexity-saver", "check": "npm run build", "phase": 2 },
@@ -11,5 +11,8 @@
     { "name": "obsidian-steady-links", "path": "../obsidian-steady-links", "check": "npm run build", "phase": 3 },
     { "name": "obsidian-multi-tab", "path": "../obsidian-multi-tab", "check": "npm run build && npm test", "phase": 3 },
     { "name": "obsidian-plugin-template", "path": "../obsidian-plugin-template", "check": "npm run build && npm test", "phase": 3 }
+  ],
+  "integrationDependents": [
+    { "name": "zotero-obsidian-companion", "path": "../zotero-obsidian-companion", "dependsOn": ["obsidian-perplexity-saver"], "contract": "http://127.0.0.1:27124/lit-note and /lit-notes", "adoptionBranch": "commons-adoption", "check": "npm run build" }
   ]
 }

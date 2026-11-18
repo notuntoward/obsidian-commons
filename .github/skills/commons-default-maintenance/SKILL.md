@@ -75,7 +75,9 @@ chooses a separate stop for real-browser verification.
 At the start of every run:
 
 1. Read `AGENTS.md` in `obsidian-commons`.
-2. Read `scripts/consumers.json`; it is the consumer inventory.
+2. Read `scripts/consumers.json`; it is the maintenance inventory. It contains
+   `consumers` that install commons and `integrationDependents` that share a
+   protocol/behavior with another consumer but do not install commons.
 3. Read the relevant newest `docs/HANDOFF.md` entry and `docs/CHECKLIST.md`
    section. Read `docs/PLAN.md`, `docs/MIGRATING.md`, and
    `docs/PLUGIN-FINDINGS.md` only when source, migration, or conflict resolution
@@ -109,7 +111,9 @@ The skill supports both one-repository and all-repository execution:
 
 The selected inventory is explicit. Do not infer "all" by scanning `~/repos`.
 A repository outside `scripts/consumers.json` is out of scope unless the user
-names it and it is also explicitly approved for the run.
+names it and it is also explicitly approved for the run. An integration
+dependent is in scope through the `integrationDependents` array, even though
+it has no `commons` package dependency.
 
 A user instruction such as "run the commons default-maintenance skill" means
 apply the maintenance workflow, but still stop for an actual conflict, failing
@@ -353,14 +357,16 @@ avoid changing its dependencies or branch.
 
 ## Repository loop
 
-Run the library and consumers in this order:
+Run the library and maintenance inventory in this order:
 
 1. `obsidian-commons`;
-2. every `consumers.json` entry, in the listed inventory order.
+2. every `consumers` entry, in listed order;
+3. every `integrationDependents` entry, after all repositories it names in `dependsOn`.
 
 The library is first because consumer migrations use its local
 `file:../obsidian-commons` junction and consumer checks may depend on the latest
-library state.
+library state. Integration dependents do not install commons; validate their
+protocol/behavior compatibility after the repositories in `dependsOn`.
 
 ## Isolation versus cross-repository compatibility
 
@@ -626,19 +632,24 @@ For `obsidian-commons`:
 npm run check
 ```
 
-For every consumer:
+For every inventory entry:
 
 ```bash
 node scripts/consumers.mjs status
-node scripts/consumers.mjs check CONSUMER
+node scripts/consumers.mjs check INVENTORY_ENTRY
 ```
 
-`node scripts/consumers.mjs check` is for the listed consumer's configured full
-check and is valid in local mode only.
+For an integration dependent, verify its configured `adoptionBranch`, run its
+`dependsOn` repositories first, and use its own configured check. Do not run
+`use-local` or `use-tag` on it because it does not install commons.
+
+`node scripts/consumers.mjs check` runs the listed inventory entry's configured
+full check. The local-mode requirement applies to commons consumers, not to
+integration dependents.
 
 During adoption:
 
-- keep the consumer's dependency in `file:../obsidian-commons` unless the
+For commons consumers, keep the dependency in `file:../obsidian-commons` unless the
   repository is deliberately switching dependency modes;
 - do not change it to a git tag;
 - do not build or release a consumer with an unresolved commons dependency;

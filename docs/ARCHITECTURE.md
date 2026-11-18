@@ -14,8 +14,10 @@ How a plugin consumes it:
 | Local (migration) | `"commons": "file:../obsidian-commons"` | npm makes a junction; edits in commons are visible at once |
 | Tag (release/CI) | `"commons": "github:notuntoward/obsidian-commons#vX.Y.Z"` | pinned, reproducible; needs the GitHub repo |
 
-`scripts/consumers.json` is the consumer inventory (names, paths, and check
-commands). `scripts/consumers.mjs` implements operational commands for checking
+`scripts/consumers.json` is the maintenance inventory. Its `consumers` array lists
+repositories that install commons; its `integrationDependents` array lists
+protocol/behavior peers such as Zotero companions that depend on a consumer
+without installing commons. `scripts/consumers.mjs` implements operational commands for checking
 live state, switching dependency modes, and running configured checks; consult
 its implementation when changing or relying on those command behaviors.
 Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and

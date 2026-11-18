@@ -88,15 +88,17 @@ older guidance to use `main` or a short-lived feature branch.
 
 ## Consumer discovery
 
-When consumer discovery is required, read `scripts/consumers.json` once. It is the source of
-truth for which plugins consume commons and their configured paths and checks.
-Do not use `scripts/consumers.mjs` as the consumer inventory or as the first step
-in understanding a consumer task. It is an operational utility with `status`,
+When maintenance inventory discovery is required, read `scripts/consumers.json` once. Its `consumers`
+array is the source of truth for plugins that install commons. Its `integrationDependents`
+array records protocol/behavior peers that do not install commons but must stay
+compatible with an inventoried consumer, with `dependsOn`, `adoptionBranch` and `check`.
+Do not use `scripts/consumers.mjs` as the maintenance inventory or as the first step
+in understanding an inventory task. It is an operational utility with `status`,
 `use-local`, `use-tag`, and `check` commands. Once the inventory identifies the
 target, inspect only the script sections governing the operation you plan
 to run; use `status` to check live dependency/repository state, dependency
-switching commands to change modes, and `check` to run configured consumer
-checks.
+switching commands to change modes for `consumers` only, and `check` to run
+configured checks for all maintenance inventory entries.
 
 ## Hard rules
 
