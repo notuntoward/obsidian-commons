@@ -168,6 +168,46 @@ read-only `gh`, repository-owned build commands, merges, pushes, and branch
 deletion. Never disable authentication, signing, hooks, or repository rules
 through that allowlist.
 
+## Execution tooling and retry discipline
+
+- Use a direct POSIX-shell or checkout-scoped extension for every sibling
+  repository. Never route a shell command through PowerShell, and never send a
+  sibling-repository path to a workspace file-view/edit/glob tool; those create
+  repeated permission prompts and can operate against the wrong workspace.
+- Do not reload extensions, edit permission policy, or install permission-bypass
+  hooks as part of ordinary maintenance. A failed extension reload must not be
+  treated as a retryable repository operation.
+- Batch read-only Git/GitHub inventory calls, but never attach a long-running
+  check watcher to a stale PR head. After `gh pr update-branch`, re-read the
+  PR's `headRefOid`, then wait for checks on that exact head.
+- A null/unknown/behind merge state immediately after a branch update is not a
+  failure decision. Perform one bounded re-read; then inspect the exact
+  required checks and reviews. Do not loop indefinitely or repeatedly ask for
+  approval for the same mutation.
+- When the user has invoked owner/admin apply mode, start an eligible merge
+  with `--admin` after all required checks pass; do not first create a known
+  policy rejection and then retry. Never use it for failing checks, unresolved
+  reviews, conflicts or attribution failures.
+- Coordinated action updates are one change. If several PRs update different
+  steps of the same action family and the action requires a common version
+  (for example CodeQL init/autobuild/analyze), create one passing grouped PR,
+  merge it, then close the obsolete fragments.
+- Preserve a dirty checkout with a named stash, record its commit ID, perform
+  only the intended maintenance branch work, and restore the stash before
+  completion. Verify the resulting dirty paths against the original snapshot.
+- Local commons consumers use `npm install`, not `npm ci`; never force or use
+  legacy peer resolution. A local npm resolver crash may justify a temporary
+  newer npm invocation to regenerate a lock after matching direct peer
+  declarations, but validate the resulting lock with the repository's own npm
+  and restore established JSON formatting.
+- A major test-runner upgrade must keep the repository's existing coverage
+  threshold. Add focused behavior tests rather than lowering the threshold.
+  If the default and adoption test suites differ, preserve each branch's
+  valid behavior instead of transplanting adoption-only assumptions.
+- For patch-equivalent histories separated only by commit signatures or another
+  metadata rewrite, do not force-push or join the histories wholesale. Identify
+  the genuine unique patches, cherry-pick only the useful ones, and validate.
+
 ## Stable identities
 
 For every repository, print and cache:
@@ -641,15 +681,18 @@ own repository instructions and close-out requirements.
 
 ## Conservative Dependabot and Sourcery branch cleanup
 
-Do branch cleanup only after the repository's default-branch and
-`commons-adoption` work is complete. Never delete a branch merely because it
-has a bot-like name. A bot branch is deletable only when all of the following
-are true:
+Do branch cleanup after every repository's default-branch and
+`commons-adoption` work is complete, not only at the end of a final summary.
+Inventory every remote branch outside the default/adoption pair; never filter
+the cleanup inventory to `dependabot/` alone.
 
-1. it is identified as Dependabot or an associated Sourcery-maintained branch;
+Never delete a branch merely because it has a bot-like or generated name. A
+branch is deletable only when all of the following are true:
+
+1. it has reliable bot evidence or an associated PR on the repository;
 2. no open PR uses that branch as its head;
-3. the associated PR is merged, or the branch tip is a strict ancestor of the
-   identified default branch;
+3. the associated PR is merged (including squash/rebase), or the branch tip is
+   a strict ancestor of the identified default branch;
 4. the branch is not `main`, `master`, `commons-adoption`, the default branch,
    or a configured consumer adoption branch;
 5. the branch is not checked out in the current repository or another worktree;
@@ -669,8 +712,16 @@ git for-each-ref --format='%(refname:short) %(objectname)' refs/remotes/REMOTE
 
 Dependabot recognition is either the `dependabot/` branch prefix or an exact
 associated PR author of `app/dependabot`. Sourcery recognition requires a
-Sourcery/Sourcery AI associated PR, review, or branch prefix. A branch with no
-bot evidence or no reliable PR evidence is skipped, not guessed.
+Sourcery/Sourcery AI associated PR, review, or branch prefix. For an ordinary
+human, agent, Jules, session or feature branch, GitHub's merged PR state is
+equally valid deletion evidence; do not leave these branches indefinitely
+merely because their names are not bot-like.
+
+A closed but unmerged PR is not deletion evidence. For those branches, compare
+the branch tip with the default branch using both ancestry and patch
+equivalence (`git cherry`). Retain the branch when it contains an unintegrated
+patch, and record the closed PR and exact patch/ancestry reason. A branch with
+no reliable PR, bot or ancestry evidence is skipped, not guessed.
 
 Branch cleanup rules:
 
@@ -685,7 +736,9 @@ Branch cleanup rules:
 - do not delete the branch currently represented by the skill session;
 - do not delete local-only branches without both bot evidence and ancestry;
 - if a PR is merged by squash or rebase, use GitHub's merged PR state rather
-  than incorrectly requiring the old branch tip to be an ancestor.
+  than incorrectly requiring the old branch tip to be an ancestor;
+- after each deletion, fetch/prune and verify the remote branch is gone; do not
+  report cleanup success from local ref disappearance alone.
 
 At the end of the repository pass, print a table:
 
