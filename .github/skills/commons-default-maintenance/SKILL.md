@@ -229,14 +229,15 @@ was started:
 
 1. verify the absolute checkout and Git root;
 2. compare the checkout with `scripts/consumers.json`;
-3. if its current branch is `commons-adoption` and the checkout is an inventoried
-   consumer or `obsidian-commons`, default to one-repository execution for that
-   repository;
+3. if its current branch is its configured adoption branch (`commons-adoption`
+   unless the inventory entry says otherwise) and the checkout is an inventoried
+   consumer, integration dependent, or `obsidian-commons`, default to
+   one-repository execution for that repository;
 4. if the checkout is `obsidian-commons` on `commons-adoption`, the default
    scope is library-only plus a dry compatibility status for all consumers,
    unless the user explicitly chooses library-and-all;
-5. if the checkout is a consumer on `commons-adoption`, the default scope is
-   that consumer only;
+5. if the checkout is a consumer or integration dependent on its adoption
+   branch, the default scope is that inventory entry only;
 6. if the checkout is on `main` or `master`, offer or state a default scope
    based on which repository inventory entry owns that checkout;
 7. if the checkout is outside the inventory or its branch is ambiguous, ask
@@ -247,7 +248,7 @@ scope in the plan and include one confirmation choice:
 
 - one-repository (the current checkout);
 - named subset;
-- all inventoried consumers.
+- all maintenance inventory entries.
 
 The explicit `one-repository`, `subset`, or `all` form from the user overrides
 the inference. When the user names a repository and scope is otherwise
