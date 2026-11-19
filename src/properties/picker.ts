@@ -65,6 +65,10 @@ export interface ValuePickerOptions {
 
 type PickerOption = { kind: 'suggestion' | 'create'; value: string };
 
+function allowCreation(options: { allowCreate?: boolean; allowCustom?: boolean }): boolean {
+    return options.allowCreate ?? options.allowCustom ?? true;
+}
+
 /**
  * A compact, theme-aware picker for property names, property values, and tags.
  * Obsidian's native input suggester provides the suggestions; this control adds
@@ -141,7 +145,7 @@ export class ValuePicker {
 
     /** Updates the selection without firing `onChange`. */
     setValue(value: string | readonly string[]): void {
-        const values = Array.isArray(value) ? value : [value];
+        const values: readonly string[] = typeof value === 'string' ? [value] : value;
         this.selectedValues = unique(values.map((item) => this.normalize(item)).filter(Boolean)).slice(
             0,
             this.multiple ? undefined : 1,
@@ -319,7 +323,7 @@ export class ValuePicker {
         );
         if (matchingSuggestion) {
             this.setSingleValue(matchingSuggestion);
-        } else if (!(this.options.allowCreate ?? this.options.allowCustom ?? true)) {
+        } else if (!allowCreation(this.options)) {
             this.setSingleValue('');
         }
     }
@@ -423,7 +427,7 @@ class ValuePickerSuggest extends AbstractInputSuggest<PickerOption> {
         const candidates = allCandidates.filter(
             (value) => value && (!this.options.multiple || !selected.has(value)),
         );
-        const allowCreate = this.options.allowCreate ?? this.options.allowCustom ?? true;
+        const allowCreate = allowCreation(this.options);
         const hasExactMatch = allCandidates.some(
             (value) => value.toLowerCase() === normalizedQuery.toLowerCase(),
         );

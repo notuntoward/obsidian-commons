@@ -71,7 +71,7 @@ function getRemote(win: ElectronWindow): RemoteLike | null {
     if (direct) return direct;
 
     // Try win.electron.remote
-    const electronFromWin = win.electron as ElectronLike | undefined;
+    const electronFromWin = win.electron;
     if (electronFromWin?.remote) return electronFromWin.remote;
 
     // Try win.require
@@ -260,8 +260,10 @@ function getChildProcess(win: ElectronWindow): ChildProcessLike | null {
             // ignore
         }
     }
-    const g = globalThis as unknown as { require?: (mod: string) => unknown };
-    if (typeof g.require === 'function') {
+    const g = typeof activeWindow === 'undefined'
+        ? undefined
+        : activeWindow as ElectronWindow;
+    if (typeof g?.require === 'function') {
         try {
             const cp = g.require('child_process') as ChildProcessLike | null;
             if (cp && (cp.execFile || cp.exec)) return cp;
@@ -430,13 +432,13 @@ const recentRaises = new WeakMap<Window, number>();
  * @param context - Optional Obsidian `App` or `WorkspaceLeaf` instance used for protocol fallback URI.
  */
 export function raiseWindow(win: Window | null | undefined, context?: App | WorkspaceLeaf): void {
-    if (!win || (win as Window).closed) return;
+    if (!win || (win).closed) return;
 
     const ew = win as ElectronWindow;
     let nativeHwnd = '';
     const app = context
         ? 'vault' in context
-            ? (context as App)
+            ? (context)
             : getAppForLeaf(context)
         : undefined;
     const mainWin = app ? getMainWindow(app) : undefined;

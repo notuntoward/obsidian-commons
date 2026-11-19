@@ -227,7 +227,7 @@ export class ConfirmNewEntryModal extends Modal {
     ): HTMLButtonElement {
         const button = container.createEl('button', {
             cls: 'commons-new-entry-button',
-        }) as HTMLButtonElement;
+        });
         button.type = 'button';
         button.setAttribute('aria-keyshortcuts', shortcut);
         button.createSpan({ cls: 'commons-new-entry-button-label', text: label });
@@ -238,7 +238,8 @@ export class ConfirmNewEntryModal extends Modal {
 
     private registerKeyboardHandlers(): void {
         this.scope.register(null, 'Enter', (event) => {
-            if (event.target instanceof HTMLButtonElement && event.target !== this.useButton) return true;
+            const target = event.targetNode ?? (event.target as Node | null);
+            if (target?.nodeName === 'BUTTON' && target !== this.useButton) return true;
             if (this.shouldIgnore(event)) return false;
             const isPlatformMod = Platform.isMacOS
                 ? event.metaKey && !event.ctrlKey

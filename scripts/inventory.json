@@ -12,6 +12,12 @@
             "beginMarker": "<!-- BEGIN SUITE IMPACT -->",
             "endMarker": "<!-- END SUITE IMPACT -->",
             "commandPath": "scripts/inventory.mjs"
+        },
+        "communityReview": {
+            "configFile": "eslint.community-review.config.mjs",
+            "script": "eslint . --config eslint.community-review.config.mjs --max-warnings=0",
+            "dependency": "eslint-plugin-obsidianmd",
+            "dependencyVersion": "^0.6.0"
         }
     },
     "projects": [
@@ -21,7 +27,8 @@
             "kind": "shared-library",
             "agentInstructions": false,
             "adoptionBranch": "commons-adoption",
-            "check": "npm run check"
+            "check": "npm run check",
+            "communityReview": true
         },
         {
             "name": "next-tab-group",
@@ -31,6 +38,7 @@
             "phase": 1,
             "adoptionBranch": "commons-adoption",
             "check": "npm run build",
+            "communityReview": true,
             "sharedDependencies": ["commons"],
             "release": {
                 "artifacts": ["main.js", "manifest.json"],
@@ -46,6 +54,7 @@
             "phase": 2,
             "adoptionBranch": "commons-adoption",
             "check": "npm run build",
+            "communityReview": true,
             "sharedDependencies": ["commons"],
             "release": {
                 "artifacts": ["main.js", "manifest.json"],
@@ -61,6 +70,7 @@
             "phase": 2,
             "adoptionBranch": "commons-adoption",
             "check": "npm run build",
+            "communityReview": true,
             "sharedDependencies": ["commons"],
             "release": {
                 "artifacts": ["main.js", "manifest.json"],
@@ -76,6 +86,7 @@
             "phase": 3,
             "adoptionBranch": "commons-adoption",
             "check": "npm run build",
+            "communityReview": true,
             "sharedDependencies": ["commons"],
             "release": {
                 "artifacts": ["main.js", "manifest.json"],
@@ -91,6 +102,7 @@
             "phase": 3,
             "adoptionBranch": "commons-adoption",
             "check": "npm run build",
+            "communityReview": true,
             "sharedDependencies": ["commons"],
             "release": {
                 "artifacts": ["main.js", "manifest.json"],
@@ -106,6 +118,7 @@
             "phase": 3,
             "adoptionBranch": "commons-adoption",
             "check": "npm run build",
+            "communityReview": true,
             "sharedDependencies": ["commons"],
             "release": {
                 "artifacts": ["main.js", "manifest.json"],
@@ -122,6 +135,7 @@
             "publishingRemote": "upstream",
             "adoptionBranch": "commons-adoption",
             "check": "npm run build",
+            "communityReview": true,
             "sharedDependencies": ["commons"],
             "release": {
                 "artifacts": ["main.js", "manifest.json"],
@@ -137,6 +151,7 @@
             "phase": 3,
             "adoptionBranch": "commons-adoption",
             "check": "npm run build",
+            "communityReview": true,
             "sharedDependencies": ["commons"],
             "release": {
                 "artifacts": ["main.js", "manifest.json"],
@@ -152,6 +167,7 @@
             "phase": 3,
             "adoptionBranch": "commons-adoption",
             "check": "npm run build && npm test",
+            "communityReview": true,
             "sharedDependencies": ["commons"],
             "release": {
                 "artifacts": ["main.js", "manifest.json"],
@@ -167,6 +183,7 @@
             "phase": 3,
             "adoptionBranch": "commons-adoption",
             "check": "npm run build && npm test",
+            "communityReview": true,
             "sharedDependencies": ["commons"],
             "release": {
                 "artifacts": ["main.js", "manifest.json"],

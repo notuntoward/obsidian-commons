@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -26,6 +26,12 @@ const inventory = {
             endMarker: '<!-- END SUITE IMPACT -->',
             commandPath: 'scripts/inventory.mjs',
         },
+        communityReview: {
+            configFile: 'eslint.community-review.config.mjs',
+            script: 'eslint . --config eslint.community-review.config.mjs --max-warnings=0',
+            dependency: 'eslint-plugin-obsidianmd',
+            dependencyVersion: '^0.6.0',
+        },
     },
     projects: [
         {
@@ -34,6 +40,7 @@ const inventory = {
             kind: 'library',
             adoptionBranch: 'shared-adoption',
             check: 'npm run check',
+            communityReview: true,
         },
         {
             name: 'alpha',
@@ -43,6 +50,7 @@ const inventory = {
             adoptionBranch: 'shared-adoption',
             check: 'npm run build',
             sharedDependencies: ['commons'],
+            communityReview: true,
         },
         {
             name: 'beta',
@@ -195,6 +203,48 @@ describe('suite inventory', () => {
                 projects: [...inventory.projects, inventory.projects[1]],
             }),
         ).toThrow(/alpha/);
+    });
+
+    it('syncs a local community-review gate without introducing suite traversal', async () => {
+        const { syncCommunityReviewProject } = await inventoryModule();
+        const root = mkdtempSync(path.join(tmpdir(), 'commons-community-review-'));
+        const home = path.join(root, 'shared');
+        const consumer = path.join(root, 'alpha');
+        const localInventory = {
+            ...inventory,
+            projects: inventory.projects.map((project) => ({
+                ...project,
+                path: project.name === 'shared' ? home : project.name === 'alpha' ? consumer : project.path,
+            })),
+        };
+        const git = (...args: string[]) => execFileSync('git', args, { cwd: consumer, stdio: 'pipe' });
+        try {
+            mkdirSync(home);
+            mkdirSync(consumer);
+            writeFileSync(path.join(home, inventory.suite.communityReview.configFile), 'export default [];\\n');
+            writeFileSync(
+                path.join(consumer, 'package.json'),
+                `${JSON.stringify({
+                    name: 'alpha',
+                    scripts: { lint: 'eslint .', check: 'npm run lint && npm run typecheck' },
+                    devDependencies: {},
+                }, null, 2)}\n`,
+            );
+            git('init', '-q', '-b', 'shared-adoption');
+            const result = syncCommunityReviewProject(localInventory, localInventory.projects[1], { install: false });
+            expect(result).toMatchObject({ project: 'alpha', synced: true, configChanged: true, packageChanged: true });
+            const packageJson = JSON.parse(readFileSync(path.join(consumer, 'package.json'), 'utf8'));
+            expect(packageJson.scripts.check).toBe(
+                'npm run lint && npm run lint:community-review && npm run typecheck',
+            );
+            expect(packageJson.scripts['lint:community-review']).not.toContain('inventory.mjs');
+            expect(packageJson.devDependencies['eslint-plugin-obsidianmd']).toBe('^0.6.0');
+            expect(readFileSync(path.join(consumer, inventory.suite.communityReview.configFile), 'utf8')).toBe(
+                'export default [];\\n',
+            );
+        } finally {
+            rmSync(root, { recursive: true, force: true });
+        }
     });
 
     it('finds only consumers affected by a changed shared-library surface', async () => {

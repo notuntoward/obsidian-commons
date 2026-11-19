@@ -24,6 +24,10 @@ decisions, incomplete work and verification gates.
 - [x] `scripts/consumers.mjs` remains as a compatibility command.
 - [x] Propagate the short suite-impact instruction to the clean eligible
   Obsidian consumers, the template and Zotero companion.
+- [x] Centralize the Obsidian community-review config in commons, provision
+  local leaf scripts through the inventory, and prevent recursive suite checks.
+- [x] Complete and validate the first suite-wide community-review baseline for
+  commons, every Obsidian consumer and the template.
 - [ ] After Saver's current dirty `master` work is reconciled, add the same
   instruction without overwriting its existing `AGENTS.md` changes.
 - [x] Validate the full inventory against the new schema and commands: commons

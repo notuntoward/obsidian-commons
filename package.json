@@ -24,19 +24,45 @@
 	},
 	"typesVersions": {
 		"*": {
-			"workspace": ["src/workspace/index.ts"],
-			"windows": ["src/windows/index.ts"],
-			"modal": ["src/modal/index.ts"],
-			"color": ["src/color/index.ts"],
-			"properties": ["src/properties/index.ts"],
-			"properties/values": ["src/properties/values.ts"],
-			"geometry": ["src/geometry/index.ts"],
-			"flash": ["src/flash/index.ts"],
-			"search": ["src/search/index.ts"],
-			"links": ["src/links/index.ts"],
-			"os": ["src/os/index.ts"],
-			"testing": ["src/testing/index.ts"],
-			"testing/obsidian-mock": ["src/testing/obsidian-mock.ts"]
+			"workspace": [
+				"src/workspace/index.ts"
+			],
+			"windows": [
+				"src/windows/index.ts"
+			],
+			"modal": [
+				"src/modal/index.ts"
+			],
+			"color": [
+				"src/color/index.ts"
+			],
+			"properties": [
+				"src/properties/index.ts"
+			],
+			"properties/values": [
+				"src/properties/values.ts"
+			],
+			"geometry": [
+				"src/geometry/index.ts"
+			],
+			"flash": [
+				"src/flash/index.ts"
+			],
+			"search": [
+				"src/search/index.ts"
+			],
+			"links": [
+				"src/links/index.ts"
+			],
+			"os": [
+				"src/os/index.ts"
+			],
+			"testing": [
+				"src/testing/index.ts"
+			],
+			"testing/obsidian-mock": [
+				"src/testing/obsidian-mock.ts"
+			]
 		}
 	},
 	"peerDependencies": {
@@ -44,11 +70,12 @@
 	},
 	"scripts": {
 		"lint": "eslint . --max-warnings=0",
+		"lint:community-review": "eslint . --config eslint.community-review.config.mjs --max-warnings=0",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",
-		"check": "npm run lint && npm run typecheck && npm run test",
+		"check": "npm run lint && npm run lint:community-review && npm run typecheck && npm run test",
 		"consumers": "node scripts/consumers.mjs",
 		"build": "npm run check"
 	},
@@ -59,9 +86,9 @@
 		"@eslint/js": "^9.39.5",
 		"@types/node": "^22.12.0",
 		"@vitest/coverage-v8": "^5.0.5",
-		"builtin-modules": "^4.0.0",
 		"esbuild": "^0.28.2",
 		"eslint": "^9.39.4",
+		"eslint-plugin-obsidianmd": "^0.6.0",
 		"globals": "^17.13.0",
 		"jsdom": "^29.0.1",
 		"obsidian": "~1.14.4",

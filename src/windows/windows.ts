@@ -42,9 +42,9 @@ export async function writeClipboardIn(win: Window, text: string): Promise<boole
     const clipboard =
         typeof win?.navigator?.clipboard?.writeText === 'function'
             ? win.navigator.clipboard
-            : typeof globalThis !== 'undefined' &&
-                typeof globalThis.navigator?.clipboard?.writeText === 'function'
-              ? globalThis.navigator.clipboard
+            : typeof activeWindow !== 'undefined' &&
+                typeof activeWindow.navigator?.clipboard?.writeText === 'function'
+              ? activeWindow.navigator.clipboard
               : null;
     if (!clipboard) return false;
     await clipboard.writeText(text);
@@ -57,9 +57,9 @@ export async function readClipboardIn(win: Window): Promise<string | null> {
         const clipboard =
             typeof win?.navigator?.clipboard?.readText === 'function'
                 ? win.navigator.clipboard
-                : typeof globalThis !== 'undefined' &&
-                    typeof globalThis.navigator?.clipboard?.readText === 'function'
-                  ? globalThis.navigator.clipboard
+                : typeof activeWindow !== 'undefined' &&
+                    typeof activeWindow.navigator?.clipboard?.readText === 'function'
+                  ? activeWindow.navigator.clipboard
                   : null;
         if (!clipboard) return null;
         return await clipboard.readText();

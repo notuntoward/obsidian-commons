@@ -8,8 +8,12 @@ export type LinkActivationHandler = (target: Element, checking: boolean) => bool
 /** Offer keyboard link following to a consumer; true means it claimed the activation. */
 export function dispatchLinkActivation(target: Element | null, checking = false): boolean {
     if (!target) return false;
-    const event = target.ownerDocument.createEvent('CustomEvent');
-    event.initCustomEvent(LINK_ACTIVATION_EVENT, true, true, { checking });
+    const CustomEventConstructor = target.ownerDocument.defaultView?.CustomEvent ?? CustomEvent;
+    const event = new CustomEventConstructor(LINK_ACTIVATION_EVENT, {
+        bubbles: true,
+        cancelable: true,
+        detail: { checking },
+    });
     return !target.dispatchEvent(event);
 }
 

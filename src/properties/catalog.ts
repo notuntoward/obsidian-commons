@@ -84,7 +84,7 @@ export function collectVaultMetadata(app: App, files?: readonly TFile[]): VaultM
         }
         if (!cache) continue;
 
-        const frontmatter = cache.frontmatter as Record<string, unknown> | undefined;
+        const frontmatter = cache.frontmatter;
         if (frontmatter) {
             for (const [name, value] of Object.entries(frontmatter)) {
                 // Obsidian adds this positional cache record; it is not a

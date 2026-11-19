@@ -46,8 +46,7 @@ export async function captureElementImage(el: Element, region?: CaptureRegion): 
     try {
         const bw = resolveBrowserWindow(win);
         const contents = bw?.webContents;
-        const capture = contents?.capturePage;
-        if (!bw || bw.isDestroyed?.() || !contents || !capture) return null;
+        if (!bw || bw.isDestroyed?.() || !contents || typeof contents.capturePage !== 'function') return null;
         // Client rects are CSS pixels; capturePage wants window pixels (Obsidian's zoom setting scales them).
         let zoom = 1;
         try {
@@ -62,7 +61,7 @@ export async function captureElementImage(el: Element, region?: CaptureRegion): 
             width: Math.round(rect.width * zoom),
             height: Math.round(rect.height * zoom),
         };
-        const image = await capture.call(contents, scaled);
+        const image = await contents.capturePage(scaled);
         if (!image || image.isEmpty?.()) return null;
         const png = image.toPNG();
         return png && png.length > 0 ? new Uint8Array(png) : null;

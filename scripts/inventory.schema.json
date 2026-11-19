@@ -28,6 +28,17 @@
                     "endMarker": { "type": "string" },
                     "commandPath": { "type": "string" }
                   }
+                },
+                "communityReview": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["configFile", "script", "dependency", "dependencyVersion"],
+                  "properties": {
+                    "configFile": { "type": "string" },
+                    "script": { "type": "string" },
+                    "dependency": { "type": "string" },
+                    "dependencyVersion": { "type": "string" }
+                  }
                 }
             }
         },
@@ -47,6 +58,7 @@
                     "publishingRemote": { "type": "string" },
                     "adoptionBranch": { "type": "string" },
                     "check": { "type": "string" },
+                    "communityReview": { "type": "boolean" },
                     "sharedDependencies": {
                         "type": "array",
                         "items": { "type": "string" }

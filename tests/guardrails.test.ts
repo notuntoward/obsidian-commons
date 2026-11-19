@@ -37,9 +37,11 @@ describe('commons guardrails', () => {
         const focus = actions.slice(actions.indexOf('export async function revealAndFocusLeaf'), actions.indexOf('export function focusLeafAndWindow'));
         expect(focus).toContain('requestFrameIn(win,');
         expect(focus).toContain('isLeafDetached(leaf)');
-        expect(focus).toContain('app.workspace.activeLeaf !== activatedLeaf');
+        expect(focus).toContain('getActiveWorkspaceLeaf(app.workspace) !== activatedLeaf');
         expect(focus).toContain('focusRequests.get(app) !== request');
-        expect(focus.indexOf('app.workspace.activeLeaf !== activatedLeaf')).toBeLessThan(focus.indexOf('options.onFocus?.(leaf)'));
+        expect(focus.indexOf('getActiveWorkspaceLeaf(app.workspace) !== activatedLeaf')).toBeLessThan(
+            focus.indexOf('options.onFocus?.(leaf)'),
+        );
     });
 
     it('reads undocumented Obsidian structure only in internals.ts', () => {

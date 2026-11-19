@@ -6,7 +6,7 @@ export type PageColorFrontmatter = Record<string, PageColorFrontmatterValue>;
 
 /** Includes normalized inline tags alongside frontmatter for page-color rules. */
 export function getPageColorRuleProperties(cache: CachedMetadata): PageColorFrontmatter {
-    const frontmatter = (cache.frontmatter ?? {}) as PageColorFrontmatter;
+    const frontmatter = (cache.frontmatter ?? {});
     const frontmatterTags = Array.isArray(frontmatter.tags)
         ? frontmatter.tags.map(String)
         : frontmatter.tags == null
@@ -67,7 +67,15 @@ export function matchesPageColorRuleValue(
         return values.length === 1 && values[0].trim() !== '' &&
             Number.isFinite(propertyValue) && Number(values[0]) === propertyValue;
     }
-    const actual = String(propertyValue);
+    let actual: string;
+    if (typeof propertyValue === 'string') {
+        actual = propertyValue;
+    } else if (typeof propertyValue === 'number'
+        || typeof propertyValue === 'boolean' || typeof propertyValue === 'bigint') {
+        actual = String(propertyValue);
+    } else {
+        return false;
+    }
     return matchType === 'contains'
         ? values.some((value) => actual.includes(value))
         : values.length === 1 && actual === values[0];
@@ -99,11 +107,14 @@ export function getFilePageColor(
         if (abstract instanceof TFile) {
             file = abstract;
         } else {
-            file = (app.metadataCache?.getFirstLinkpathDest?.(fileOrPath, '') as TFile | null) ??
-                ({ path: fileOrPath } as TFile);
+            file = app.metadataCache?.getFirstLinkpathDest?.(fileOrPath, '') ?? null;
+            if (!file) {
+                file = new TFile();
+                file.path = fileOrPath;
+            }
         }
     } else if (fileOrPath instanceof TFile || (typeof fileOrPath === 'object' && 'path' in fileOrPath)) {
-        file = fileOrPath as TFile;
+        file = fileOrPath;
     }
 
     if (!file) return null;
@@ -172,7 +183,7 @@ export function getFilePageColor(
         const cache = app.metadataCache?.getFileCache?.(file);
         const fm = cache?.frontmatter;
         if (fm) {
-            const raw = fm.color ?? fm['page-color'] ?? fm.pageColor;
+            const raw: unknown = fm.color ?? fm['page-color'] ?? fm.pageColor;
             if (typeof raw === 'string' && raw.trim()) {
                 return raw.trim();
             }

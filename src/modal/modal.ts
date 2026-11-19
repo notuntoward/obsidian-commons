@@ -127,7 +127,7 @@ export interface EmacsMotionOptions {
      * null when there is none. When provided, Left/Right and Ctrl+B/Ctrl+F
      * select that item while the search box is empty.
      */
-    neighbor?: (item: unknown, direction: -1 | 1) => unknown | null;
+    neighbor?: (item: unknown, direction: -1 | 1) => unknown;
     /**
      * For modals that own their cursor (AGENTS.md rule 7): read the current
      * item and move the cursor through these instead of Obsidian's private

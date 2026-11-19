@@ -56,7 +56,7 @@ export function buildTabGroups(
     for (const { window: win, group, leaf } of locations) {
         if (!group) continue;
         let inWindow = byWindow.get(win);
-        if (!inWindow) byWindow.set(win, (inWindow = new Map()));
+        if (!inWindow) byWindow.set(win, (inWindow = new Map<WorkspaceParent, WorkspaceLeaf[]>()));
         const leaves = inWindow.get(group);
         if (leaves) leaves.push(leaf);
         else inWindow.set(group, [leaf]);

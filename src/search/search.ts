@@ -135,7 +135,7 @@ export function alignFuzzyRanges(
         out.push([start, rangeEnd]);
         consumed += rangeEnd - rangeStart;
     }
-    return mergeRanges(out) as [number, number][];
+    return mergeRanges(out);
 }
 
 export function pruneShortRuns(ranges: [number, number][], minRun = 2): [number, number][] {
@@ -310,7 +310,7 @@ function searchPreparedItems<T>(
                         const fuzzyResult = searcher(field.text);
                         fieldScore = fuzzyResult ? fuzzyResult.score : 0;
                         fieldRanges = fuzzyResult?.matches?.length
-                            ? alignFuzzyRanges(field.text, fuzzyResult.matches as [number, number][], queryWord)
+                            ? alignFuzzyRanges(field.text, fuzzyResult.matches, queryWord)
                             : findLiteralRanges(field.text, queryWord);
                     } else {
                         fieldRanges = findLiteralRanges(field.text, queryWord);
@@ -326,7 +326,7 @@ function searchPreparedItems<T>(
                         fieldScore = fuzzyResult.score;
                         fieldRanges = alignFuzzyRanges(
                             field.text,
-                            (fuzzyResult.matches as [number, number][] | undefined) ?? [],
+                            (fuzzyResult.matches) ?? [],
                             queryWord,
                         );
                         fieldMatch = {
@@ -379,9 +379,9 @@ function searchPreparedItems<T>(
         results.push({
             item,
             score: totalScore,
-            titleMatches: mergeRanges(titleRanges) as [number, number][],
-            subtitleMatches: mergeRanges(subtitleRanges) as [number, number][],
-            aliasMatches: mergeRanges(aliasRanges) as [number, number][],
+            titleMatches: mergeRanges(titleRanges),
+            subtitleMatches: mergeRanges(subtitleRanges),
+            aliasMatches: mergeRanges(aliasRanges),
             matchedAlias,
             sortedWordMatches,
         });
@@ -439,7 +439,7 @@ export function searchFiles(
             ? (file) => {
                   try {
                       const cache = app.metadataCache?.getFileCache(file);
-                      const raw = cache?.frontmatter?.aliases ?? cache?.frontmatter?.alias;
+                      const raw: unknown = cache?.frontmatter?.aliases ?? cache?.frontmatter?.alias;
                       if (Array.isArray(raw)) {
                           return raw.filter((a): a is string => typeof a === 'string');
                       }

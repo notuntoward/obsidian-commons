@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import * as esbuild from 'esbuild';
-import builtins from 'builtin-modules';
+import { builtinModules as builtins } from 'node:module';
 import * as path from 'path';
 
 /**

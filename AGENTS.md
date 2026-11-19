@@ -41,8 +41,15 @@ GitHub repo public, or dropping a supported Obsidian version).
 - `npm run check` = eslint + `tsc --noEmit` + vitest; final gate for source/API changes.
 - `npm test` / `npm run test:watch`, `npm run lint`, `npm run typecheck`.
 - `node scripts/inventory.mjs status | impact [name] | use-local <name|all> |
-  use-tag <name|all> <tag> | check <name|all> | release-check [name|all]`.
+  use-tag <name|all> <tag> | check <name|all> |
+  community-review [name|all] | community-review-sync [name|all] |
+  release-check [name|all]`.
   `scripts/consumers.mjs` remains a compatibility entry point.
+- `npm run lint:community-review` is the leaf Obsidian community-rule gate.
+  The inventory `community-review` command runs only that local leaf command in
+  each selected repository. A local check/build must never traverse consumers.
+- `community-review-sync` copies the canonical config and updates local scripts
+  and dependencies without changing lint rules to hide findings.
 - Use `npm install` (never `npm ci`) locally; `npm ci` can fail with EPERM on Windows
   when antivirus holds `esbuild.exe`. CI uses `npm ci`.
 - Line endings: LF everywhere (`.gitattributes`, `core.autocrlf=input` set locally).
@@ -147,6 +154,11 @@ For source/API changes, not documentation or publication alone:
    no hook bypass). Tag only per `docs/PLAN.md` "Releasing".
 6. Tell the user in plain words: what changed in the library, which plugins were
    rebuilt (with artifact path), and what they must do (usually reload Obsidian).
+
+For suite-wide validation of the Obsidian community profile, run
+`node scripts/inventory.mjs community-review all` after each target's local
+community gate is clean. This is an explicit suite operation, never an
+automatic part of a consumer build.
 
 ## Adapting
 

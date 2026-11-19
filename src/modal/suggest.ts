@@ -157,7 +157,7 @@ export class ItemSuggestModal<T> extends SuggestModal<SearchResultItem<T>> {
     }
 
     setSelectedIndex(index: number): void {
-        const chooser = getChooser(this as unknown as SuggestModal<unknown>);
+        const chooser = getChooser(this);
         if (chooser) {
             setSelectedItemSafely(chooser, index);
         }
@@ -185,7 +185,7 @@ export class FileSuggestModal extends ItemSuggestModal<TFile> {
                 ? (file) => {
                       try {
                           const cache = app.metadataCache?.getFileCache(file);
-                          const raw = cache?.frontmatter?.aliases ?? cache?.frontmatter?.alias;
+                          const raw: unknown = cache?.frontmatter?.aliases ?? cache?.frontmatter?.alias;
                           if (Array.isArray(raw)) {
                               return raw.filter((a): a is string => typeof a === 'string');
                           }

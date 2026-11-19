@@ -27,8 +27,12 @@ export function dispatchSearchNavigation(
     checking: boolean,
 ): boolean {
     if (!target) return false;
-    const event = target.ownerDocument.createEvent('CustomEvent');
-    event.initCustomEvent(SEARCH_NAVIGATION_EVENT, true, true, { direction, checking });
+    const CustomEventConstructor = target.ownerDocument.defaultView?.CustomEvent ?? CustomEvent;
+    const event = new CustomEventConstructor(SEARCH_NAVIGATION_EVENT, {
+        bubbles: true,
+        cancelable: true,
+        detail: { direction, checking },
+    });
     return !target.dispatchEvent(event);
 }
 

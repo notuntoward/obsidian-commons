@@ -32,6 +32,15 @@ export interface RevealFocusOptions extends FocusOptions {
 
 const focusRequests = new WeakMap<App, object>();
 
+interface WorkspaceActivation {
+    readonly activeLeaf: WorkspaceLeaf | null;
+    setActiveLeaf(leaf: WorkspaceLeaf, params?: { focus?: boolean }): void;
+}
+
+function getActiveWorkspaceLeaf(workspace: WorkspaceActivation): WorkspaceLeaf | null {
+    return workspace.activeLeaf;
+}
+
 /** Load, reveal and activate a leaf, then focus its control in its owning window. */
 export async function revealAndFocusLeaf(
     app: App,
@@ -47,7 +56,7 @@ export async function revealAndFocusLeaf(
     if (focusRequests.get(app) !== request || isLeafDetached(leaf)) return false;
     focusLeafAndWindow(app, leaf, options);
     // Sidebar activation may retain the editor activeLeaf; only a later change cancels.
-    const activatedLeaf = app.workspace.activeLeaf;
+    const activatedLeaf = getActiveWorkspaceLeaf(app.workspace);
     if (!options.onFocus) return true;
     const win = getWindowForLeaf(leaf);
     if (!win || win.closed) {
@@ -57,7 +66,7 @@ export async function revealAndFocusLeaf(
     return new Promise<boolean>((resolve, reject) => {
         requestFrameIn(win, () => {
             if (win.closed || isLeafDetached(leaf)
-                || focusRequests.get(app) !== request || app.workspace.activeLeaf !== activatedLeaf) {
+                || focusRequests.get(app) !== request || getActiveWorkspaceLeaf(app.workspace) !== activatedLeaf) {
                 resolve(false);
                 return;
             }
@@ -65,7 +74,7 @@ export async function revealAndFocusLeaf(
                 options.onFocus?.(leaf);
                 resolve(true);
             } catch (error) {
-                reject(error);
+                reject(error instanceof Error ? error : new Error('Focus callback failed'));
             }
         });
     });
@@ -76,8 +85,9 @@ export function focusLeafAndWindow(app: App, leaf: WorkspaceLeaf, options: Focus
     if (isLeafDetached(leaf)) return;
     const target = getWindowForLeaf(leaf);
     try {
-        if (typeof app?.workspace?.setActiveLeaf === 'function') {
-            app.workspace.setActiveLeaf(leaf, { focus: true });
+        const workspace: WorkspaceActivation = app.workspace;
+        if (typeof workspace.setActiveLeaf === 'function') {
+            workspace.setActiveLeaf(leaf, { focus: true });
         }
     } catch {
         // leaf could not be activated
@@ -182,13 +192,14 @@ export async function openFileInLeaf(
 
     // Initial OS-level window raise to begin unminimizing Obsidian immediately
     if (raiseWindow) {
+        const recentLeaf = getActiveWorkspaceLeaf(app.workspace);
         const initialWin =
             (preferredLeaf ? getWindowForLeaf(preferredLeaf) : undefined) ??
-            (app.workspace.activeLeaf ? getWindowForLeaf(app.workspace.activeLeaf) : undefined) ??
+            (recentLeaf ? getWindowForLeaf(recentLeaf) : undefined) ??
             getActiveWindow();
         if (initialWin) {
             try {
-                raiseWindow(initialWin, (preferredLeaf ?? app.workspace.activeLeaf) as WorkspaceLeaf);
+                raiseWindow(initialWin, preferredLeaf ?? recentLeaf ?? undefined);
             } catch {
                 // best effort
             }
@@ -266,7 +277,7 @@ export function getActiveLeafInFocusedWindow(
     app: App,
     options: { includeSidebars?: boolean } = {},
 ): WorkspaceLeaf | null {
-    const globalActive = app.workspace.activeLeaf;
+    const globalActive = getActiveWorkspaceLeaf(app.workspace);
     const usable = (leaf: WorkspaceLeaf | null): leaf is WorkspaceLeaf =>
         !!leaf && !isLeafDetached(leaf) && (options.includeSidebars === true || !isSidebarLeaf(app, leaf));
     const focused = getActiveWindow();
@@ -377,8 +388,8 @@ export function revealInFileExplorer(
     const viewReveal =
         typeof (fileExplorerLeaf?.view as { revealInFolder?: (f: unknown) => void } | undefined)?.revealInFolder ===
         'function'
-            ? (fileExplorerLeaf!.view as unknown as { revealInFolder: (f: unknown) => void }).revealInFolder.bind(
-                  fileExplorerLeaf!.view,
+            ? (fileExplorerLeaf.view as unknown as { revealInFolder: (f: unknown) => void }).revealInFolder.bind(
+                  fileExplorerLeaf.view,
               )
             : undefined;
 

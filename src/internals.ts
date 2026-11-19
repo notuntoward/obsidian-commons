@@ -12,6 +12,8 @@
  */
 import type { App, Command, MarkdownSubView, MarkdownView, Scope, WorkspaceLeaf, WorkspaceParent } from 'obsidian';
 
+const scriptWindow = typeof activeWindow === 'undefined' ? undefined : activeWindow;
+
 /** A view type, undefined for an unregistered extension, or null when the registry is unavailable (logged). */
 export function getRegisteredViewType(app: App, extension: string): string | undefined | null {
     try {
@@ -116,8 +118,8 @@ interface WorkspaceInternal {
     containerEl?: { ownerDocument?: Document };
 }
 
-const leafOf = (leaf: unknown): LeafInternal | undefined => (leaf ?? undefined) as LeafInternal | undefined;
-const workspaceOf = (app: App): WorkspaceInternal => app.workspace as unknown as WorkspaceInternal;
+const leafOf = (leaf: unknown): LeafInternal | undefined => (leaf ?? undefined);
+const workspaceOf = (app: App): WorkspaceInternal => app.workspace;
 
 interface SizedPane {
     parent?: SizedPane | null;
@@ -315,7 +317,7 @@ export function getLeafFileKey(leaf: WorkspaceLeaf): string | null {
     try {
         const file = (leaf.view as { file?: { path?: unknown } | null } | undefined)?.file;
         if (file && typeof file.path === 'string') return file.path;
-        const state = leaf.getViewState().state as Record<string, unknown> | undefined;
+        const state = leaf.getViewState().state;
         const stateFile = state?.['file'];
         if (typeof stateFile === 'string' && stateFile.length > 0) return stateFile;
     } catch {
@@ -385,8 +387,8 @@ export function getWindowContainerEl(leaf: WorkspaceLeaf | null | undefined): HT
 
 /**
  * The main Obsidian window. Resolution order: the workspace root's window, the
- * workspace element's window, then (last resort) the global `window` of this
- * script's own context, which for plugin code IS the main window. Returns
+ * workspace element's window, then (last resort) the active window captured when
+ * this script loaded in Obsidian's main context. Returns
  * undefined only outside a browser context. (The old next-tab-group helper
  * returned `{} as Window` here, which lied to callers.)
  */
@@ -399,9 +401,7 @@ export function getMainWindow(app: App): Window | undefined {
     } catch {
         // fall through to the global
     }
-    // Plugin code runs in the main window's JS context, so the global IS the main window.
-    // eslint-disable-next-line no-restricted-globals
-    return typeof window === 'undefined' ? undefined : liveWindow(window);
+    return liveWindow(scriptWindow);
 }
 
 /** True when a leaf lives in either sidebar, or the specified side. */

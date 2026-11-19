@@ -8,6 +8,39 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-11-19 - Add a suite-wide Obsidian community-review gate
+
+### Done
+
+- Added a canonical `eslint.community-review.config.mjs` in commons with the
+  Obsidian runtime profile and explicit userscript/test-kit exclusions.
+- Added inventory `community-review` and `community-review-sync` commands.
+  Consumer local checks include only their own leaf lint script; they never
+  invoke inventory traversal.
+- Provisioned the config, local script, dependency and managed suite instruction
+  across commons, Obsidian consumers and the plugin template.
+- Updated the global Obsidian commons rule and rendered all managed copies.
+
+### Decisions
+
+- Cross-repository review is orchestrated only by commons.
+- The Zotero companion is excluded because it is not an Obsidian runtime.
+- Standalone browser userscripts remain under normal repository linting rather
+  than Obsidian-specific plugin rules.
+
+### Next
+
+- Keep `node scripts/inventory.mjs community-review all` green as the explicit
+  whole-suite gate.
+
+### Validation
+
+- `community-review all`: passed for commons, nine Obsidian consumers and the
+  plugin template.
+- Commons `npm run check`: 32 files, 387 tests passed.
+- The previously blocked File Palette, Visible Cursor and Steady Links builds
+  passed after commons cleanup and generated-directory ignores were added.
+
 ## 2026-11-18 - Reduce suite context and make releases reproducible
 
 ### Done

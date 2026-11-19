@@ -71,6 +71,15 @@ export function validateInventory(inventory) {
     )) {
         fail('Expected a root Markdown filename and two distinct single-line instruction markers.');
     }
+    const communityReview = inventory.suite?.communityReview;
+    if (
+        communityReview &&
+        ['configFile', 'script', 'dependency', 'dependencyVersion'].some(
+            (key) => typeof communityReview[key] !== 'string' || !communityReview[key].trim(),
+        )
+    ) {
+        fail('Inventory communityReview needs configFile, script, dependency, and dependencyVersion.');
+    }
     for (const relationship of inventory.relationships ?? []) {
         if (!Array.isArray(relationship.projects)) fail('Every relationship needs a projects array.');
         for (const projectName of relationship.projects) {
@@ -183,6 +192,70 @@ export function syncProjectInstructions(inventory, project) {
     }
     writeFileSync(state.file, expected);
     return { ...state, current: true, synced: true };
+}
+
+export function bootstrapProjectInstructions(inventory, project) {
+    const config = inventory.suite.agentInstructions;
+    if (!config || project.agentInstructions === false) {
+        return { project: project.name, managed: false, current: true };
+    }
+    const dir = projectDir(project);
+    const gitRoot = execGit(dir, ['rev-parse', '--show-toplevel'], true);
+    if (!gitRoot || normalizedPath(gitRoot) !== normalizedPath(dir)) {
+        return { project: project.name, managed: true, current: false, reason: 'not the root of the inventoried Git checkout' };
+    }
+    const branch = execGit(dir, ['branch', '--show-current']);
+    if (project.adoptionBranch && branch !== project.adoptionBranch) {
+        return {
+            project: project.name,
+            managed: true,
+            current: false,
+            reason: `expected ${project.adoptionBranch}, found ${branch || '<detached>'}`,
+        };
+    }
+    if (execGit(dir, ['diff', '--cached', '--name-only', '--', config.file])) {
+        return {
+            project: project.name,
+            managed: true,
+            current: false,
+            reason: `${config.file} is staged`,
+        };
+    }
+
+    const file = path.join(dir, config.file);
+    const actual = lstatSync(file, { throwIfNoEntry: false })?.isFile()
+        ? readFileSync(file, 'utf8')
+        : '# Agent instructions\n';
+    const managed = renderManagedInstructions(inventory, project);
+    const hasBegin = actual.includes(config.beginMarker);
+    const hasEnd = actual.includes(config.endMarker);
+    if (hasBegin && hasEnd) {
+        return syncProjectInstructionsAllowDirty(inventory, project, actual, managed);
+    }
+    if (hasBegin || hasEnd) {
+        return {
+            project: project.name,
+            managed: true,
+            current: false,
+            reason: 'only one suite instruction marker is present',
+        };
+    }
+
+    const section = /^## Suite impact\r?\n[\s\S]*?(?=\n## |\s*$)/m;
+    const expected = section.test(actual)
+        ? actual.replace(section, managed.replaceAll('\n', actual.includes('\r\n') ? '\r\n' : '\n'))
+        : `${actual.trimEnd()}\n\n${managed}\n`;
+    writeFileSync(file, expected);
+    return { project: project.name, managed: true, current: true, synced: true };
+}
+
+function syncProjectInstructionsAllowDirty(inventory, project, actual, managed) {
+    const config = inventory.suite.agentInstructions;
+    const expected = upsertManagedInstructions(actual, managed, config);
+    const file = path.join(projectDir(project), config.file);
+    if (expected === actual) return { project: project.name, managed: true, current: true };
+    writeFileSync(file, expected);
+    return { project: project.name, managed: true, current: true, synced: true };
 }
 
 function readJson(file) {
@@ -550,6 +623,98 @@ function resolveExecutable(executable) {
     return executable;
 }
 
+function runNpm(args, options) {
+    if (process.platform !== 'win32') {
+        execFileSync('npm', args, options);
+        return;
+    }
+    const cli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+    execFileSync(process.execPath, [cli, ...args], options);
+}
+
+function selectCommunityReviewProjects(inventory, identifier = 'all') {
+    return selectProjects(inventory, identifier).filter((project) => project.communityReview);
+}
+
+function addCommunityReviewToCheck(check) {
+    const commands = check.split(/\s*&&\s*/).filter(Boolean);
+    if (commands.includes('npm run lint:community-review')) return commands.join(' && ');
+    const lintIndex = commands.indexOf('npm run lint');
+    commands.splice(lintIndex >= 0 ? lintIndex + 1 : 0, 0, 'npm run lint:community-review');
+    return commands.join(' && ');
+}
+
+export function syncCommunityReviewProject(inventory, project, { install = true } = {}) {
+    const config = inventory.suite.communityReview;
+    if (!config) fail('Inventory has no community-review configuration.');
+    if (!project.communityReview) fail(`Project "${project.name}" is not a community-review target.`);
+    const dir = projectDir(project);
+    const gitRoot = execGit(dir, ['rev-parse', '--show-toplevel'], true);
+    if (!gitRoot || normalizedPath(gitRoot) !== normalizedPath(dir)) {
+        return { project: project.name, synced: false, reason: 'not the root of the inventoried Git checkout' };
+    }
+    const branch = execGit(dir, ['branch', '--show-current']);
+    if (project.adoptionBranch && branch !== project.adoptionBranch) {
+        return {
+            project: project.name,
+            synced: false,
+            reason: `expected ${project.adoptionBranch}, found ${branch || '<detached>'}`,
+        };
+    }
+
+    const home = findProject(inventory, inventory.suite.homeProject);
+    const source = path.join(projectDir(home), config.configFile);
+    if (!existsSync(source)) fail(`Community-review config is missing: ${source}`);
+    const target = path.join(dir, config.configFile);
+    const configText = readFileSync(source, 'utf8');
+    const configChanged = !existsSync(target) || readFileSync(target, 'utf8') !== configText;
+    if (configChanged) writeFileSync(target, configText);
+
+    const packageFile = path.join(dir, 'package.json');
+    const packageJson = readJson(packageFile);
+    if (!packageJson) fail(`${project.name}: package.json is missing.`);
+    const before = JSON.stringify(packageJson);
+    packageJson.scripts ??= {};
+    packageJson.scripts['lint:community-review'] = config.script;
+    packageJson.scripts.check = addCommunityReviewToCheck(packageJson.scripts.check ?? '');
+    packageJson.devDependencies ??= {};
+    packageJson.devDependencies[config.dependency] = config.dependencyVersion;
+    packageJson.devDependencies = Object.fromEntries(
+        Object.entries(packageJson.devDependencies).sort(([left], [right]) => left.localeCompare(right)),
+    );
+    const packageChanged = before !== JSON.stringify(packageJson);
+    if (packageChanged) writeFileSync(packageFile, `${JSON.stringify(packageJson, null, 2)}\n`);
+
+    if (packageChanged && install) {
+        runNpm(['install', '--no-audit', '--no-fund'], { cwd: dir, stdio: 'inherit' });
+    }
+    return {
+        project: project.name,
+        synced: true,
+        configChanged,
+        packageChanged,
+    };
+}
+
+function runCommunityReview(project) {
+    process.stdout.write(`\n=== ${project.name}: npm run lint:community-review\n`);
+    try {
+        runNpm(['run', 'lint:community-review'], {
+            cwd: projectDir(project),
+            env: {
+                ...process.env,
+                OBSIDIANSUITE_REVIEW: '1',
+            },
+            stdio: 'inherit',
+        });
+        process.stdout.write(`=== ${project.name}: PASS\n`);
+        return true;
+    } catch {
+        process.stdout.write(`=== ${project.name}: FAIL\n`);
+        return false;
+    }
+}
+
 function runCheck(project) {
     process.stdout.write(`\n=== ${project.name}: ${project.check}\n`);
     try {
@@ -651,6 +816,36 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd()) {
             }
             return;
         }
+        case 'community-review': {
+            if (process.env.OBSIDIANSUITE_REVIEW === '1') {
+                fail('Refusing nested community-review suite traversal.');
+            }
+            const projects = selectCommunityReviewProjects(inventory, target ?? 'all');
+            if (!projects.length) fail(`No community-review target selected by "${target ?? 'all'}".`);
+            const results = projects.map((project) => runCommunityReview(project));
+            if (results.some((passed) => !passed)) process.exitCode = 1;
+            return;
+        }
+        case 'community-review-sync': {
+            if (!inventory.suite.communityReview) fail('Inventory has no community-review configuration.');
+            const projects = selectCommunityReviewProjects(inventory, target ?? 'all');
+            if (!projects.length) fail(`No community-review target selected by "${target ?? 'all'}".`);
+            const results = projects.map((project) => syncCommunityReviewProject(inventory, project));
+            if (wantsJson) console.log(JSON.stringify(results, null, 2));
+            else for (const result of results) {
+                console.log(
+                    `${result.project}: ${
+                        result.synced
+                            ? result.configChanged || result.packageChanged
+                                ? 'updated'
+                                : 'current'
+                            : `blocked (${result.reason})`
+                    }`,
+                );
+            }
+            if (results.some((result) => !result.synced)) process.exitCode = 1;
+            return;
+        }
         case 'impact': {
             const explicitTarget = target?.startsWith('--') ? undefined : target;
             const project = findProject(inventory, explicitTarget, cwd);
@@ -676,16 +871,19 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd()) {
             return;
         }
         case 'instructions-check':
-        case 'instructions-sync': {
+        case 'instructions-sync':
+        case 'instructions-bootstrap': {
             if (!inventory.suite.agentInstructions) fail('Inventory has no suite instruction configuration.');
             const targets = argv.slice(1).filter((arg) => arg !== '--json');
             if (targets.length > 1 || targets.some((arg) => arg.startsWith('--')) ||
-                (command === 'instructions-sync' && targets.length !== 1)) {
-                fail(`usage: inventory.mjs ${command} ${command === 'instructions-sync' ? '<project|all>' : '[project|all]'} [--json]`);
+                (['instructions-sync', 'instructions-bootstrap'].includes(command) && targets.length !== 1)) {
+                fail(`usage: inventory.mjs ${command} ${['instructions-sync', 'instructions-bootstrap'].includes(command) ? '<project|all>' : '[project|all]'} [--json]`);
             }
             const results = selectProjects(inventory, targets[0]).map((project) =>
                 command === 'instructions-sync'
                     ? syncProjectInstructions(inventory, project)
+                    : command === 'instructions-bootstrap'
+                        ? bootstrapProjectInstructions(inventory, project)
                     : inspectProjectInstructions(inventory, project),
             );
             if (wantsJson) console.log(JSON.stringify(results, null, 2));
@@ -695,7 +893,7 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd()) {
         }
         default:
             console.log(
-                'usage: inventory.mjs status | use-local <project|all> | use-tag <project|all> <tag> | check <project|all> | impact [project] [--json] | release-check [project|all] [--json] | instructions-check [project|all] [--json] | instructions-sync <project|all> [--json]',
+                'usage: inventory.mjs status | use-local <project|all> | use-tag <project|all> <tag> | check <project|all> | community-review [project|all] | community-review-sync [project|all] [--json] | impact [project] [--json] | release-check [project|all] [--json] | instructions-check [project|all] [--json] | instructions-sync <project|all> [--json] | instructions-bootstrap <project|all> [--json]',
             );
     }
 }
