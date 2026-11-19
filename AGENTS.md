@@ -40,7 +40,9 @@ GitHub repo public, or dropping a supported Obsidian version).
 
 - `npm run check` = eslint + `tsc --noEmit` + vitest; final gate for source/API changes.
 - `npm test` / `npm run test:watch`, `npm run lint`, `npm run typecheck`.
-- `node scripts/consumers.mjs status | use-local <name|all> | use-tag <name|all> <tag> | check <name|all>`
+- `node scripts/inventory.mjs status | impact [name] | use-local <name|all> |
+  use-tag <name|all> <tag> | check <name|all> | release-check [name|all]`.
+  `scripts/consumers.mjs` remains a compatibility entry point.
 - Use `npm install` (never `npm ci`) locally; `npm ci` can fail with EPERM on Windows
   when antivirus holds `esbuild.exe`. CI uses `npm ci`.
 - Line endings: LF everywhere (`.gitattributes`, `core.autocrlf=input` set locally).
@@ -49,7 +51,7 @@ GitHub repo public, or dropping a supported Obsidian version).
 ## Required working branch
 
 During commons adoption, `commons-adoption` is the integration and working branch
-for this library AND every repository in `scripts/consumers.json`. This overrides
+for this library AND every repository in `scripts/inventory.json`. This overrides
 older guidance to use `main` or a short-lived feature branch.
 
 - On first use of each checkout/task, print its cwd, Git root and branch. Cache
@@ -86,19 +88,19 @@ older guidance to use `main` or a short-lived feature branch.
   source/tip, validation and push status. Do not mark adoption work complete
   while its commits remain only on a topic branch.
 
-## Consumer discovery
+## Project discovery and impact
 
-When maintenance inventory discovery is required, read `scripts/consumers.json` once. Its `consumers`
-array is the source of truth for plugins that install commons. Its `integrationDependents`
-array records protocol/behavior peers that do not install commons but must stay
-compatible with an inventoried consumer, with `dependsOn`, `adoptionBranch` and `check`.
-Do not use `scripts/consumers.mjs` as the maintenance inventory or as the first step
-in understanding an inventory task. It is an operational utility with `status`,
-`use-local`, `use-tag`, and `check` commands. Once the inventory identifies the
-target, inspect only the script sections governing the operation you plan
-to run; use `status` to check live dependency/repository state, dependency
-switching commands to change modes for `consumers` only, and `check` to run
-configured checks for all maintenance inventory entries.
+`scripts/inventory.json` is the generic suite inventory. It declares projects,
+shared-package dependencies, release artifacts and explicit cross-project
+relationships. Read it once for inventory work; do not discover related
+repositories by scanning sibling folders.
+
+Run `node scripts/inventory.mjs impact` before and after a source or contract
+change. It returns only the required checks, explicit contract peers and
+same-surface symmetry candidates for the changed files. Read a sibling
+repository's instructions only when that report makes it relevant. Use
+`release-check` before publication: a `file:` dependency can be bundled into a
+valid `main.js`, but its source dependency is not clean-clone reproducible.
 
 ## Hard rules
 
@@ -138,8 +140,8 @@ For source/API changes, not documentation or publication alone:
 
 1. Write or update the test first (it must fail), then the code.
 2. `npm run check` once after the last relevant source edit.
-3. In each affected consumer: `node scripts/consumers.mjs check <name>` (consumers
-   in local mode see the change at once through their junction; no reinstall).
+3. Run `node scripts/inventory.mjs impact` and each required consumer check.
+   Consumers in local mode see the change through their junction; no reinstall.
 4. Update `docs/CHECKLIST.md` and add a `docs/HANDOFF.md` entry (newest first).
 5. Commit following the global commit-message rule (message file, `git commit -F`,
    no hook bypass). Tag only per `docs/PLAN.md` "Releasing".

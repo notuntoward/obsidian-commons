@@ -19,8 +19,9 @@ Use this skill when the user wants a repeatable maintenance pass across
 5. running repository checks and reporting manual work.
 
 This is maintenance and integration work. It is not a release workflow:
-do not switch consumers to git tags, cut tags, publish a release, or release a
-consumer while its `commons` dependency is `file:`.
+do not switch consumers to git tags, cut tags, or publish a release. A `file:`
+dependency is valid local bundle input, but maintenance does not declare its
+source release reproducible.
 
 ## How to invoke
 
@@ -78,9 +79,9 @@ chooses a separate stop for real-browser verification.
 At the start of every run:
 
 1. Read `AGENTS.md` in `obsidian-commons`.
-2. Read `scripts/consumers.json`; it is the maintenance inventory. It contains
-   `consumers` that install commons and `integrationDependents` that share a
-   protocol/behavior with another consumer but do not install commons.
+2. Read `scripts/inventory.json`; it is the project/relationship inventory.
+   Projects may install commons or participate only in an explicit protocol
+   relationship, regardless of host.
 3. Read the relevant newest `docs/HANDOFF.md` entry and `docs/CHECKLIST.md`
    section. Read `docs/PLAN.md`, `docs/MIGRATING.md`, and
    `docs/PLUGIN-FINDINGS.md` only when source, migration, or conflict resolution
@@ -89,8 +90,16 @@ At the start of every run:
    its original checkout, branch, clean/dirty status, remotes, and current
    default branch.
 
-Do not discover consumers by scanning `~/repos` or by searching for folders.
-Use `scripts/consumers.json` plus `scripts/consumers.mjs status`.
+Do not discover projects by scanning `~/repos` or by searching for folders.
+Use `scripts/inventory.json` plus `scripts/inventory.mjs status`.
+
+When the [shared Suite impact template](../../../docs/templates/suite-impact-stanza.md)
+changes, run `node scripts/inventory.mjs instructions-check <project>` for the
+selected projects (or `all` for an explicitly suite-wide run). Report drift
+and missing markers in the plan. Include any proposed `instructions-sync` in
+the mutation manifest; do not sync automatically during routine maintenance.
+Follow the [enrollment and sync instructions](../../../README.md#syncing-suite-instructions)
+for unmarked files. Instruction-only updates do not require application builds.
 
 ## Execution mode
 
@@ -106,17 +115,16 @@ The skill supports both one-repository and all-repository execution:
 
 - **single-repository**: apply the workflow to one named consumer, plus the
   shared library when its own maintenance or source state changes;
-- **library-first**: maintain `obsidian-commons`, then process every inventoried
-  consumer in `scripts/consumers.json`;
+- **library-first**: maintain `obsidian-commons`, then process every project in
+  `scripts/inventory.json`;
 - **selected batch**: maintain a named subset of consumers;
 - **cross-cutting comparison**: run read-only status/tests first across the
   library and all selected consumers, then apply fixes.
 
 The selected inventory is explicit. Do not infer "all" by scanning `~/repos`.
-A repository outside `scripts/consumers.json` is out of scope unless the user
-names it and it is also explicitly approved for the run. An integration
-dependent is in scope through the `integrationDependents` array, even though
-it has no `commons` package dependency.
+A repository outside `scripts/inventory.json` is out of scope unless the user
+names it and it is also explicitly approved for the run. A protocol peer is in
+scope through `relationships`, even when it has no `commons` dependency.
 
 A user instruction such as "run the commons default-maintenance skill" means
 apply the maintenance workflow, but still stop for an actual conflict, failing
@@ -231,7 +239,7 @@ Before choosing the repository scope, inspect the checkout from which the skill
 was started:
 
 1. verify the absolute checkout and Git root;
-2. compare the checkout with `scripts/consumers.json`;
+2. compare the checkout with `scripts/inventory.json`;
 3. if its current branch is its configured adoption branch (`commons-adoption`
    unless the inventory entry says otherwise) and the checkout is an inventoried
    consumer, integration dependent, or `obsidian-commons`, default to
@@ -364,13 +372,12 @@ avoid changing its dependencies or branch.
 Run the library and maintenance inventory in this order:
 
 1. `obsidian-commons`;
-2. every `consumers` entry, in listed order;
-3. every `integrationDependents` entry, after all repositories it names in `dependsOn`.
+2. every shared-dependency project, in inventory order;
+3. every protocol-only peer, after the projects named in its relationships.
 
-The library is first because consumer migrations use its local
-`file:../obsidian-commons` junction and consumer checks may depend on the latest
-library state. Integration dependents do not install commons; validate their
-protocol/behavior compatibility after the repositories in `dependsOn`.
+The library is first because local shared-dependency projects use its junction
+and their checks may depend on the latest library state. Protocol-only peers do
+not install commons; validate their relationship after the other project peers.
 
 ## Isolation versus cross-repository compatibility
 
@@ -406,8 +413,8 @@ library validation:
 1. verify each consumer is on `commons-adoption`;
 2. verify each consumer declares `commons: file:../obsidian-commons`;
 3. run the library `npm run check`;
-4. run `scripts/consumers.mjs status`;
-5. run `scripts/consumers.mjs check` for every selected consumer;
+4. run `scripts/inventory.mjs status`;
+5. run `scripts/inventory.mjs impact`, then only the required project checks;
 6. compare any failure against the library source/API currently being used;
 7. if a consumer fails for an API or dependency mismatch, stop commons
    integration and report the exact common tip and affected consumer.
@@ -639,17 +646,18 @@ npm run check
 For every inventory entry:
 
 ```bash
-node scripts/consumers.mjs status
-node scripts/consumers.mjs check INVENTORY_ENTRY
+node scripts/inventory.mjs status
+node scripts/inventory.mjs impact
+node scripts/inventory.mjs check INVENTORY_ENTRY
 ```
 
-For an integration dependent, verify its configured `adoptionBranch`, run its
-`dependsOn` repositories first, and use its own configured check. Do not run
-`use-local` or `use-tag` on it because it does not install commons.
+For a protocol peer, verify its configured `adoptionBranch`, run its related
+projects first, and use its own configured check. Do not run `use-local` or
+`use-tag` on a project that does not declare the shared dependency.
 
-`node scripts/consumers.mjs check` runs the listed inventory entry's configured
-full check. The local-mode requirement applies to commons consumers, not to
-integration dependents.
+`node scripts/inventory.mjs check` runs the listed project's configured full
+check. The local-mode requirement applies to projects with a shared dependency,
+not to protocol-only peers.
 
 During adoption:
 

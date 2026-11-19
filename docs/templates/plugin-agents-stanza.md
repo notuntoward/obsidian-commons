@@ -14,3 +14,14 @@ for unchanged source, dependencies/build inputs and linked commons source.
 Code changes still require affected final checks once; reuse composite steps and
 verify their output rather than rebundling. Keep fresh Git branch/identity/message,
 hooks and final remote-tip checks. Follow commons' current branch/release policy.
+
+Before and after source or contract changes, run
+`node ../obsidian-commons/scripts/inventory.mjs impact`. Read only the listed
+required contract peers and same-surface symmetry candidates; do not scan every
+sibling repository. Run their configured checks only when the report or changed
+contract requires them.
+
+`file:../obsidian-commons` is valid local build input because esbuild bundles
+imported commons source into `main.js`. Before source release, pin an immutable
+commons tag/commit and pass
+`node ../obsidian-commons/scripts/inventory.mjs release-check`.

@@ -14,12 +14,29 @@ How a plugin consumes it:
 | Local (migration) | `"commons": "file:../obsidian-commons"` | npm makes a junction; edits in commons are visible at once |
 | Tag (release/CI) | `"commons": "github:notuntoward/obsidian-commons#vX.Y.Z"` | pinned, reproducible; needs the GitHub repo |
 
-`scripts/consumers.json` is the maintenance inventory. Its `consumers` array lists
-repositories that install commons; its `integrationDependents` array lists
-protocol/behavior peers such as Zotero companions that depend on a consumer
-without installing commons. `scripts/consumers.mjs` implements operational commands for checking
-live state, switching dependency modes, and running configured checks; consult
-its implementation when changing or relying on those command behaviors.
+`scripts/inventory.json` is the host-neutral suite inventory. Each project has a
+kind, host, branch, check command and release artifact definition; relationships
+describe protocol peers that do not necessarily install commons.
+`scripts/inventory.mjs` provides live status, dependency switching, targeted
+impact analysis, configured checks and release-source verification.
+`scripts/consumers.mjs` remains a compatibility entry point.
+`scripts/inventory.schema.json` keeps the host/project fields generic; another
+suite can add notebooks, services, browser extensions or host-specific artifact
+paths without changing the inventory shape.
+
+The inventory is a control-plane format, not a shared runtime package. A data
+science suite could use project kinds such as `notebook`, `marimo-app`, `python`,
+`dataset` or `service`, relationships for notebooks/models/data contracts, and
+release artifacts appropriate to that host. Its JavaScript/TypeScript import
+scanner is intentionally replaceable with a language adapter; Python imports,
+Jupyter metadata or marimo cell dependencies should not be reverse-engineered by
+loading every notebook into each session.
+
+Run `inventory.mjs impact` from a project checkout before broadening a task.
+For a changed commons module it selects consumers that actually import that
+sub-path. For a consumer change it reports explicit contract peers separately
+from same-surface symmetry candidates. This keeps cross-plugin awareness without
+loading every sibling repository into the agent.
 Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 `"paths": { "obsidian": ["./node_modules/obsidian"] }` (else two copies of the
 `obsidian` types and bogus "unrelated types" errors). Verified with next-tab-group.

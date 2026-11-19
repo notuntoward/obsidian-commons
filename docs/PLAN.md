@@ -18,7 +18,7 @@ developers' work are out of scope.
 |---|---|---|
 | D1 | Repo `obsidian-commons`, package name `commons`, private, ESM, source-only | no publish/build step; plugin esbuild links it |
 | D2 | Standardize every plugin on Obsidian 1.14: `minAppVersion 1.14.0`, `obsidian ~1.14.4` | one API surface to test against; 1.14.4 is on npm |
-| D3 | Local `file:` dependency during migration, flip to git tags at the end | instant edit loop; tags only matter once there are releases |
+| D3 | Local `file:` dependency during migration, immutable tag/commit for source release | fast edit loop and a bundled `main.js` locally; pinned source is required for clean-clone reproducibility |
 | D4 | Plain git on `commons-adoption` in commons and every inventoried consumer during adoption, no required PRs (solo). Topic branches require explicit user authorization and integration before completion. Preserve main/master; local attribution hooks and GitHub validate outgoing commits. Required checks for changed source/build inputs run once on the integration branch; docs/publication-only work reuses unchanged evidence | One persistent integration branch prevents validated fixes being stranded on topics; PRs add ceremony without a reviewer |
 | D5 | The AI decides when to change commons, runs checks, adopts it in consumers, and tells the user; the user does not run builds | user instruction |
 | D6 | Colors are a separate sub-path (`commons/color`), phase 4 | several plugins are starting to duplicate it; do window/tab first |
@@ -27,14 +27,15 @@ developers' work are out of scope.
 | D9 | Property metadata and picker controls live in a separate `commons/properties` sub-path | property/tag controls recur across plugins, but settings persistence and feature-specific property policies stay with each consumer |
 | D10 | Optional keyboard link activation uses `commons/links` and an owner-document DOM handoff | Steady Links and Saver cooperate without hard dependencies, duplicate keymaps or cross-plugin imports; URL and opening policy stay in consumers |
 | D11 | Cache exact instructions and validation per unchanged inputs; load detailed guides conditionally. Docs-only work uses text checks, publication reuses valid evidence, and source/API work checks affected consumers once | Avoid recursive document loading and repeated validation/builds while preserving behavioral and publication safeguards |
+| D12 | `obsidian-commons` is the suite control plane as well as the Obsidian library; project/relationship inventory is generic rather than consumer-specific | one current repository already contains the cross-plugin map, without adding another home repo or mixing Zotero/Chrome runtime code into commons |
 
 ## How a work session goes (any AI, any IDE)
 
 1. Read `AGENTS.md` once. For source/adoption work, read relevant top
    `docs/HANDOFF.md` entries and `docs/CHECKLIST.md` items; other guides are conditional.
-   For consumer discovery, read `scripts/consumers.json`. `scripts/consumers.mjs`
-   is the operations utility, not the inventory; inspect it when you need to
-   understand or modify the behavior of one of its commands.
+   For project discovery, read `scripts/inventory.json`. Run
+   `scripts/inventory.mjs status` and `impact`; inspect only projects returned
+   as required checks or relevant peers.
 2. Take the first unchecked item of the earliest incomplete phase, unless the
    user directed otherwise. One focused item per sitting.
    Before changes in commons or any consumer, verify the original Git root,
@@ -43,7 +44,7 @@ developers' work are out of scope.
    Follow `AGENTS.md` "Required working branch": work on `commons-adoption`,
    compare local/remote unique commits when another branch is active, and
    never treat a topic-branch build as completed integration.
-3. Work. For changed source/API, run `npm run check` and affected consumers'
+3. Work. For changed source/API, run `npm run check` and impact-selected consumers'
    configured checks once after the last relevant edit. A consumer composite
    build already covers its included checks/bundle. Docs/instructions-only work
    needs text/link validation, not plugin tests/builds; publication reuses
@@ -66,7 +67,7 @@ commons changes in module Y").
 
 Repo, tooling, workspace/windows/modal/search/geometry/testing modules extracted
 from next-tab-group, `internals.ts`, guardrails + bundle tests, docs, global
-rule, `scripts/consumers.mjs`.
+rule, and the generic inventory/consumer compatibility commands.
 
 ### Phase 1 - next-tab-group is the reference consumer
 
@@ -123,22 +124,24 @@ commons implementation is complete; consumer migrations remain pending.
 - Real-Obsidian smoke test (Playwright from the template drives a real vault
   with popouts) so `FakeWorkspace` stays honest as Obsidian updates.
 - The GitHub repo exists (private, created 2026-10-20). Decide with the user
-  whether to make it public or give consumer CI a token. Tag `v0.1.0`, run
-  `consumers.mjs use-tag all v0.1.0` and each plugin's full check; update plugin
-  READMEs/manifests as needed.
+  whether to make it public or give consumer CI a token. Cut the next approved
+  semver tag, run `inventory.mjs use-tag all <tag>`, pass each project's check
+  and `release-check`, then update plugin release metadata as needed.
 - Decide on Renovate/Dependabot for tag bumps (only if there are many consumers).
 
 ## Releasing and "making it available" (AI does this)
 
 - Local mode: nothing to publish. After `npm run check` passes in commons, the
   consumer sees the change through its junction. Run the consumer's full check.
+- A local dependency is valid build input for an Obsidian bundle because esbuild
+  incorporates commons into `main.js`. It is not a reproducible release source:
+  a clean checkout has no sibling dependency unless the inventory mode is pinned.
 - A tag is cut only when: commons check is green; at least one consumer's full
   check passes against it; `CHANGELOG`-style note added to `HANDOFF.md`; the
   commit follows the global commit-message rule. Semver: patch fix, minor new
   API, major breaking.
-- After tagging, bump consumers with `consumers.mjs use-tag <name> <tag>` and
-  run each one's full check before pushing it. A consumer still on `file:` is not
-  releasable (`consumers.mjs status` shows LOCAL).
+- After tagging, pin consumers with `inventory.mjs use-tag <name> <tag>`, run
+  each one's full check, and require `inventory.mjs release-check <name>`.
 - The artifact Obsidian loads is the plugin's `main.js` in its vault-linked
   checkout (global rule). Build there, verify a fingerprint, state the path.
 
@@ -151,6 +154,11 @@ tell the user. Never leave the docs describing a workflow nobody follows.
 
 ## Decision log
 
+- 2026-11-18: Use a generic project/relationship inventory and targeted impact
+  reports. Keep `obsidian-commons` as the suite control plane, archive historical
+  working state instead of loading it by default, and describe `file:` as a
+  local bundle mode rather than a runtime dependency or reproducible source
+  dependency.
 - 2026-11-10: Require `commons-adoption` for commons and all inventoried consumers, superseding D4's main/risk-branch workflow. Reflogs show Visible Cursor's adaptive-outline work and Property Porter's conflict UI were committed on topics and never integrated, although runtime builds and handoff records were complete. Root/vault checks did not verify branch identity; completion had no ancestry gate. Require branch checks before work/commit/push, explicit integration and validation before topic completion, and safe retirement only after ancestry/publication verification. Preserve main/master and leave excluded CI/dependency automation untouched.
 
 - 2026-11-06: Add the user-approved Steady Links / Saver keyboard activation handshake (D10). Saver reversibly adapts the installed native follow-link command so it also works alone; Steady Links offers eligible plain Enter before native fallback. No changes to plain Enter without Steady Links or to unrelated link destinations.
@@ -164,4 +172,5 @@ tell the user. Never leave the docs describing a workflow nobody follows.
 - 2026-10-22: `link-hover-highlight` deleted and removed from commons consumers list.
 - 2026-10-22: Added `commons/properties` after an audit found repeated property/tag settings and command inputs. Keep the catalog and picker generic; each plugin owns persistence, allowed value kinds, and feature-specific controls. Use only Obsidian's public vault/metadata APIs; do not depend on the core Properties view's undocumented UI implementation.
 - 2026-10-23: `ValuePicker` requires explicit confirmation before creating any entry outside existing suggestions; consumers supply property/value catalogs and plugin-specific modal CSS prefixes. Page Color Prop refreshes suggestions when Obsidian resolves vault metadata.
-- 2026-10-24: Consumer discovery starts from `scripts/consumers.json`; `scripts/consumers.mjs` implements operational commands and should be inspected when their behavior matters.
+- 2026-10-24: Consumer discovery starts from the suite inventory; the operations
+  script remains separate from declarative project/relationship data.

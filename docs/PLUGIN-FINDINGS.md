@@ -121,4 +121,7 @@ an explicit confirmation flow for entries not yet present in the vault.
 
 ## zotero-obsidian-companion
 
-Out of scope: it is a Zotero extension, not an Obsidian plugin.
+Out of commons source scope because it is a Zotero plugin, but tracked in the
+suite inventory as a protocol peer for Saver's lit-note endpoints. Contract
+changes require both test suites; Zotero's build must bundle any build-time
+shared code into its XPI rather than relying on a sibling checkout at runtime.

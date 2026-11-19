@@ -32,22 +32,18 @@ For `obsidian-commons` and each selected inventory entry, the skill:
 9. reports PRs, commits, remote tips, alerts, retained branch names/reasons,
    artifacts and remaining manual checks.
 
-The inventory has two entry types:
+The canonical `scripts/inventory.json` is host-neutral. Projects declare their
+kind, host, branch, artifacts and shared dependencies. Relationships capture
+protocol or behavior peers, such as the Zotero companion and Saver lit-note API,
+without calling them commons consumers.
 
-- **Commons consumers** — repositories that install the `commons` package.
-  Dependency switching with `use-local` and `use-tag` applies only here.
-- **Integration dependents** — protocol/behavior peers that do not install
-  `commons`, but depend on an inventoried consumer. For example,
-  `zotero-obsidian-companion` is an integration dependent of
-  `obsidian-perplexity-saver` through the local HTTP lit-note API.
+Use `node scripts/inventory.mjs impact` to identify only the required checks and
+symmetry review candidates. `scripts/consumers.mjs` remains available for older
+commands and documentation.
 
-Do not call an integration dependent a “commons consumer,” and do not rename the
-existing inventory file solely for terminology; the compatible canonical file
-remains `scripts/consumers.json`.
-
-This is not a release workflow. It does not switch consumers to tags, cut tags,
-publish releases, or release a consumer while its `commons` dependency is
-`file:`.
+This is not a release workflow. It does not switch projects to tags, cut tags,
+or publish releases. A `file:` dependency is valid local bundle input but does
+not make the source release reproducible.
 
 ## Scope and modes
 

@@ -6,12 +6,9 @@ explicit authorization and integration into adoption before completion.
 
 ## Before you start
 
-- Read `scripts/consumers.json` to identify the consumer, its repository path, and
-  configured check. `scripts/consumers.mjs` is not the inventory or the starting
-  point for consumer discovery. After identifying the target, inspect it when
-  needed to understand an operation (for example dependency switching or invoking
-  the configured check); `status` is for checking live dependency/repository state,
-  not discovering the consumer list.
+- Read `scripts/inventory.json` to identify the project, path, host, relationships
+  and configured check. Run `node scripts/inventory.mjs status <project>` for
+  live state and `impact <project>` for the affected peers.
 - Read `PLUGIN-FINDINGS.md` for the plugin; those bugs are part of the job.
 - Work in the original plugin checkout. Verify its Git root, current branch and
   dirty status; do not search for a vault or change its link.
@@ -27,7 +24,7 @@ explicit authorization and integration into adoption before completion.
    `1.14.0`, `obsidian` `~1.14.4`, `tsconfig` `moduleResolution: bundler` and
    `paths: { "obsidian": ["./node_modules/obsidian"] }`. Vitest: alias `obsidian`
    to `commons/testing/obsidian-mock` (or a local mock extending it).
-2. **Dependency:** `node scripts/consumers.mjs use-local <plugin>` (from the commons
+2. **Dependency:** `node scripts/inventory.mjs use-local <plugin>` (from the commons
    repo). It edits `package.json` and runs `npm install` (never `npm ci`).
 3. **Replace by area**, running the plugin's tests after each area. Delegate first
    (keep method names so tests stay valid), inline later.
@@ -87,4 +84,7 @@ explicit authorization and integration into adoption before completion.
 - Vitest/jsdom does not track focus in a second document; stub `activeElement`
   and `activeWindow`/`activeDocument` (see `tests/setup.ts`, `FakeWorkspace`).
 - Deleting a plugin's guardrail test is never the fix; move or restate it.
-- A plugin whose dependency is `file:` must not be released (`consumers.mjs status`).
+- A `file:` dependency is valid for local bundling because esbuild incorporates
+  the imported commons source into `main.js`. Before release, pin an immutable
+  commons tag/commit and pass `inventory.mjs release-check <plugin>`; otherwise
+  a clean clone cannot reproduce the source dependency.

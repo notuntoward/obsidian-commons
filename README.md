@@ -17,10 +17,33 @@ import { forEachWindow, setTimeoutIn } from 'commons/windows';
   (progress), `docs/HANDOFF.md` (last session), `docs/ARCHITECTURE.md` (design),
   `docs/MIGRATING.md` (moving a plugin over), `docs/IDE-SETUP.md` (tools).
 - Develop: `npm install`, `npm run check`.
-- Use from a plugin: `node scripts/consumers.mjs use-local <plugin>` (`file:` junction);
-  switch to git tags only at the planned release gate. Consumers using `file:`
-  dependencies must not be released.
+- Inspect the suite: `node scripts/inventory.mjs status` and
+  `node scripts/inventory.mjs impact`.
+- Use from a plugin: `node scripts/inventory.mjs use-local <plugin>` (`file:`
+  junction); switch to an immutable git tag at the release gate and run
+  `node scripts/inventory.mjs release-check <plugin>`. A `file:` build can produce
+  a valid `main.js`, but the recorded source dependency is not reproducible from
+  a clean clone.
 - This package is `private: true`; it is not published to npm.
+
+## Syncing suite instructions
+
+Edit the shared [Suite impact template](docs/templates/suite-impact-stanza.md),
+then run `node scripts/inventory.mjs instructions-check <project>` from commons.
+Use `all` to check the inventory. The check is read-only and exits nonzero for
+drift or missing markers.
+
+To enroll a project, wrap only its shared `## Suite impact` section with
+`<!-- BEGIN SUITE IMPACT -->` and `<!-- END SUITE IMPACT -->` on their own
+lines. Leave project-specific rules outside the markers. Then run
+`node scripts/inventory.mjs instructions-sync <project>` and review the diff.
+Sync requires an explicit project name or `all`, writes only the marked block
+on the configured adoption branch, and skips checkouts with staged or
+unrelated changes. It never switches branches, commits, pushes, or builds.
+
+The Obsidian template and Zotero companion are both inventoried. For new
+plugins to inherit the managed block, it must also land on the branch used
+to scaffold them. Checking and syncing apply only to inventoried checkouts.
 
 ## Pushing changes
 

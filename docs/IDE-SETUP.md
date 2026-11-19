@@ -17,7 +17,7 @@ Exact file names and behaviors of these tools change; verify anything marked
 | `GEMINI.md` | Antigravity/Gemini: points to `AGENTS.md` |
 | `.kiro/steering/commons.md` | Kiro steering, always included; embeds `AGENTS.md` and `docs/HANDOFF.md` with `#[[file:...]]` (verify) |
 | `.kilo/command/commons-session.md` | Kilo slash command `/commons-session [item]` starts a session per the plan |
-| `obsidian-commons.code-workspace` | One multi-root workspace: commons + next-tab-group + perplexity-saver + property-porter |
+| `obsidian-commons.code-workspace` | Focused multi-root workspace for the most common library/consumer edits; not the full suite inventory |
 | `~/.config/kilo/AGENTS.md` (global, via chezmoi) | Kilo/Delta/Gemini on this machine: rule "Obsidian shared library" |
 
 Global rules only reach tools on this machine that read them. The GitHub app and
@@ -32,7 +32,9 @@ cloud agents never see them, which is why anything essential is also in the repo
 2. Kilo: start a session and run `/commons-session`. It reads `AGENTS.md` itself.
 3. Copilot: in Chat settings make sure "Use AGENTS.md" / instruction files are on
    (setting name varies by version, search "instruction" in Settings) (verify).
-4. Use the multi-root workspace only for work that changes commons AND a consumer.
+4. Use the focused multi-root workspace only for work that directly changes
+   commons AND one of its listed consumers. Prefer `node
+   scripts/inventory.mjs impact` to opening every repository.
    For migrating one plugin, open that plugin's folder alone (then the AI works
    from the `file:` junction and cannot edit commons by accident); the global rule
    still tells it where commons is and how to change it deliberately.
@@ -67,9 +69,8 @@ touches window/tab/popout/modal/color code (see the rule's classification).
 
 ## Handing work between tools and AIs
 
-- Everything a later session needs is in `docs/HANDOFF.md` (newest first) and the
-  ticked `docs/CHECKLIST.md`. A session that ends without updating them has not
-  finished.
+- Current state is in the short `docs/HANDOFF.md` and `docs/CHECKLIST.md`.
+  Move obsolete detail to `docs/history/`; do not preload that directory.
 - One AI per consumer plugin at a time, one AI editing commons at a time. Say which
   in `HANDOFF.md` when you start.
 - Use branches (`commons-adoption`) in plugins; plain `git merge` when green.
