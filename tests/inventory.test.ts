@@ -231,7 +231,11 @@ describe('suite inventory', () => {
                 }, null, 2)}\n`,
             );
             git('init', '-q', '-b', 'shared-adoption');
-            const result = syncCommunityReviewProject(localInventory, localInventory.projects[1], { install: false });
+            const result = syncCommunityReviewProject(
+                localInventory,
+                localInventory.projects[1],
+                { install: false, skipPreflight: true },
+            );
             expect(result).toMatchObject({ project: 'alpha', synced: true, configChanged: true, packageChanged: true });
             const packageJson = JSON.parse(readFileSync(path.join(consumer, 'package.json'), 'utf8'));
             expect(packageJson.scripts.check).toBe(
@@ -245,6 +249,104 @@ describe('suite inventory', () => {
         } finally {
             rmSync(root, { recursive: true, force: true });
         }
+    });
+
+    it('parses positional maintenance targets and implicit commons selection', async () => {
+        const {
+            parseMaintenanceArguments,
+            selectCommunityReviewProjectSet,
+            selectMaintenanceProjectSet,
+        } = await inventoryModule();
+
+        expect(
+            parseMaintenanceArguments([
+                'alpha',
+                'beta',
+                '--apply',
+                '--update-rules',
+                '--bot=sourcery',
+                '--json',
+            ]),
+        ).toEqual({
+            targets: ['alpha', 'beta'],
+            options: {
+                apply: true,
+                dryRun: false,
+                json: true,
+                updateRules: true,
+                bot: 'sourcery',
+            },
+        });
+        expect(() => parseMaintenanceArguments(['--apply', '--dry-run'])).toThrow(/combine/);
+
+        expect(
+            selectCommunityReviewProjectSet(inventory, ['alpha'], { includeCommons: true })
+                .map((project: { name: string }) => project.name),
+        ).toEqual(['shared', 'alpha']);
+        expect(
+            selectMaintenanceProjectSet(inventory, ['alpha'])
+                .map((project: { name: string }) => project.name),
+        ).toEqual(['shared', 'alpha']);
+        expect(
+            selectMaintenanceProjectSet(inventory, ['companion'])
+                .map((project: { name: string }) => project.name),
+        ).toEqual(['companion']);
+        expect(() => selectCommunityReviewProjectSet(inventory, ['all', 'alpha'])).toThrow(/all/);
+    });
+
+    it('preserves the declared version range when planning an Obsidian rules update', async () => {
+        const { currentDependencyVersion, dependencySpecForLatest } = await inventoryModule();
+
+        expect(currentDependencyVersion('^0.6.0')).toBe('0.6.0');
+        expect(dependencySpecForLatest('^0.6.0', '0.7.0')).toBe('^0.7.0');
+        expect(dependencySpecForLatest('~0.6.0', '0.6.1')).toBe('~0.6.1');
+    });
+
+    it('classifies and gates Dependabot and Sourcery pull requests conservatively', async () => {
+        const { assessBotPullRequest, classifyBotPullRequest } = await inventoryModule();
+        const clean = {
+            number: 1,
+            author: { login: 'app/dependabot' },
+            headRefName: 'dependabot/npm_and_yarn/example',
+            isDraft: false,
+            mergeable: 'MERGEABLE',
+            mergeStateStatus: 'CLEAN',
+            reviewDecision: 'APPROVED',
+            statusCheckRollup: [{ name: 'build', status: 'COMPLETED', conclusion: 'SUCCESS' }],
+        };
+        expect(classifyBotPullRequest(clean)).toBe('dependabot');
+        expect(assessBotPullRequest(clean, 'dependabot')).toMatchObject({
+            selected: true,
+            eligible: true,
+            approvalNeeded: false,
+        });
+
+        const sourceryReview = {
+            ...clean,
+            number: 2,
+            author: { login: 'sourcery-ai[bot]' },
+            headRefName: 'sourcery/refactor',
+            mergeStateStatus: 'BLOCKED',
+            reviewDecision: 'REVIEW_REQUIRED',
+        };
+        expect(assessBotPullRequest(sourceryReview, 'sourcery')).toMatchObject({
+            bot: 'sourcery',
+            eligible: true,
+            approvalNeeded: true,
+        });
+        expect(
+            assessBotPullRequest(
+                {
+                    ...sourceryReview,
+                    reviewDecision: 'CHANGES_REQUESTED',
+                },
+                'sourcery',
+            ),
+        ).toMatchObject({ eligible: false, reasons: expect.arrayContaining(['changes requested']) });
+        expect(assessBotPullRequest(clean, 'sourcery')).toMatchObject({
+            selected: false,
+            eligible: false,
+        });
     });
 
     it('finds only consumers affected by a changed shared-library surface', async () => {

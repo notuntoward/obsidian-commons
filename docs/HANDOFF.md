@@ -59,6 +59,30 @@ Detailed history through 2026-11-15 remains in:
 - Perplexity Saver's required peer build reached all tests but one unrelated
   leaf-restoration test fails; lint, community review and typecheck pass.
 
+## 2026-11-19 - Add manual bot and community maintenance commands
+
+### Done
+
+- Added positional multi-project support for `community-review`.
+- Added independent `bot-prs` handling for Dependabot and Sourcery PRs.
+- Added `community-review --update-rules`, which checks npm once and includes
+  commons whenever a selected consumer's canonical lint dependency is updated.
+- Added `maintain` as a dry-run-safe composition of bot PR handling, rule
+  updates and leaf community validation.
+
+### Decisions
+
+- Mutating maintenance requires explicit `--apply`; dry-run is the default.
+- Bot PRs are approved and merged only after checks, conflicts and review state
+  are safe; branch-rule bypasses are never used.
+- No local LLM invocation, scheduled workflow or hosted agent is embedded in the
+  command. It reports work and is intended to be run by a local maintainer.
+
+### Next
+
+- Use `bot-prs --bot dependabot|sourcery <projects...>` for focused PR
+  handling and `maintain <projects...>` for the unified pass.
+
 ## 2026-11-19 - Add a suite-wide Obsidian community-review gate
 
 ### Done

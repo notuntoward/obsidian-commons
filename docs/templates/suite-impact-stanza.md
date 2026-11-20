@@ -15,3 +15,9 @@ community-rule lint gate. This command runs only each selected repository's
 local `npm run lint:community-review`; a consumer check/build must never start a
 suite traversal. Standalone browser userscripts are outside the Obsidian
 runtime profile and remain under the repository's normal lint rules.
+
+For manual repository maintenance, run `{{inventoryCommand}} bot-prs
+<project...>` and `{{inventoryCommand}} maintain <project...>`. They default to
+dry-run; add `--apply` only to approve/update eligible bot PRs and synchronized
+rule dependencies. `maintain` implicitly adds commons for any Obsidian review
+target; positional `all` selects the entire inventory.

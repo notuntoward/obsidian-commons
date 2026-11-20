@@ -28,6 +28,7 @@ developers' work are out of scope.
 | D10 | Optional keyboard link activation uses `commons/links` and an owner-document DOM handoff | Steady Links and Saver cooperate without hard dependencies, duplicate keymaps or cross-plugin imports; URL and opening policy stay in consumers |
 | D11 | Cache exact instructions and validation per unchanged inputs; load detailed guides conditionally. Docs-only work uses text checks, publication reuses valid evidence, and source/API work checks affected consumers once | Avoid recursive document loading and repeated validation/builds while preserving behavioral and publication safeguards |
 | D12 | `obsidian-commons` is the suite control plane as well as the Obsidian library; project/relationship inventory is generic rather than consumer-specific | one current repository already contains the cross-plugin map, without adding another home repo or mixing Zotero/Chrome runtime code into commons |
+| D13 | Bot-PR and Obsidian community-rule maintenance is a manual, dry-run-safe inventory operation composed from independent `bot-prs`, `community-review` and `maintain` commands | GitHub detection is free and deterministic; local LLM repair is invoked only for selected failures, with no hosted-agent cost or recursive CI |
 
 ## How a work session goes (any AI, any IDE)
 

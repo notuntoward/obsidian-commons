@@ -32,6 +32,8 @@ decisions, incomplete work and verification gates.
   local leaf scripts through the inventory, and prevent recursive suite checks.
 - [x] Complete and validate the first suite-wide community-review baseline for
   commons, every Obsidian consumer and the template.
+- [x] Add dry-run-safe positional `bot-prs` and `maintain` inventory commands
+  alongside independent community-rule updates.
 - [ ] After Saver's current dirty `master` work is reconciled, add the same
   instruction without overwriting its existing `AGENTS.md` changes.
 - [x] Validate the full inventory against the new schema and commands: commons

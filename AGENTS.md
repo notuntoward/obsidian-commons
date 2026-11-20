@@ -42,14 +42,25 @@ GitHub repo public, or dropping a supported Obsidian version).
 - `npm test` / `npm run test:watch`, `npm run lint`, `npm run typecheck`.
 - `node scripts/inventory.mjs status | impact [name] | use-local <name|all> |
   use-tag <name|all> <tag> | check <name|all> |
-  community-review [name|all] | community-review-sync [name|all] |
+  community-review [names...] | bot-prs [names...] | maintain [names...] |
+  community-review-sync [names...] |
   release-check [name|all]`.
   `scripts/consumers.mjs` remains a compatibility entry point.
 - `npm run lint:community-review` is the leaf Obsidian community-rule gate.
   The inventory `community-review` command runs only that local leaf command in
   each selected repository. A local check/build must never traverse consumers.
-- `community-review-sync` copies the canonical config and updates local scripts
-  and dependencies without changing lint rules to hide findings.
+- `community-review-sync` plans canonical config/script/dependency drift and,
+  with `--apply`, updates it without changing lint rules to hide findings.
+- `community-review --update-rules` checks npm once, implicitly includes commons,
+  and plans or updates the selected repositories to the latest
+  `eslint-plugin-obsidianmd`. Mutation requires `--apply`.
+- `bot-prs` independently plans or, with `--apply`, approves and merges eligible
+  Dependabot and Sourcery PRs. It never bypasses failed checks or branch rules.
+- `maintain` composes bot PR handling, the latest-rules update and leaf community
+  review. Any selected Obsidian review target implicitly adds commons for both
+  bot PR and canonical-rule handling. All maintenance commands are manual,
+  default to dry-run for mutation, accept positional project names and support
+  `--json`. See `docs/MAINTENANCE.md` for the operator examples.
 - Use `npm install` (never `npm ci`) locally; `npm ci` can fail with EPERM on Windows
   when antivirus holds `esbuild.exe`. CI uses `npm ci`.
 - Line endings: LF everywhere (`.gitattributes`, `core.autocrlf=input` set locally).
