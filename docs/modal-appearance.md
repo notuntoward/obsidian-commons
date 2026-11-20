@@ -41,6 +41,28 @@ for non-obvious shortcuts, selection, skipping or navigation. Reserve accent
 color for primary actions, selected controls and focus; reserve callouts for
 genuine warnings or consequential decisions, not routine instructions.
 
+## Search and result hierarchy
+
+For suggestion pickers, keep the primary result recognizable and align its
+secondary lines with the start of its text, not with the outer edge of a row
+that also contains a checkbox or badge. Follow File Palette's compact hierarchy:
+normal primary text, smaller readable muted details and Obsidian's native
+`suggestion-highlight` emphasis for matched fragments. Use a field name when it
+identifies the matching property; where a hidden tab title explains a result,
+use a short `Match:` label. Do not use an unexplained symbol such as `?`.
+
+Show a matching secondary title when it explains why a result appeared, but do
+not add unrelated titles or match lines with an empty filter. Align counts and
+other contextual details with the same content column. Preserve action details
+such as tabs to close or keep as distinct, readable information; do not make
+derived counts searchable merely because they are displayed. Long titles and
+details should truncate or wrap without overlapping controls, and full text
+should remain available to assistive technology or through a tooltip.
+
+The highlight style for matches inside a document may need a stronger fill or
+outline to distinguish the active match; it need not be copied into a compact
+picker. Preserve native selection, focus and match affordances in either case.
+
 ## Functional styles take precedence
 
 This is not a global modal reset. Do not blanket-restyle native dialogs,
