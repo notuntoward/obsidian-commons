@@ -103,15 +103,18 @@ export function getFilePageColor(
 
     let file: TFile | null = null;
     if (typeof fileOrPath === 'string') {
-        const abstract = app.vault?.getAbstractFileByPath?.(fileOrPath);
-        if (abstract instanceof TFile) {
-            file = abstract;
-        } else {
-            file = app.metadataCache?.getFirstLinkpathDest?.(fileOrPath, '') ?? null;
-            if (!file) {
-                file = new TFile();
-                file.path = fileOrPath;
+        try {
+            const abstract = app.vault?.getAbstractFileByPath?.(fileOrPath);
+            if (abstract instanceof TFile) {
+                file = abstract;
+            } else {
+                const resolved = app.metadataCache?.getFirstLinkpathDest?.(fileOrPath, '') ?? null;
+                if (resolved instanceof TFile) {
+                    file = resolved;
+                }
             }
+        } catch {
+            return null;
         }
     } else if (fileOrPath instanceof TFile || (typeof fileOrPath === 'object' && 'path' in fileOrPath)) {
         file = fileOrPath;

@@ -93,6 +93,13 @@ describe('commons guardrails', () => {
         expect(offenders).toEqual([]);
     });
 
+    it('does not fabricate Obsidian file or folder objects', () => {
+        const offenders = library
+            .filter((f) => /\bnew T(File|Folder)\s*\(/.test(f.code))
+            .map((f) => f.rel);
+        expect(offenders).toEqual([]);
+    });
+
     it('calls chooser.setSelectedItem only inside modal.ts, never with a boolean (real signature is (index, event?))', () => {
         const offenders = library.flatMap((f) => {
             const calls = [...f.code.matchAll(/\.setSelectedItem\(([^)]*)\)/g)].map((m) => m[1]);

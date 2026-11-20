@@ -8,6 +8,35 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-11-19 - Keep unresolved page-color paths non-destructive
+
+### Done
+
+- Stopped `commons/color` from fabricating `TFile` objects for unresolved
+  path strings. Obsidian 1.15 requires the internal constructor's vault and
+  path arguments; the invalid object aborted File Palette's first external
+  suggestion render and left only the parent row plus one file visible.
+- File Palette now avoids page-color lookup entirely for external rows and
+  sets their path metadata directly.
+- Added commons and consumer regressions plus a guardrail against constructing
+  Obsidian file or folder objects in library source.
+
+### Validation
+
+- Commons `npm run check`: 395 tests passed.
+- File Palette `npm run build`: 196 tests passed; root `main.js` rebuilt
+  with the unresolved-path resolver and taller native prompt layout.
+- Page Color Prop `npm run build`: 114 tests passed; Steady Links
+  `npm run build`: 1,234 tests passed.
+- Perplexity Saver remains blocked by its unrelated blank-tab leaf-restoration
+  assertion (1,465 tests passed, 1 failed); the color change reached no test
+  failure there and its build did not reach bundling.
+
+### Manual verification
+
+- Reload File Palette and confirm the external-folder list expands to the
+  prompt height and displays all rows without clipping.
+
 ## 2026-11-19 - Share external-file link generation
 
 ### Done

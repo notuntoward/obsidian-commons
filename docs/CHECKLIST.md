@@ -10,6 +10,8 @@ decisions, incomplete work and verification gates.
   extracted and covered by guardrails.
 - [x] External-file link classification and Markdown `file://` generation are
   shared by File Palette and Steady Links with consumer-controlled opt-ins.
+- [x] Shared page-color lookup returns no color for unresolved paths instead of
+  constructing Obsidian file objects; consumers may safely render external rows.
 - [x] Current Obsidian consumers adopted `commons`; the Zotero companion is
   tracked as a protocol peer.
 - [x] `file:` junctions provide the fast local adoption loop.

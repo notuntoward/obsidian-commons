@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TFile, type App } from 'obsidian';
 import { FakeWorkspace } from '../src/testing';
 import { getFilePageColor, applyFilePageColor, matchesPageColorRuleValue } from '../src/color';
@@ -20,9 +20,12 @@ describe('page-color resolution and element coloring', () => {
     });
 
     it('returns null when given nullish inputs or non-file paths', () => {
+        const getFileCache = vi.spyOn(app.metadataCache, 'getFileCache');
+
         expect(getFilePageColor(app, null)).toBeNull();
         expect(getFilePageColor(app, undefined)).toBeNull();
         expect(getFilePageColor(app, 'nonexistent.md')).toBeNull();
+        expect(getFileCache).not.toHaveBeenCalled();
     });
 
     it('resolves color via page-color-prop plugin getFileColor API', () => {
@@ -43,6 +46,8 @@ describe('page-color resolution and element coloring', () => {
         appWithPlugin.plugins = {
             getPlugin: (id: string) => (id === 'page-color-prop' ? pcpMock : null),
         };
+        (app.vault as unknown as { getAbstractFileByPath: (path: string) => TFile | null })
+            .getAbstractFileByPath = (path: string) => path === file.path ? file : null;
 
         expect(getFilePageColor(app, file)).toBe('#0e9afd');
         expect(getFilePageColor(app, 'Notes/Important.md')).toBe('#0e9afd');
