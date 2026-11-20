@@ -8,6 +8,8 @@ decisions, incomplete work and verification gates.
 
 - [x] Obsidian-owned window/tab/focus/OS/modal/search/property/color/test helpers
   extracted and covered by guardrails.
+- [x] External-file link classification and Markdown `file://` generation are
+  shared by File Palette and Steady Links with consumer-controlled opt-ins.
 - [x] Current Obsidian consumers adopted `commons`; the Zotero companion is
   tracked as a protocol peer.
 - [x] `file:` junctions provide the fast local adoption loop.

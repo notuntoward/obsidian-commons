@@ -49,7 +49,7 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 | `commons/windows` | `forEachWindow` (per-window setup, pop-out aware), `onEachDocument`, `setTimeoutIn`, `requestFrameIn`, clipboard in a window, `ownerWindow`, `eventWindow` | the fix for "works in main window only" |
 | `commons/modal` | safe chooser helpers, `attachSuggestionPaging`, `registerEmacsMotionKeys`, `addPickerHeader`, `closeOnEscapeFromOtherWindows`, fuzzy-highlight helpers, `applyModalAppearance` | [opt-in appearance standard](modal-appearance.md) |
 | `commons/search` | orderless picker search (`matchParts`, `joinedSearch`), literal transcript ranges, shared search exit/highlight/repeat policy | |
-| `commons/links` | keyboard link-activation handoff and reversible native follow-link adapter | consumers own URL parsing and opening policy |
+| `commons/links` | keyboard link-activation handoff, reversible native follow-link adapter, and external-file URI generation/classification | consumers own permission policy and opening behavior |
 | `commons/geometry` | `ringOrder`, `cyclicNeighbor`, `relativeDirection`, `windowScreenRect` | pure, no Obsidian |
 | `commons/flash` | `flashEditorLine` (fading line highlight in a CodeMirror scroller), `lineFlashBackground`, shared mode labels and duration/size ranges | used by Visible Cursor's view-change flash and Saver's post-insert flash; the shared `commons-flash-line` class makes concurrent flashes replace each other |
 | `commons/properties` | vault property/tag catalog, property-value suggestions, compact single/multi-value picker | public metadata APIs only |

@@ -8,6 +8,28 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-11-19 - Share external-file link generation
+
+### Done
+
+- Added external-file path classification and absolute Markdown `file://`
+  generation to `commons/links`, including fragments, UNC paths and URI-safe
+  path encoding.
+- Adopted the shared helpers in File Palette and Steady Links; both now detect
+  `TExternalFile` instead of sending it through vault-link generation.
+- Added independently persisted, disabled-by-default external-link settings
+  with explicit notices in both consumers.
+
+### Validation
+
+- Commons `npm run check`: 394 tests passed.
+- Steady Links `npm run build`: 1,234 tests passed and the fresh root bundle
+  contains the external-link setting and warning fingerprints.
+- File Palette `npm run build`: 191 tests passed and the fresh root bundle
+  contains the external-link setting and warning fingerprints.
+- Perplexity Saver's required peer build reached all tests but one unrelated
+  leaf-restoration test fails; lint, community review and typecheck pass.
+
 ## 2026-11-19 - Add a suite-wide Obsidian community-review gate
 
 ### Done
