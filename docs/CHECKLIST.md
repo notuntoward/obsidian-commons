@@ -8,6 +8,9 @@ decisions, incomplete work and verification gates.
 
 - [x] Obsidian-owned window/tab/focus/OS/modal/search/property/color/test helpers
   extracted and covered by guardrails.
+- [x] Line-flash consumers share a centered visual profile and compact
+  declarative settings layout while retaining independent triggers, colors and
+  storage.
 - [x] External-file link classification and Markdown `file://` generation are
   shared by File Palette and Steady Links with consumer-controlled opt-ins.
 - [x] Shared page-color lookup returns no color for unresolved paths instead of

@@ -8,6 +8,47 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-11-20 - Compact and align shared line flashes
+
+### Done
+
+- Added a shared `commons/flash` visual profile and compact Direction / Duration
+  / Width settings group with hover-or-focus descriptions and responsive
+  stacking.
+- Saver uses that profile and combines its theme toggle plus light/dark flash
+  colors into one native row. Existing saved flash settings remain unchanged;
+  fresh installs now start centered like Visible Cursor.
+- Both consumers use the same one-line theme/light/dark color row. Custom
+  swatches remain visible but explicitly dimmed and disabled while theme colors
+  are active, following Obsidian's distinction between disabled and hidden
+  controls.
+- Direction dropdowns now use their intrinsic content width; duration and width
+  sliders are compact, and every control starts from the same left edge rather
+  than being right-justified across the row.
+- Visible Cursor's row remains in the shared Flash Effect group and continues
+  to control the cursor itself. Neither plugin reads the other plugin's settings
+  or requires it at runtime.
+
+### Validation
+
+- Commons `npm run check`: 398 tests passed.
+- Perplexity Saver `npm run build`: 1,493 tests passed; fresh root `main.js`
+  contains the `Insertion flash` and compact color-row fingerprints.
+- Visible Cursor `npm run build`: 164 tests passed; fresh root `main.js`
+  contains the shared compact-settings fingerprint.
+
+### Manual verification
+
+- Reload both plugins and inspect the Flash Effect / Insertion flash groups at
+  wide and narrow settings widths.
+- Confirm Saver's theme toggle immediately disables/enables its two color
+  swatches, the inactive swatches remain visibly muted, and Direction = Off
+  disables the compact dependent controls.
+- Confirm Visible Cursor uses the same one-line color row inside Flash Effect
+  and that its custom colors still refresh both cursor and line flash.
+- Compare both plugins at wide and narrow settings widths; direction, duration,
+  width and theme controls should share a left edge without oversized controls.
+
 ## 2026-11-20 - Ignore stale leaves during pop-out moves
 
 ### Done

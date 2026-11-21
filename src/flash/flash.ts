@@ -1,3 +1,4 @@
+import type { ColorComponent, Setting, SettingDefinitionGroup, SettingGroupItem } from 'obsidian';
 import { ownerWindow, setTimeoutIn } from '../windows';
 
 /** Where the line flash is brightest: at the left edge, the right edge, or the given x position. */
@@ -38,6 +39,14 @@ export const LINE_FLASH_MODE_LABELS: Record<LineFlashMode, string> = {
 export const LINE_FLASH_DURATION = { min: 200, max: 1500, step: 50, default: 1000 } as const;
 export const LINE_FLASH_SIZE = { min: 4, max: 30, step: 1, default: 15 } as const;
 
+/** Shared visual defaults so flash-capable plugins look consistent out of the box. */
+export const LINE_FLASH_DEFAULT_PROFILE = {
+    mode: 'centered',
+    durationMs: LINE_FLASH_DURATION.default,
+    sizeChars: LINE_FLASH_SIZE.default,
+    opacity: 0.8,
+} as const satisfies Omit<LineFlashOptions, 'color'>;
+
 export function formatFlashDuration(ms: number): string {
     return `${(ms / 1000).toFixed(2)}s`;
 }
@@ -52,6 +61,281 @@ export function formatFlashSize(chars: number): string {
  */
 export const LINE_FLASH_CLASS = 'commons-flash-line';
 const FADE_ANIMATION = 'commons-flash-line-fade';
+export const LINE_FLASH_SETTINGS_CLASS = 'commons-line-flash-settings';
+const LINE_FLASH_COLOR_ROW_CLASS = 'commons-line-flash-colors';
+const FLASH_SETTINGS_STYLE_ATTRIBUTE = 'data-commons-flash-settings';
+
+type SettingDisabled = boolean | (() => boolean);
+
+export interface LineFlashSettingControl {
+    key: string;
+    name?: string;
+    desc?: string;
+    aliases?: string[];
+    disabled?: SettingDisabled;
+}
+
+export interface LineFlashColorValue<T> {
+    get: () => T;
+    set: (value: T) => void | Promise<void>;
+}
+
+export interface LineFlashColorSettings {
+    name?: string;
+    aliases?: string[];
+    desc?: string;
+    disabled?: () => boolean;
+    useTheme: LineFlashColorValue<boolean>;
+    light: LineFlashColorValue<string>;
+    dark: LineFlashColorValue<string>;
+}
+
+export interface LineFlashSettingsOptions {
+    heading: string;
+    mode: LineFlashSettingControl & {
+        options?: Record<string, string>;
+    };
+    duration: LineFlashSettingControl;
+    size: LineFlashSettingControl;
+    colors?: LineFlashColorSettings;
+}
+
+/**
+ * Install the compact settings layout in the tab's own document. Consumers can
+ * safely call this repeatedly; each document receives one style element.
+ */
+export function installLineFlashSettingsStyles(doc: Document): void {
+    if (doc.querySelector(`style[${FLASH_SETTINGS_STYLE_ATTRIBUTE}]`)) return;
+    const style = doc.createElement('style');
+    style.setAttribute(FLASH_SETTINGS_STYLE_ATTRIBUTE, '');
+    style.textContent = `
+        .${LINE_FLASH_SETTINGS_CLASS} {
+            container-type: inline-size;
+        }
+        .${LINE_FLASH_SETTINGS_CLASS} .setting-item {
+            position: relative;
+            display: grid;
+            grid-template-columns: minmax(10rem, 1fr) minmax(17rem, 26rem);
+            align-items: center;
+            gap: 6px 16px;
+            min-height: 42px;
+            padding-block: 8px;
+        }
+        .${LINE_FLASH_SETTINGS_CLASS} .setting-item-info {
+            display: contents;
+        }
+        .${LINE_FLASH_SETTINGS_CLASS} .setting-item-name {
+            grid-column: 1;
+            grid-row: 1;
+        }
+        .${LINE_FLASH_SETTINGS_CLASS} .setting-item-control {
+            grid-column: 2;
+            grid-row: 1;
+            min-width: 0;
+            max-width: 100%;
+            padding: 0;
+            justify-content: flex-start;
+            gap: var(--size-4-2);
+        }
+        .${LINE_FLASH_SETTINGS_CLASS} .setting-item-control select {
+            width: auto;
+            min-width: 0;
+            max-width: 100%;
+        }
+        .${LINE_FLASH_SETTINGS_CLASS} .setting-item-control input[type="range"] {
+            width: min(12rem, 100%);
+            min-width: 8rem;
+            margin-inline-start: 0;
+        }
+        .${LINE_FLASH_SETTINGS_CLASS} .setting-item-description {
+            position: absolute;
+            z-index: 20;
+            top: calc(100% - 2px);
+            inset-inline-end: 0;
+            width: min(34rem, 100%);
+            margin: 0;
+            padding: var(--size-4-2) var(--size-4-3);
+            color: var(--text-normal);
+            background: var(--background-secondary);
+            border: 1px solid var(--background-modifier-border);
+            border-radius: var(--radius-s);
+            box-shadow: var(--shadow-s);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transform: translateY(-2px);
+            transition: opacity 100ms ease, transform 100ms ease, visibility 100ms ease;
+        }
+        .${LINE_FLASH_SETTINGS_CLASS} .setting-item:hover .setting-item-description,
+        .${LINE_FLASH_SETTINGS_CLASS} .setting-item:focus-within .setting-item-description {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+        .${LINE_FLASH_SETTINGS_CLASS} .${LINE_FLASH_COLOR_ROW_CLASS} .setting-item-control {
+            flex-wrap: wrap;
+        }
+        .${LINE_FLASH_COLOR_ROW_CLASS} .commons-line-flash-theme-label {
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+        .${LINE_FLASH_COLOR_ROW_CLASS} .commons-line-flash-color-label {
+            color: var(--text-muted);
+            font-size: var(--font-ui-smaller);
+        }
+        .${LINE_FLASH_COLOR_ROW_CLASS} input[type="color"] {
+            width: 42px;
+            height: 30px;
+            padding: 2px;
+            transition: opacity 100ms ease, filter 100ms ease;
+        }
+        .${LINE_FLASH_COLOR_ROW_CLASS}.is-using-theme-colors .commons-line-flash-color-label,
+        .${LINE_FLASH_COLOR_ROW_CLASS}.is-using-theme-colors input[type="color"] {
+            opacity: 0.42;
+            filter: saturate(0.45);
+        }
+        .${LINE_FLASH_COLOR_ROW_CLASS} input[type="color"]:disabled {
+            cursor: not-allowed;
+        }
+        @container (max-width: 560px) {
+            .${LINE_FLASH_SETTINGS_CLASS} .setting-item {
+                grid-template-columns: minmax(0, 1fr);
+            }
+            .${LINE_FLASH_SETTINGS_CLASS} .setting-item-control {
+                grid-column: 1;
+                grid-row: 2;
+                justify-content: flex-start;
+            }
+        }
+    `;
+    doc.head.appendChild(style);
+}
+
+function renderLineFlashColors(setting: Setting, colors: LineFlashColorSettings): void {
+    let useTheme = colors.useTheme.get();
+    let lightPicker: ColorComponent | undefined;
+    let darkPicker: ColorComponent | undefined;
+    const rowDisabled = (): boolean => colors.disabled?.() ?? false;
+    const sync = (): void => {
+        const disabled = rowDisabled();
+        setting.setDisabled(disabled);
+        setting.settingEl.classList.toggle('is-using-theme-colors', useTheme);
+        lightPicker?.setDisabled(disabled || useTheme);
+        darkPicker?.setDisabled(disabled || useTheme);
+        setting.controlEl.querySelectorAll<HTMLInputElement>('input[type="color"]').forEach((input) => {
+            input.title = useTheme ? 'Turn off Use theme to choose this color.' : '';
+        });
+    };
+
+    setting.setClass(LINE_FLASH_COLOR_ROW_CLASS);
+    setting.addToggle((toggle) => {
+        toggle
+            .setValue(useTheme)
+            .setDisabled(rowDisabled())
+            .onChange((value) => {
+                useTheme = value;
+                sync();
+                return colors.useTheme.set(value);
+            });
+    });
+
+    const doc = setting.controlEl.ownerDocument;
+    const themeLabel = doc.createElement('span');
+    themeLabel.className = 'commons-line-flash-theme-label';
+    themeLabel.textContent = 'Use theme';
+    setting.controlEl.appendChild(themeLabel);
+
+    const lightLabel = doc.createElement('span');
+    lightLabel.className = 'commons-line-flash-color-label';
+    lightLabel.textContent = 'Light';
+    lightLabel.setAttribute('aria-hidden', 'true');
+    setting.controlEl.appendChild(lightLabel);
+    setting.addColorPicker((picker) => {
+        lightPicker = picker
+            .setValue(colors.light.get())
+            .onChange(colors.light.set);
+    });
+
+    const darkLabel = doc.createElement('span');
+    darkLabel.className = 'commons-line-flash-color-label';
+    darkLabel.textContent = 'Dark';
+    darkLabel.setAttribute('aria-hidden', 'true');
+    setting.controlEl.appendChild(darkLabel);
+    setting.addColorPicker((picker) => {
+        darkPicker = picker
+            .setValue(colors.dark.get())
+            .onChange(colors.dark.set);
+    });
+
+    const inputs = setting.controlEl.querySelectorAll('input[type="color"]');
+    inputs[0]?.setAttribute('aria-label', 'Light theme color');
+    inputs[1]?.setAttribute('aria-label', 'Dark theme color');
+    sync();
+}
+
+/** Build the shared compact flash controls while leaving storage and color policy with the consumer. */
+export function createLineFlashSettingsGroup(
+    options: LineFlashSettingsOptions,
+    doc?: Document,
+): SettingDefinitionGroup<string> {
+    if (doc) installLineFlashSettingsStyles(doc);
+    const items: SettingGroupItem<string>[] = [
+        {
+            name: options.mode.name ?? 'Direction',
+            aliases: options.mode.aliases ?? ['Flash direction', 'Line highlight'],
+            desc: options.mode.desc ?? 'Choose the direction or turn off the line flash.',
+            control: {
+                type: 'dropdown' as const,
+                key: options.mode.key,
+                options: options.mode.options ?? { off: 'Off', ...LINE_FLASH_MODE_LABELS },
+                disabled: options.mode.disabled,
+            },
+        },
+        {
+            name: options.duration.name ?? 'Duration',
+            aliases: options.duration.aliases ?? ['Flash duration'],
+            desc: options.duration.desc ?? 'How long the line flash remains visible.',
+            control: {
+                type: 'slider' as const,
+                key: options.duration.key,
+                min: LINE_FLASH_DURATION.min,
+                max: LINE_FLASH_DURATION.max,
+                step: LINE_FLASH_DURATION.step,
+                displayFormat: formatFlashDuration,
+                disabled: options.duration.disabled,
+            },
+        },
+        {
+            name: options.size.name ?? 'Width',
+            aliases: options.size.aliases ?? ['Flash size', 'Flash width'],
+            desc: options.size.desc ?? 'Width of the bright part of the line flash.',
+            control: {
+                type: 'slider' as const,
+                key: options.size.key,
+                min: LINE_FLASH_SIZE.min,
+                max: LINE_FLASH_SIZE.max,
+                step: LINE_FLASH_SIZE.step,
+                displayFormat: formatFlashSize,
+                disabled: options.size.disabled,
+            },
+        },
+    ];
+    if (options.colors) {
+        const colors = options.colors;
+        items.push({
+            name: colors.name ?? 'Colors',
+            aliases: colors.aliases ?? ['Flash colors', 'Use theme colors', 'Light theme color', 'Dark theme color'],
+            desc: colors.desc ?? 'Use the theme accent, or choose light- and dark-theme flash colors.',
+            render: (setting: Setting) => renderLineFlashColors(setting, colors),
+        });
+    }
+    return {
+        type: 'group',
+        heading: options.heading,
+        cls: LINE_FLASH_SETTINGS_CLASS,
+        items,
+    };
+}
 
 function tint(color: string, opacity: number): string {
     const percent = Math.round(Math.max(0, Math.min(1, opacity)) * 1000) / 10;
