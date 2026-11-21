@@ -8,6 +8,19 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-11-21 - Keep flash dropdowns compact in narrow settings
+
+- Obsidian's 400px container query forces dropdowns to full width with a more
+  specific selector than the shared rule. Flash stylesheet version 7 restores
+  intrinsic dropdown widths while keeping them bounded by their container.
+- Visible Cursor applies the same narrow behavior to its appearance dropdowns.
+- Reload Saver and Visible Cursor and check narrow and wide settings windows.
+
+## 2026-11-21 - Rename the shared flash style control
+
+- Renamed Direction to Flash Style in shared flash settings without changing
+  options, behavior, or responsive styling.
+
 ## 2026-11-21 - Improve flash lock legibility
 
 - Flash lock icons are larger and thicker and prefer white when its WCAG

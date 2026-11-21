@@ -66,7 +66,7 @@ export const LINE_FLASH_SETTINGS_CLASS = 'commons-line-flash-settings';
 const LINE_FLASH_COLOR_ROW_CLASS = 'commons-line-flash-colors';
 const LINE_FLASH_KEYBOARD_FOCUS_CLASS = 'commons-line-flash-keyboard-focus';
 const FLASH_SETTINGS_STYLE_ATTRIBUTE = 'data-commons-flash-settings';
-const FLASH_SETTINGS_STYLE_VERSION = 6;
+const FLASH_SETTINGS_STYLE_VERSION = 7;
 const FLASH_CONTRAST_OBSERVER_ATTRIBUTE = 'data-commons-flash-contrast-observer-v6';
 const FLASH_SETTINGS_INTERACTION_ATTRIBUTE = 'data-commons-flash-settings-interactions';
 
@@ -245,7 +245,7 @@ export function installLineFlashSettingsStyles(doc: Document): void {
             justify-content: flex-start;
             gap: var(--size-4-2);
         }
-        .${LINE_FLASH_SETTINGS_CLASS} .setting-item-control select {
+        .${LINE_FLASH_SETTINGS_CLASS} .setting-item:not(.mod-toggle) .setting-item-control select {
             width: auto;
             min-width: 0;
             max-width: 100%;
@@ -432,7 +432,7 @@ export function createLineFlashSettingsGroup(
     if (doc) installLineFlashSettingsStyles(doc);
     const items: SettingGroupItem<string>[] = [
         {
-            name: options.mode.name ?? 'Direction',
+            name: options.mode.name ?? 'Flash Style',
             aliases: options.mode.aliases ?? ['Flash direction', 'Line highlight'],
             desc: options.mode.desc ?? 'Choose the direction or turn off the line flash.',
             control: {

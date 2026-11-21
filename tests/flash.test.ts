@@ -173,7 +173,7 @@ describe('line flash settings', () => {
 
     it('upgrades a stale shared style installed by another flash consumer', () => {
         const stale = document.head.appendChild(document.createElement('style'));
-        stale.setAttribute('data-commons-flash-settings', '5');
+        stale.setAttribute('data-commons-flash-settings', '6');
         stale.textContent = `
             .commons-line-flash-settings .setting-item:focus-within .setting-item-description {
                 visibility: visible;
@@ -189,7 +189,7 @@ describe('line flash settings', () => {
 
         const styles = document.head.querySelectorAll<HTMLStyleElement>('style[data-commons-flash-settings]');
         expect(styles).toHaveLength(1);
-        expect(styles[0]?.getAttribute('data-commons-flash-settings')).toBe('6');
+        expect(styles[0]?.getAttribute('data-commons-flash-settings')).toBe('7');
         expect(styles[0]?.textContent).toContain('commons-line-flash-keyboard-focus');
         expect(styles[0]?.textContent).not.toContain(':focus-within');
 
@@ -234,7 +234,7 @@ describe('line flash settings', () => {
         }, document);
 
         expect(group.cls).toBe(LINE_FLASH_SETTINGS_CLASS);
-        expect(group.items?.map((item) => item.name)).toEqual(['Direction', 'Duration', 'Width', 'Colors']);
+        expect(group.items?.map((item) => item.name)).toEqual(['Flash Style', 'Duration', 'Width', 'Colors']);
         expect(group.items?.[0]).toMatchObject({
             control: {
                 type: 'dropdown',
@@ -281,7 +281,7 @@ describe('line flash settings', () => {
             /\.commons-line-flash-settings \.setting-item-control \{\s*grid-column: 2;[^}]*justify-content: flex-start;/,
         );
         expect(settingsCss).toMatch(
-            /\.commons-line-flash-settings \.setting-item-control select \{[^}]*width: auto;[^}]*min-width: 0;/,
+            /\.commons-line-flash-settings \.setting-item:not\(\.mod-toggle\) \.setting-item-control select \{[^}]*width: auto;[^}]*min-width: 0;/,
         );
         expect(settingsCss).toMatch(
             /\.commons-line-flash-settings \.setting-item-control input\[type="range"\] \{[^}]*width: min\(12rem, 100%\);/,
