@@ -1,3 +1,4 @@
+export { srgbToLinear, relativeLuminance, colorContrast, contrastingBlackOrWhite, type RGB } from './contrast';
 export {
     getFilePageColor,
     getPageColorRuleProperties,

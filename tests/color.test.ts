@@ -1,7 +1,25 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TFile, type App } from 'obsidian';
 import { FakeWorkspace } from '../src/testing';
-import { getFilePageColor, applyFilePageColor, matchesPageColorRuleValue } from '../src/color';
+import { getFilePageColor, applyFilePageColor, matchesPageColorRuleValue, colorContrast, contrastingBlackOrWhite } from '../src/color';
+
+describe('color contrast', () => {
+    it('uses WCAG contrast and chooses the higher-contrast black or white', () => {
+        const black = { r: 0, g: 0, b: 0 };
+        const white = { r: 255, g: 255, b: 255 };
+        expect(colorContrast(black, white)).toBeCloseTo(21);
+        expect(contrastingBlackOrWhite(black)).toBe('#ffffff');
+        expect(contrastingBlackOrWhite(white)).toBe('#000000');
+        expect(contrastingBlackOrWhite({ r: 117, g: 117, b: 117 })).toBe('#ffffff');
+        expect(contrastingBlackOrWhite({ r: 118, g: 118, b: 118 })).toBe('#000000');
+        expect(contrastingBlackOrWhite({ r: 50, g: 50, b: 220 })).toBe('#ffffff');
+        expect(contrastingBlackOrWhite({ r: 40, g: 200, b: 40 })).toBe('#000000');
+        const purple = { r: 117, g: 106, b: 215 };
+        expect(contrastingBlackOrWhite(purple)).toBe('#000000');
+        expect(contrastingBlackOrWhite(purple, 0.5)).toBe('#ffffff');
+        expect(contrastingBlackOrWhite({ r: 118, g: 107, b: 216 }, 0.5)).toBe('#000000');
+    });
+});
 
 describe('page-color resolution and element coloring', () => {
     let ws: FakeWorkspace;

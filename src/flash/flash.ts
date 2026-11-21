@@ -1,4 +1,5 @@
 import { setIcon, type ColorComponent, type Setting, type SettingDefinitionGroup, type SettingGroupItem } from 'obsidian';
+import { contrastingBlackOrWhite } from '../color/contrast';
 import { ownerWindow, setTimeoutIn } from '../windows';
 
 /** Where the line flash is brightest: at the left edge, the right edge, or the given x position. */
@@ -65,7 +66,8 @@ export const LINE_FLASH_SETTINGS_CLASS = 'commons-line-flash-settings';
 const LINE_FLASH_COLOR_ROW_CLASS = 'commons-line-flash-colors';
 const LINE_FLASH_KEYBOARD_FOCUS_CLASS = 'commons-line-flash-keyboard-focus';
 const FLASH_SETTINGS_STYLE_ATTRIBUTE = 'data-commons-flash-settings';
-const FLASH_SETTINGS_STYLE_VERSION = 4;
+const FLASH_SETTINGS_STYLE_VERSION = 6;
+const FLASH_CONTRAST_OBSERVER_ATTRIBUTE = 'data-commons-flash-contrast-observer-v6';
 const FLASH_SETTINGS_INTERACTION_ATTRIBUTE = 'data-commons-flash-settings-interactions';
 
 type SettingDisabled = boolean | (() => boolean);
@@ -145,12 +147,52 @@ function installLineFlashSettingsInteractions(doc: Document): void {
     }, true);
 }
 
+function refreshFlashPreviewContrast(doc: Document): void {
+    const win = doc.defaultView;
+    if (!win) return;
+    const previews = doc.querySelectorAll<HTMLElement>('.commons-line-flash-color-preview:not([hidden])');
+    if (!previews.length) return;
+    const context = doc.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    if (!context) {
+        console.error('commons/flash: cannot calculate preview contrast without a canvas context');
+        return;
+    }
+    previews.forEach((preview) => {
+        const background = win.getComputedStyle(preview).backgroundColor;
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = background;
+        context.fillRect(0, 0, 1, 1);
+        const [r, g, b, alpha] = context.getImageData(0, 0, 1, 1).data;
+        if (alpha !== 255) {
+            console.error('commons/flash: preview background is not opaque', background);
+            return;
+        }
+        preview.style.setProperty('--commons-line-flash-lock-color-v6', contrastingBlackOrWhite({ r, g, b }, 0.5));
+    });
+}
+
+function scheduleFlashPreviewContrast(doc: Document): void {
+    doc.defaultView?.requestAnimationFrame(() => refreshFlashPreviewContrast(doc));
+}
+
+function observeFlashPreviewContrast(doc: Document): void {
+    const root = doc.documentElement;
+    const win = doc.defaultView;
+    if (!win || root.hasAttribute(FLASH_CONTRAST_OBSERVER_ATTRIBUTE)) return;
+    root.setAttribute(FLASH_CONTRAST_OBSERVER_ATTRIBUTE, '');
+    const observer = new win.MutationObserver(() => scheduleFlashPreviewContrast(doc));
+    observer.observe(root, { attributes: true, attributeFilter: ['class', 'style'] });
+    observer.observe(doc.body, { attributes: true, attributeFilter: ['class', 'style'] });
+    observer.observe(doc.head, { childList: true, subtree: true, attributes: true, characterData: true });
+}
+
 /**
  * Install the compact settings layout in the tab's own document. Consumers can
  * safely call this repeatedly; each document receives one style element.
  */
 export function installLineFlashSettingsStyles(doc: Document): void {
     installLineFlashSettingsInteractions(doc);
+    observeFlashPreviewContrast(doc);
     const installed = Array.from(doc.querySelectorAll<HTMLStyleElement>(
         `style[${FLASH_SETTINGS_STYLE_ATTRIBUTE}]`,
     ));
@@ -276,12 +318,13 @@ export function installLineFlashSettingsStyles(doc: Document): void {
             place-items: center;
             border-radius: 50%;
             background: color-mix(in srgb, var(--commons-line-flash-auto-color, var(--interactive-accent)) var(--commons-line-flash-auto-opacity, 100%), var(--background-primary));
-            color: var(--text-normal);
+            color: var(--commons-line-flash-lock-color-v6, var(--text-normal));
             pointer-events: none;
         }
         .${LINE_FLASH_COLOR_ROW_CLASS} .commons-line-flash-color-preview svg {
-            width: 15px;
-            height: 15px;
+            width: 18px;
+            height: 18px;
+            stroke-width: 2.5;
         }
         .${LINE_FLASH_COLOR_ROW_CLASS} .commons-line-flash-color-preview[hidden],
         .${LINE_FLASH_COLOR_ROW_CLASS}.is-using-theme-colors input[type="color"] {
@@ -320,6 +363,7 @@ function renderLineFlashColors(setting: Setting, colors: LineFlashColorSettings)
                 preview.style.setProperty('--commons-line-flash-auto-opacity', `${flashOpacityPercent(appearance.opacity)}%`);
             }
         });
+        if (appearance) scheduleFlashPreviewContrast(setting.controlEl.ownerDocument);
     };
 
     setting.setClass(LINE_FLASH_COLOR_ROW_CLASS);

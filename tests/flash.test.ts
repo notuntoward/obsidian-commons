@@ -173,7 +173,7 @@ describe('line flash settings', () => {
 
     it('upgrades a stale shared style installed by another flash consumer', () => {
         const stale = document.head.appendChild(document.createElement('style'));
-        stale.setAttribute('data-commons-flash-settings', '3');
+        stale.setAttribute('data-commons-flash-settings', '5');
         stale.textContent = `
             .commons-line-flash-settings .setting-item:focus-within .setting-item-description {
                 visibility: visible;
@@ -189,7 +189,7 @@ describe('line flash settings', () => {
 
         const styles = document.head.querySelectorAll<HTMLStyleElement>('style[data-commons-flash-settings]');
         expect(styles).toHaveLength(1);
-        expect(styles[0]?.getAttribute('data-commons-flash-settings')).toBe('4');
+        expect(styles[0]?.getAttribute('data-commons-flash-settings')).toBe('6');
         expect(styles[0]?.textContent).toContain('commons-line-flash-keyboard-focus');
         expect(styles[0]?.textContent).not.toContain(':focus-within');
 
@@ -275,6 +275,7 @@ describe('line flash settings', () => {
         expect(dark?.value).toBe('#eeeeee');
         const settingsCss = document.head.querySelector('style[data-commons-flash-settings]')?.textContent ?? '';
         expect(settingsCss).toContain('.commons-line-flash-colors.is-using-theme-colors');
+        expect(settingsCss).toMatch(/\.commons-line-flash-color-preview svg \{\s*width: 18px;\s*height: 18px;\s*stroke-width: 2\.5;/);
         expect(settingsCss).toContain('color-mix(in srgb, var(--commons-line-flash-auto-color, var(--interactive-accent)) var(--commons-line-flash-auto-opacity, 100%), var(--background-primary))');
         expect(settingsCss).toMatch(
             /\.commons-line-flash-settings \.setting-item-control \{\s*grid-column: 2;[^}]*justify-content: flex-start;/,
@@ -338,6 +339,59 @@ describe('line flash settings', () => {
         expect(document.head.querySelectorAll('style[data-commons-flash-settings]')).toHaveLength(1);
     });
 
+    it('chooses a contrasting lock against the resolved preview and updates after a theme change', () => {
+        vi.useFakeTimers();
+        let background = [117, 106, 215];
+        const getComputedStyle = vi.spyOn(window, 'getComputedStyle').mockImplementation(() =>
+            ({ backgroundColor: `rgb(${background.join(', ')})` }) as CSSStyleDeclaration);
+        const context = {
+            clearRect: vi.fn(),
+            fillRect: vi.fn(),
+            fillStyle: '',
+            getImageData: () => ({ data: new Uint8ClampedArray([...background, 255]) }),
+        };
+        const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
+            .mockReturnValue(context as unknown as CanvasRenderingContext2D);
+        try {
+            const group = createLineFlashSettingsGroup({
+                heading: 'Flash',
+                mode: { key: 'mode' },
+                duration: { key: 'duration' },
+                size: { key: 'size' },
+                colors: {
+                    themeFlash: () => ({ color: 'var(--interactive-accent)', opacity: 0.8 }),
+                    useTheme: { get: () => true, set: vi.fn() },
+                    light: { get: () => '#123456', set: vi.fn() },
+                    dark: { get: () => '#abcdef', set: vi.fn() },
+                },
+            }, document);
+            const item = group.items?.[3];
+            if (!item || !('render' in item) || !item.render) throw new Error('Missing color renderer');
+            const setting = fakeSetting(document);
+            document.body.appendChild(setting.settingEl);
+            item.render(setting, {} as never);
+            vi.advanceTimersByTime(50);
+            const previews = setting.controlEl.querySelectorAll<HTMLElement>('.commons-line-flash-color-preview');
+            expect(Array.from(previews, el => el.style.getPropertyValue('--commons-line-flash-lock-color-v6'))).toEqual(['#ffffff', '#ffffff']);
+            background = [220, 220, 220];
+            document.body.classList.add('theme-dark');
+            return Promise.resolve().then(() => {
+                vi.advanceTimersByTime(50);
+                expect(Array.from(previews, el => el.style.getPropertyValue('--commons-line-flash-lock-color-v6'))).toEqual(['#000000', '#000000']);
+            }).finally(() => {
+                document.body.classList.remove('theme-dark');
+                getComputedStyle.mockRestore();
+                canvas.mockRestore();
+                vi.useRealTimers();
+            });
+        } catch (error) {
+            getComputedStyle.mockRestore();
+            canvas.mockRestore();
+            vi.useRealTimers();
+            throw error;
+        }
+    });
+
     it('uses the consumer theme color for automatic flash previews', () => {
         const group = createLineFlashSettingsGroup({
             heading: 'Flash',
@@ -364,6 +418,18 @@ describe('line flash settings', () => {
 
     it('renders automatic previews in the settings document and keeps custom colors editable', () => {
         const popout = document.implementation.createHTMLDocument('popout');
+        Object.defineProperty(popout, 'defaultView', { value: window });
+        vi.useFakeTimers();
+        const getComputedStyle = vi.spyOn(window, 'getComputedStyle').mockImplementation(() =>
+            ({ backgroundColor: 'rgb(20, 20, 20)' }) as CSSStyleDeclaration);
+        const context = {
+            clearRect: vi.fn(),
+            fillRect: vi.fn(),
+            fillStyle: '',
+            getImageData: () => ({ data: new Uint8ClampedArray([20, 20, 20, 255]) }),
+        };
+        const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
+            .mockReturnValue(context as unknown as CanvasRenderingContext2D);
         let useTheme = true;
         const group = createLineFlashSettingsGroup({
             heading: 'Flash',
@@ -380,9 +446,15 @@ describe('line flash settings', () => {
         const item = group.items?.[3];
         if (!item || !('render' in item) || !item.render) throw new Error('Missing color renderer');
         const setting = fakeSetting(popout);
+        popout.body.appendChild(setting.settingEl);
         item.render(setting, {} as never);
+        vi.advanceTimersByTime(50);
         const preview = setting.controlEl.querySelector<HTMLElement>('.commons-line-flash-color-preview');
         expect(preview?.ownerDocument).toBe(popout);
+        expect(preview?.style.getPropertyValue('--commons-line-flash-lock-color-v6')).toBe('#ffffff');
+        getComputedStyle.mockRestore();
+        canvas.mockRestore();
+        vi.useRealTimers();
         expect(preview?.hidden).toBe(false);
         expect(popout.head.querySelector('style[data-commons-flash-settings]')).not.toBeNull();
         const toggle = setting.controlEl.querySelector<HTMLInputElement>('input[type="checkbox"]');

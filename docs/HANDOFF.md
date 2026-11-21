@@ -8,6 +8,35 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-11-21 - Improve flash lock legibility
+
+- Flash lock icons are larger and thicker and prefer white when its WCAG
+  contrast is within 0.5 of black, while light backgrounds still choose black.
+- Stylesheet and contrast observer version 6 use a separate icon-color
+  property so an older bundled observer cannot overwrite the new choice.
+- Validation: commons check 404 tests; Saver build 1,513 tests; Visible Cursor
+  build 166 tests and browser suite 27 tests; Page Color build 114 tests; File
+  Palette build 196 tests. All rebuilt artifacts were timestamp-verified. A
+  Chromium check confirmed the screenshot purple selects an 18px white lock
+  with a 2.5px stroke, and light swatches still select black.
+- Reload Saver and Visible Cursor; manually check light, dark and pop-out settings.
+
+## 2026-11-21 - Contrast-aware flash preview locks
+
+- Flash previews choose black or white using WCAG contrast against the rendered
+  peak-color swatch, including its mix with the current theme background.
+  The choice refreshes on theme changes and uses the settings document.
+- WCAG luminance and contrast math is shared with Page Color Prop and Visible
+  Cursor; the latter retains its independent multi-background outline policy.
+- Validation: commons check 404 tests; Saver build 1,513 tests; Visible Cursor
+  build 166 tests and browser suite 27 tests; Page Color build 114 tests; File
+  Palette build 196 tests. All rebuilt artifacts were timestamp-verified.
+  A Chromium check verified dark/light composited swatches and both lock colors.
+- The Windows consumer-check wrapper failed before starting npm; the same
+  configured builds passed directly in the original consumer checkouts.
+- Reload Saver and Visible Cursor to load stylesheet version 5. Manually check
+  the locks in light, dark and pop-out settings windows after changing themes.
+
 ## 2026-11-21 - Correct peak flash previews
 
 - Both consumers now supply their actual automatic flash color and initial
