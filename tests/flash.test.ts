@@ -156,6 +156,7 @@ describe('lineFlashBackground', () => {
 
 describe('line flash settings', () => {
     afterEach(() => {
+        document.body.replaceChildren();
         document.head.querySelectorAll('style[data-commons-flash-settings]').forEach((el) => el.remove());
     });
 
@@ -166,6 +167,37 @@ describe('line flash settings', () => {
             sizeChars: 15,
             opacity: 0.8,
         });
+    });
+
+    it('upgrades a stale shared style installed by another flash consumer', () => {
+        const stale = document.head.appendChild(document.createElement('style'));
+        stale.setAttribute('data-commons-flash-settings', '');
+        stale.textContent = `
+            .commons-line-flash-settings .setting-item:focus-within .setting-item-description {
+                visibility: visible;
+            }
+        `;
+
+        createLineFlashSettingsGroup({
+            heading: 'Insertion flash',
+            mode: { key: 'flashMode' },
+            duration: { key: 'flashDuration' },
+            size: { key: 'flashSize' },
+        }, document);
+
+        const styles = document.head.querySelectorAll<HTMLStyleElement>('style[data-commons-flash-settings]');
+        expect(styles).toHaveLength(1);
+        expect(styles[0]?.getAttribute('data-commons-flash-settings')).toBe('2');
+        expect(styles[0]?.textContent).toContain('commons-line-flash-keyboard-focus');
+        expect(styles[0]?.textContent).not.toContain(':focus-within');
+
+        createLineFlashSettingsGroup({
+            heading: 'Visible cursor flash',
+            mode: { key: 'cursorMode' },
+            duration: { key: 'cursorDuration' },
+            size: { key: 'cursorSize' },
+        }, document);
+        expect(document.head.querySelectorAll('style[data-commons-flash-settings]')).toHaveLength(1);
     });
 
     it('creates compact native controls with one shared color row', () => {
@@ -240,10 +272,13 @@ describe('line flash settings', () => {
         );
         expect(settingsCss).not.toContain('margin-inline-end: auto');
         expect(settingsCss).toContain(
-            '.commons-line-flash-settings .setting-item:has(:focus-visible) .setting-item-description',
+            '.commons-line-flash-settings .setting-item.commons-line-flash-keyboard-focus .setting-item-description',
         );
         expect(settingsCss).not.toContain(
             '.commons-line-flash-settings .setting-item:focus-within .setting-item-description',
+        );
+        expect(settingsCss).not.toContain(
+            '.commons-line-flash-settings .setting-item:has(:focus-visible) .setting-item-description',
         );
 
         const toggle = setting.controlEl.querySelector<HTMLInputElement>('input[type="checkbox"]');
@@ -270,5 +305,56 @@ describe('line flash settings', () => {
             size: { key: 'otherSize' },
         }, document);
         expect(document.head.querySelectorAll('style[data-commons-flash-settings]')).toHaveLength(1);
+    });
+
+    it('shows descriptions after keyboard focus but not after pointer focus for every control row', () => {
+        createLineFlashSettingsGroup({
+            heading: 'Insertion flash',
+            mode: { key: 'flashMode' },
+            duration: { key: 'flashDuration' },
+            size: { key: 'flashSize' },
+        }, document);
+
+        const group = document.body.appendChild(document.createElement('div'));
+        group.className = LINE_FLASH_SETTINGS_CLASS;
+        const controls = [
+            group.appendChild(document.createElement('div')),
+            group.appendChild(document.createElement('div')),
+            group.appendChild(document.createElement('div')),
+            group.appendChild(document.createElement('div')),
+        ];
+        controls.forEach((row, index) => {
+            row.className = 'setting-item';
+            const control = row.appendChild(
+                index === 0
+                    ? document.createElement('select')
+                    : document.createElement('input'),
+            );
+            if (control instanceof HTMLInputElement) {
+                control.type = index === 3 ? 'checkbox' : 'range';
+            }
+            row.appendChild(document.createElement('div')).className = 'setting-item-description';
+        });
+
+        const focusables = controls.map((row) =>
+            row.querySelector<HTMLElement>('select, input')!
+        );
+        for (const focusable of focusables) {
+            focusable.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+            focusable.focus();
+            expect(focusable.closest('.setting-item')?.classList.contains('commons-line-flash-keyboard-focus')).toBe(false);
+            focusable.blur();
+
+            focusable.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+            focusable.focus();
+            expect(focusable.closest('.setting-item')?.classList.contains('commons-line-flash-keyboard-focus')).toBe(true);
+            focusable.blur();
+            expect(focusable.closest('.setting-item')?.classList.contains('commons-line-flash-keyboard-focus')).toBe(false);
+        }
+
+        const settingsCss = document.head.querySelector('style[data-commons-flash-settings]')?.textContent ?? '';
+        expect(settingsCss).toContain(
+            '.commons-line-flash-settings .setting-item.commons-line-flash-keyboard-focus .setting-item-description',
+        );
     });
 });

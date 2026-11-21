@@ -25,15 +25,19 @@ Detailed history through 2026-11-15 remains in:
 - Direction dropdowns now use their intrinsic content width; duration and width
   sliders are compact, and every control starts from the same left edge rather
   than being right-justified across the row.
-- Compact setting descriptions respond to hover and keyboard `:focus-visible`
-  only, so clicking a toggle does not pin its help text after the pointer leaves.
+- Compact setting descriptions use delegated pointer/keyboard modality tracking,
+  so clicking any native control does not pin its help text after the pointer
+  leaves; keyboard focus remains supported explicitly.
+- The shared settings stylesheet is versioned. Whichever plugin reloads first
+  replaces an older flash stylesheet left by the other plugin, so the tooltip
+  fix is not dependent on plugin reload order.
 - Visible Cursor's row remains in the shared Flash Effect group and continues
   to control the cursor itself. Neither plugin reads the other plugin's settings
   or requires it at runtime.
 
 ### Validation
 
-- Commons `npm run check`: 398 tests passed.
+- Commons `npm run check`: 400 tests passed.
 - Perplexity Saver `npm run build`: 1,493 tests passed; fresh root `main.js`
   contains the `Insertion flash` and compact color-row fingerprints.
 - Visible Cursor `npm run build`: 164 tests passed; fresh root `main.js`
@@ -50,9 +54,11 @@ Detailed history through 2026-11-15 remains in:
   and that its custom colors still refresh both cursor and line flash.
 - Compare both plugins at wide and narrow settings widths; direction, duration,
   width and theme controls should share a left edge without oversized controls.
-- After clicking the Colors toggle, move the pointer away without clicking
-  elsewhere; its description should disappear. Keyboard focus should still
-  expose the same description.
+- Click Direction, either slider, and Colors in turn, then move the pointer away
+  without clicking elsewhere; each description should disappear. Keyboard focus
+  should still expose the same descriptions.
+- Reload Saver and Visible Cursor one at a time in both orders after upgrading
+  from an older bundle; every shared flash description should behave the same.
 
 ## 2026-11-20 - Ignore stale leaves during pop-out moves
 

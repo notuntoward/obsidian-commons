@@ -69,17 +69,20 @@ compact declarative settings layout: centered/left/right modes, 200-1500 ms
 duration (default 1000 ms), 4-30 character width (default 15), and 0.8 opacity.
 The settings factory installs one responsive two-column style block per document,
 keeps descriptions as hover and keyboard-focus help, and can optionally combine
-a theme/light/dark color row. Mouse focus alone never pins a description after
-the pointer leaves. Controls share a left edge; the direction dropdown uses its
-intrinsic width, and sliders stay compact instead of consuming the available
-row. When theme colors are active, custom swatches remain visible but
+a theme/light/dark color row. Delegated pointer/keyboard modality tracking
+adds one keyboard-focus class per active row; mouse focus alone never pins a
+description after the pointer leaves. The shared style carries a version marker;
+a newer consumer upgrades stale styles left by another plugin without requiring
+both plugins to reload in lockstep. Controls share a left edge; the direction
+dropdown uses its intrinsic width, and sliders stay compact instead of consuming
+the available row. When theme colors are active, custom swatches remain visible but
 disabled and muted; Obsidian's separate disabled/visible predicates do not
 require hiding an available override. Consumers supply storage, coordinates, CSS
 color and triggering policy. Both Visible Cursor and Saver use the same
 one-line row, but its color values remain consumer-owned because Visible Cursor
 also uses them for the cursor. One `commons-flash-line` per scroller replaces
-earlier flashes; overlay and settings styles are each injected once per
-document. Saver's safe Markdown placement, target preview and clipboard fallback
+earlier flashes; overlay and settings styles are installed once per document
+version. Saver's safe Markdown placement, target preview and clipboard fallback
 remain in Saver, reusing `commons/workspace` and `commons/windows`.
 
 `src/internals.ts` is **the only file allowed to read undocumented Obsidian

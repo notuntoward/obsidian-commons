@@ -63,7 +63,10 @@ export const LINE_FLASH_CLASS = 'commons-flash-line';
 const FADE_ANIMATION = 'commons-flash-line-fade';
 export const LINE_FLASH_SETTINGS_CLASS = 'commons-line-flash-settings';
 const LINE_FLASH_COLOR_ROW_CLASS = 'commons-line-flash-colors';
+const LINE_FLASH_KEYBOARD_FOCUS_CLASS = 'commons-line-flash-keyboard-focus';
 const FLASH_SETTINGS_STYLE_ATTRIBUTE = 'data-commons-flash-settings';
+const FLASH_SETTINGS_STYLE_VERSION = 2;
+const FLASH_SETTINGS_INTERACTION_ATTRIBUTE = 'data-commons-flash-settings-interactions';
 
 type SettingDisabled = boolean | (() => boolean);
 
@@ -100,14 +103,75 @@ export interface LineFlashSettingsOptions {
     colors?: LineFlashColorSettings;
 }
 
+function closestFlashSettingItem(target: EventTarget | null): HTMLElement | null {
+    const element = target as { closest?: (selector: string) => Element | null } | null;
+    if (typeof element?.closest !== 'function') return null;
+    return element.closest(`.${LINE_FLASH_SETTINGS_CLASS} .setting-item`) as HTMLElement | null;
+}
+
+function installLineFlashSettingsInteractions(doc: Document): void {
+    const root = doc.documentElement;
+    if (root.hasAttribute(FLASH_SETTINGS_INTERACTION_ATTRIBUTE)) return;
+    root.setAttribute(FLASH_SETTINGS_INTERACTION_ATTRIBUTE, '');
+
+    // Native controls can retain :focus-visible after mouse input; track input modality explicitly.
+    let keyboardInput = false;
+    const clearKeyboardFocus = (): void => {
+        doc.querySelectorAll(`.${LINE_FLASH_KEYBOARD_FOCUS_CLASS}`).forEach((row) => {
+            row.classList.remove(LINE_FLASH_KEYBOARD_FOCUS_CLASS);
+        });
+    };
+
+    doc.addEventListener('pointerdown', () => {
+        keyboardInput = false;
+        clearKeyboardFocus();
+    }, true);
+    doc.addEventListener('keydown', (event) => {
+        if (['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
+        keyboardInput = true;
+        closestFlashSettingItem(event.target)?.classList.add(LINE_FLASH_KEYBOARD_FOCUS_CLASS);
+    }, true);
+    doc.addEventListener('focusin', (event) => {
+        const row = closestFlashSettingItem(event.target);
+        if (row) row.classList.toggle(LINE_FLASH_KEYBOARD_FOCUS_CLASS, keyboardInput);
+    }, true);
+    doc.addEventListener('focusout', (event) => {
+        const row = closestFlashSettingItem(event.target);
+        if (row && closestFlashSettingItem(event.relatedTarget) !== row) {
+            row.classList.remove(LINE_FLASH_KEYBOARD_FOCUS_CLASS);
+        }
+    }, true);
+}
+
 /**
  * Install the compact settings layout in the tab's own document. Consumers can
  * safely call this repeatedly; each document receives one style element.
  */
 export function installLineFlashSettingsStyles(doc: Document): void {
-    if (doc.querySelector(`style[${FLASH_SETTINGS_STYLE_ATTRIBUTE}]`)) return;
+    installLineFlashSettingsInteractions(doc);
+    const installed = Array.from(doc.querySelectorAll<HTMLStyleElement>(
+        `style[${FLASH_SETTINGS_STYLE_ATTRIBUTE}]`,
+    ));
+    const latest = installed.reduce<HTMLStyleElement | undefined>((candidate, style) => {
+        const version = Number(style.getAttribute(FLASH_SETTINGS_STYLE_ATTRIBUTE));
+        const candidateVersion = candidate
+            ? Number(candidate.getAttribute(FLASH_SETTINGS_STYLE_ATTRIBUTE))
+            : -1;
+        return Number.isFinite(version) && version >= candidateVersion ? style : candidate;
+    }, undefined);
+    const latestVersion = latest
+        ? Number(latest.getAttribute(FLASH_SETTINGS_STYLE_ATTRIBUTE))
+        : -1;
+    if (latestVersion >= FLASH_SETTINGS_STYLE_VERSION) {
+        installed.forEach((style) => {
+            if (style !== latest) style.remove();
+        });
+        return;
+    }
+    installed.forEach((style) => style.remove());
+
     const style = doc.createElement('style');
-    style.setAttribute(FLASH_SETTINGS_STYLE_ATTRIBUTE, '');
+    style.setAttribute(FLASH_SETTINGS_STYLE_ATTRIBUTE, String(FLASH_SETTINGS_STYLE_VERSION));
     style.textContent = `
         .${LINE_FLASH_SETTINGS_CLASS} {
             container-type: inline-size;
@@ -167,7 +231,7 @@ export function installLineFlashSettingsStyles(doc: Document): void {
             transition: opacity 100ms ease, transform 100ms ease, visibility 100ms ease;
         }
         .${LINE_FLASH_SETTINGS_CLASS} .setting-item:hover .setting-item-description,
-        .${LINE_FLASH_SETTINGS_CLASS} .setting-item:has(:focus-visible) .setting-item-description {
+        .${LINE_FLASH_SETTINGS_CLASS} .setting-item.${LINE_FLASH_KEYBOARD_FOCUS_CLASS} .setting-item-description {
             opacity: 1;
             visibility: visible;
             transform: translateY(0);
