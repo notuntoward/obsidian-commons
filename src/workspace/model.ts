@@ -4,6 +4,7 @@ import {
     getLeafId,
     getMainWindow,
     getWindowForLeaf,
+    isLeafAttached,
     isLeafDetached,
     isMainLeaf,
     isSidebarLeaf,
@@ -22,6 +23,9 @@ export function getEditorLeafLocations(app: App): LeafLocation[] {
     if (typeof app?.workspace?.iterateAllLeaves !== 'function') return locations;
     app.workspace.iterateAllLeaves((leaf) => {
         if (isLeafDetached(leaf) || isSidebarLeaf(app, leaf)) return;
+        // Obsidian can retain a leaf in iterateAllLeaves after its old group removes it.
+        // Parentless leaves remain discoverable for hosts that do not expose group metadata.
+        if (leaf.parent && !isLeafAttached(leaf)) return;
         const win = getWindowForLeaf(leaf);
         if (!win) return;
         locations.push({ leaf, window: win, group: leaf.parent ?? null });

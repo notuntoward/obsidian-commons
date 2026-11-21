@@ -8,6 +8,34 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-11-20 - Ignore stale leaves during pop-out moves
+
+### Done
+
+- `commons/workspace` now excludes a registered leaf as soon as its known
+  parent tab group no longer lists it, while retaining parentless discovery for
+  hosts that do not expose group metadata.
+- Perplexity Saver's note-header video controls now synchronize from the
+  canonical editor-leaf locations, so a moved tab removes the old control pair
+  before Obsidian reuses its header DOM.
+- Added regressions in commons and Saver; Multi Tab's workspace mock now records
+  parent membership when it adds a leaf.
+
+### Validation
+
+- Commons `npm run check`: 396 tests passed.
+- All nine impacted consumers built successfully: Next Tab Group (390 tests),
+  Property Porter (290), File Palette (196), Incremental Search (530), Visible
+  Cursor (163), Page Color Prop (114), Steady Links (1,234), Multi Tab (25), and
+  Perplexity Saver (1,493).
+- Saver's fresh root `main.js` passed its bundle fingerprint check.
+
+### Manual verification
+
+- Reload Perplexity Saver and repeatedly run `workspace:move-to-new-window` on
+  a video-linked note; expect exactly one native view-mode control and one
+  Saver video-action pair in the moved tab.
+
 ## 2026-11-19 - Keep unresolved page-color paths non-destructive
 
 ### Done

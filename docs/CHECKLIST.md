@@ -12,6 +12,9 @@ decisions, incomplete work and verification gates.
   shared by File Palette and Steady Links with consumer-controlled opt-ins.
 - [x] Shared page-color lookup returns no color for unresolved paths instead of
   constructing Obsidian file objects; consumers may safely render external rows.
+- [x] The navigation model drops a leaf once its known tab group no longer lists
+  it, preventing stale-leaf decorators during pop-out moves while preserving
+  parentless discovery on hosts that do not expose group metadata.
 - [x] Current Obsidian consumers adopted `commons`; the Zotero companion is
   tracked as a protocol peer.
 - [x] `file:` junctions provide the fast local adoption loop.

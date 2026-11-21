@@ -48,6 +48,15 @@ describe('navigation model', () => {
         expect(model.windows).toHaveLength(1);
     });
 
+    it('excludes leaves no longer in their tab group while a window move is settling', () => {
+        const group = fw.addGroup(fw.main);
+        fw.addLeaf(group, 'moving.md');
+        group.children = [];
+        const model = buildNavigationModel(asApp(fw), null);
+        expect(model.tabs).toEqual([]);
+        expect(model.locations).toEqual([]);
+    });
+
     it('identifies a group by (window, parent), not by parent alone', () => {
         const pop = fw.addPopout();
         const shared = fw.addGroup(fw.main);
