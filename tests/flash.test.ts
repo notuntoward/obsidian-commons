@@ -42,6 +42,7 @@ function fakeSetting(doc: Document): Setting {
             return this;
         },
         addToggle(cb: (toggle: {
+            toggleEl: HTMLElement;
             setValue: (value: boolean) => unknown;
             setDisabled: (disabled: boolean) => unknown;
             onChange: (handler: (value: boolean) => void | Promise<void>) => unknown;
@@ -49,6 +50,7 @@ function fakeSetting(doc: Document): Setting {
             const input = controlEl.appendChild(doc.createElement('input'));
             input.type = 'checkbox';
             const toggle = {
+                toggleEl: input,
                 setValue(value: boolean) {
                     input.checked = value;
                     return this;
@@ -171,7 +173,7 @@ describe('line flash settings', () => {
 
     it('upgrades a stale shared style installed by another flash consumer', () => {
         const stale = document.head.appendChild(document.createElement('style'));
-        stale.setAttribute('data-commons-flash-settings', '');
+        stale.setAttribute('data-commons-flash-settings', '3');
         stale.textContent = `
             .commons-line-flash-settings .setting-item:focus-within .setting-item-description {
                 visibility: visible;
@@ -187,7 +189,7 @@ describe('line flash settings', () => {
 
         const styles = document.head.querySelectorAll<HTMLStyleElement>('style[data-commons-flash-settings]');
         expect(styles).toHaveLength(1);
-        expect(styles[0]?.getAttribute('data-commons-flash-settings')).toBe('2');
+        expect(styles[0]?.getAttribute('data-commons-flash-settings')).toBe('4');
         expect(styles[0]?.textContent).toContain('commons-line-flash-keyboard-focus');
         expect(styles[0]?.textContent).not.toContain(':focus-within');
 
@@ -206,6 +208,8 @@ describe('line flash settings', () => {
         const setUseTheme = vi.fn((value: boolean) => {
             useTheme = value;
         });
+        const setLight = vi.fn();
+        const setDark = vi.fn();
         const group = createLineFlashSettingsGroup({
             heading: 'Insertion flash',
             mode: { key: 'flashMode' },
@@ -213,17 +217,18 @@ describe('line flash settings', () => {
             size: { key: 'flashSize' },
             colors: {
                 disabled: () => flashOff,
+                themeFlash: () => ({ color: 'var(--interactive-accent)', opacity: 0.8 }),
                 useTheme: {
                     get: () => useTheme,
                     set: setUseTheme,
                 },
                 light: {
                     get: () => '#111111',
-                    set: vi.fn(),
+                    set: setLight,
                 },
                 dark: {
                     get: () => '#eeeeee',
-                    set: vi.fn(),
+                    set: setDark,
                 },
             },
         }, document);
@@ -258,9 +263,19 @@ describe('line flash settings', () => {
         expect(light?.disabled).toBe(true);
         expect(dark?.disabled).toBe(true);
         expect(setting.settingEl.classList.contains('is-using-theme-colors')).toBe(true);
-        expect(light?.title).toContain('Use theme');
+        expect(setting.controlEl.textContent).toContain('Auto');
+        const previews = setting.controlEl.querySelectorAll<HTMLElement>('.commons-line-flash-color-preview');
+        expect(previews).toHaveLength(2);
+        expect(Array.from(previews, (preview) => preview.getAttribute('aria-label'))).toEqual([
+            'Light theme: current theme flash color at peak opacity',
+            'Dark theme: current theme flash color at peak opacity',
+        ]);
+        previews.forEach((preview) => expect(preview.getAttribute('data-icon')).toBe('lock'));
+        expect(light?.value).toBe('#111111');
+        expect(dark?.value).toBe('#eeeeee');
         const settingsCss = document.head.querySelector('style[data-commons-flash-settings]')?.textContent ?? '';
         expect(settingsCss).toContain('.commons-line-flash-colors.is-using-theme-colors');
+        expect(settingsCss).toContain('color-mix(in srgb, var(--commons-line-flash-auto-color, var(--interactive-accent)) var(--commons-line-flash-auto-opacity, 100%), var(--background-primary))');
         expect(settingsCss).toMatch(
             /\.commons-line-flash-settings \.setting-item-control \{\s*grid-column: 2;[^}]*justify-content: flex-start;/,
         );
@@ -289,12 +304,28 @@ describe('line flash settings', () => {
         expect(light?.disabled).toBe(false);
         expect(dark?.disabled).toBe(false);
         expect(setting.settingEl.classList.contains('is-using-theme-colors')).toBe(false);
+        expect(Array.from(previews, (preview) => preview.hidden)).toEqual([true, true]);
+        if (!light || !dark) throw new Error('Missing color pickers');
+        light.value = '#123456';
+        dark.value = '#abcdef';
+        light.dispatchEvent(new Event('change'));
+        dark.dispatchEvent(new Event('change'));
+        expect(setLight).toHaveBeenCalledWith('#123456');
+        expect(setDark).toHaveBeenCalledWith('#abcdef');
+        toggle.checked = true;
+        toggle.dispatchEvent(new Event('change'));
+        expect(light.disabled).toBe(true);
+        expect(dark.disabled).toBe(true);
+        expect(light.value).toBe('#123456');
+        expect(dark.value).toBe('#abcdef');
+        expect(Array.from(previews, (preview) => preview.hidden)).toEqual([false, false]);
 
         flashOff = true;
         const disabledSetting = fakeSetting(document);
         colorItem.render(disabledSetting, {} as never);
         expect(disabledSetting.settingEl.classList.contains('is-disabled')).toBe(true);
         expect(disabledSetting.controlEl.querySelector<HTMLInputElement>('input[type="checkbox"]')?.disabled).toBe(true);
+        expect(Array.from(disabledSetting.controlEl.querySelectorAll<HTMLInputElement>('input[type="color"]'), (input) => input.disabled)).toEqual([true, true]);
 
         expect(document.head.querySelectorAll('style[data-commons-flash-settings]')).toHaveLength(1);
 
@@ -305,6 +336,61 @@ describe('line flash settings', () => {
             size: { key: 'otherSize' },
         }, document);
         expect(document.head.querySelectorAll('style[data-commons-flash-settings]')).toHaveLength(1);
+    });
+
+    it('uses the consumer theme color for automatic flash previews', () => {
+        const group = createLineFlashSettingsGroup({
+            heading: 'Flash',
+            mode: { key: 'mode' },
+            duration: { key: 'duration' },
+            size: { key: 'size' },
+            colors: {
+                themeFlash: () => ({ color: 'rgb(203, 197, 240)', opacity: 0.65 }),
+                useTheme: { get: () => true, set: vi.fn() },
+                light: { get: () => '#123456', set: vi.fn() },
+                dark: { get: () => '#abcdef', set: vi.fn() },
+            },
+        }, document);
+        const item = group.items?.[3];
+        if (!item || !('render' in item) || !item.render) throw new Error('Missing color renderer');
+        const setting = fakeSetting(document);
+        item.render(setting, {} as never);
+        const previews = setting.controlEl.querySelectorAll<HTMLElement>('.commons-line-flash-color-preview');
+        expect(Array.from(previews, (preview) => preview.style.getPropertyValue('--commons-line-flash-auto-color')))
+            .toEqual(['rgb(203, 197, 240)', 'rgb(203, 197, 240)']);
+        expect(Array.from(previews, (preview) => preview.style.getPropertyValue('--commons-line-flash-auto-opacity')))
+            .toEqual(['65%', '65%']);
+    });
+
+    it('renders automatic previews in the settings document and keeps custom colors editable', () => {
+        const popout = document.implementation.createHTMLDocument('popout');
+        let useTheme = true;
+        const group = createLineFlashSettingsGroup({
+            heading: 'Flash',
+            mode: { key: 'mode' },
+            duration: { key: 'duration' },
+            size: { key: 'size' },
+            colors: {
+                themeFlash: () => ({ color: 'var(--interactive-accent)', opacity: 0.8 }),
+                useTheme: { get: () => useTheme, set: (value) => { useTheme = value; } },
+                light: { get: () => '#123456', set: vi.fn() },
+                dark: { get: () => '#abcdef', set: vi.fn() },
+            },
+        }, popout);
+        const item = group.items?.[3];
+        if (!item || !('render' in item) || !item.render) throw new Error('Missing color renderer');
+        const setting = fakeSetting(popout);
+        item.render(setting, {} as never);
+        const preview = setting.controlEl.querySelector<HTMLElement>('.commons-line-flash-color-preview');
+        expect(preview?.ownerDocument).toBe(popout);
+        expect(preview?.hidden).toBe(false);
+        expect(popout.head.querySelector('style[data-commons-flash-settings]')).not.toBeNull();
+        const toggle = setting.controlEl.querySelector<HTMLInputElement>('input[type="checkbox"]');
+        if (!toggle) throw new Error('Missing auto toggle');
+        toggle.checked = false;
+        toggle.dispatchEvent(new Event('change'));
+        expect(preview?.hidden).toBe(true);
+        expect(setting.controlEl.querySelector<HTMLInputElement>('input[type="color"]')?.disabled).toBe(false);
     });
 
     it('shows descriptions after keyboard focus but not after pointer focus for every control row', () => {

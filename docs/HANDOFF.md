@@ -8,6 +8,42 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-11-21 - Correct peak flash previews
+
+- Both consumers now supply their actual automatic flash color and initial
+  opacity to the shared row; the preview composites these over the theme
+  background. Visible Cursor uses its real block/bar cursor color calculation,
+  while Saver uses the same appearance as its insertion flash renderer.
+- Visible Cursor refreshes previews when the cursor style or theme changes.
+  Both swatches show the current theme because the inactive theme's actual
+  colors cannot be reliably determined without switching themes.
+- Stylesheet version 4 keeps the tooltip behavior and supports older version 3
+  previews until both consumers are reloaded.
+- A headless Chromium check compared the computed swatch color to the exact
+  supplied color and opacity over white and confirmed matching 32px controls.
+- Validation: commons check 402 tests; Saver build 1,493 tests; Visible Cursor
+  build 166 tests. Both root bundles were timestamp- and fingerprint-verified.
+  Impact-required builds passed for Incremental Search (530 tests), Steady Links
+  (1,234 tests), and Zotero Obsidian Companion (44 tests).
+- Manual check: reload both plugins and compare the peak flash with the Auto
+  preview in both themes and cursor styles, including tooltips and pop-outs.
+
+## 2026-11-21 - Automatic color previews
+
+- Both shared flash color rows now show an Auto toggle, Light and Dark labels,
+  and equal-sized locked previews or editable native color pickers. The existing
+  independently persisted custom colors and all tooltip modality handling remain.
+- Both locked previews use the current document's live accent; Obsidian does not
+  expose a reliable inactive-theme accent, so neither preview claims to predict it.
+- Stylesheet version 3 replaces older bundled styles in either plugin load order.
+- Validation: commons check 401 tests; Saver build 1,493 tests; Visible Cursor
+  build 164 tests. Both root bundles were timestamp- and fingerprint-verified.
+- The inventory check wrapper failed before running npm on Windows; both
+  configured consumer builds passed when run directly in their checkouts.
+- Manual check: reload both plugins, check the layout at wide and narrow sizes,
+  change Auto and custom colors, switch themes, and exercise mouse and keyboard
+  tooltips in both plugin reload orders and in a pop-out window.
+
 ## 2026-11-20 - Compact and align shared line flashes
 
 ### Done

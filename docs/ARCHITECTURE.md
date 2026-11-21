@@ -75,11 +75,12 @@ description after the pointer leaves. The shared style carries a version marker;
 a newer consumer upgrades stale styles left by another plugin without requiring
 both plugins to reload in lockstep. Controls share a left edge; the direction
 dropdown uses its intrinsic width, and sliders stay compact instead of consuming
-the available row. When theme colors are active, custom swatches remain visible but
-disabled and muted; Obsidian's separate disabled/visible predicates do not
-require hiding an available override. Consumers supply storage, coordinates, CSS
-color and triggering policy. Both Visible Cursor and Saver use the same
-one-line row, but its color values remain consumer-owned because Visible Cursor
+the available row. The Auto toggle switches between locked previews and native
+custom color pickers without changing saved colors. Each consumer supplies its
+actual current-theme flash color and starting opacity; previews composite them
+against the theme background. Both show the current theme, not a prediction of
+the inactive theme. Consumers supply storage, coordinates and triggering
+policy. Both Visible Cursor and Saver use the same one-line row, but its color values remain consumer-owned because Visible Cursor
 also uses them for the cursor. One `commons-flash-line` per scroller replaces
 earlier flashes; overlay and settings styles are installed once per document
 version. Saver's safe Markdown placement, target preview and clipboard fallback
