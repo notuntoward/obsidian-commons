@@ -167,7 +167,7 @@ export function installLineFlashSettingsStyles(doc: Document): void {
             transition: opacity 100ms ease, transform 100ms ease, visibility 100ms ease;
         }
         .${LINE_FLASH_SETTINGS_CLASS} .setting-item:hover .setting-item-description,
-        .${LINE_FLASH_SETTINGS_CLASS} .setting-item:focus-within .setting-item-description {
+        .${LINE_FLASH_SETTINGS_CLASS} .setting-item:has(:focus-visible) .setting-item-description {
             opacity: 1;
             visibility: visible;
             transform: translateY(0);

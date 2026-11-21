@@ -68,10 +68,11 @@ settings and hidden-path presentation.
 compact declarative settings layout: centered/left/right modes, 200-1500 ms
 duration (default 1000 ms), 4-30 character width (default 15), and 0.8 opacity.
 The settings factory installs one responsive two-column style block per document,
-keeps descriptions as hover/focus help, and can optionally combine a
-theme/light/dark color row. Controls share a left edge; the direction dropdown
-uses its intrinsic width, and sliders stay compact instead of consuming the
-available row. When theme colors are active, custom swatches remain visible but
+keeps descriptions as hover and keyboard-focus help, and can optionally combine
+a theme/light/dark color row. Mouse focus alone never pins a description after
+the pointer leaves. Controls share a left edge; the direction dropdown uses its
+intrinsic width, and sliders stay compact instead of consuming the available
+row. When theme colors are active, custom swatches remain visible but
 disabled and muted; Obsidian's separate disabled/visible predicates do not
 require hiding an available override. Consumers supply storage, coordinates, CSS
 color and triggering policy. Both Visible Cursor and Saver use the same

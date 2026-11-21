@@ -25,6 +25,8 @@ Detailed history through 2026-11-15 remains in:
 - Direction dropdowns now use their intrinsic content width; duration and width
   sliders are compact, and every control starts from the same left edge rather
   than being right-justified across the row.
+- Compact setting descriptions respond to hover and keyboard `:focus-visible`
+  only, so clicking a toggle does not pin its help text after the pointer leaves.
 - Visible Cursor's row remains in the shared Flash Effect group and continues
   to control the cursor itself. Neither plugin reads the other plugin's settings
   or requires it at runtime.
@@ -48,6 +50,9 @@ Detailed history through 2026-11-15 remains in:
   and that its custom colors still refresh both cursor and line flash.
 - Compare both plugins at wide and narrow settings widths; direction, duration,
   width and theme controls should share a left edge without oversized controls.
+- After clicking the Colors toggle, move the pointer away without clicking
+  elsewhere; its description should disappear. Keyboard focus should still
+  expose the same description.
 
 ## 2026-11-20 - Ignore stale leaves during pop-out moves
 

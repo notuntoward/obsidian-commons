@@ -239,6 +239,12 @@ describe('line flash settings', () => {
             /\.commons-line-flash-settings \.setting-item-control input\[type="range"\] \{[^}]*width: min\(12rem, 100%\);/,
         );
         expect(settingsCss).not.toContain('margin-inline-end: auto');
+        expect(settingsCss).toContain(
+            '.commons-line-flash-settings .setting-item:has(:focus-visible) .setting-item-description',
+        );
+        expect(settingsCss).not.toContain(
+            '.commons-line-flash-settings .setting-item:focus-within .setting-item-description',
+        );
 
         const toggle = setting.controlEl.querySelector<HTMLInputElement>('input[type="checkbox"]');
         if (!toggle) throw new Error('Missing theme toggle');
