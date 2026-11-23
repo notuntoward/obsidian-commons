@@ -52,7 +52,8 @@ describe('commons guardrails', () => {
             /\bloadIfDeferred\b/,
             /\.detached\b/,
             /\.winType\b/,
-            /\.children\b/,
+            // Workspace split children are private; TFolder.children (read as folder.children) is public API.
+            /(?<!\bfolder)\.children\b/,
             /\.getContainer\b/,
             /\.internalPlugins\b/,
             /\.hotkeyManager\b/,

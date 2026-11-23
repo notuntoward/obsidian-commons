@@ -18,6 +18,8 @@
 		"./search": "./src/search/index.ts",
 		"./links": "./src/links/index.ts",
 		"./os": "./src/os/index.ts",
+		"./youtube": "./src/youtube/index.ts",
+		"./litnote": "./src/litnote/index.ts",
 		"./testing": "./src/testing/index.ts",
 		"./testing/obsidian-mock": "./src/testing/obsidian-mock.ts",
 		"./package.json": "./package.json"
@@ -57,6 +59,12 @@
 			"os": [
 				"src/os/index.ts"
 			],
+			"youtube": [
+				"src/youtube/index.ts"
+			],
+			"litnote": [
+				"src/litnote/index.ts"
+			],
 			"testing": [
 				"src/testing/index.ts"
 			],
@@ -85,6 +93,7 @@
 	"devDependencies": {
 		"@eslint/js": "^9.39.5",
 		"@types/node": "^22.12.0",
+		"@types/stopword": "^2.0.3",
 		"@vitest/coverage-v8": "^5.0.5",
 		"esbuild": "^0.28.2",
 		"eslint": "^9.39.4",
@@ -98,5 +107,8 @@
 		"typescript-eslint": "^8.71.2",
 		"vite": "^8.3.4",
 		"vitest": "^5.0.5"
+	},
+	"dependencies": {
+		"stopword": "^3.1.5"
 	}
 }

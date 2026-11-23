@@ -49,6 +49,11 @@ decisions, incomplete work and verification gates.
 
 ## Remaining library work
 
+- [x] D14: move Saver's shared YouTube/transcript and literature-note finder
+  code to `commons/youtube` and `commons/litnote` (Saver adopted; 466 commons tests).
+- [ ] Move the generic parts of Saver's remaining YouTube/transcript tests
+  (`youtubeTranscript`, `transcriptSection`, `youtubeLinks`) into commons
+  when Saver is split.
 - [x] Share WCAG luminance and contrast calculations with Page Color and Visible
   Cursor, including contrasting black/white selection for flash previews.
 - [ ] Finish the planned general color API: parse/format, light/dark

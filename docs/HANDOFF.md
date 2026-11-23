@@ -8,6 +8,18 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-11-22 - Add commons/youtube and commons/litnote (D14)
+
+- Saver's YouTube links, caption download, stored-transcript format and
+  literature-note finder now live in commons, ahead of splitting Saver into
+  three plugins. Saver keeps Zotero-specific `getYouTubeUrlFromItem` and its
+  screenshot/zoom helpers.
+- The word-timing hash is a pure-JS SHA-256; a test proves it matches Node
+  `crypto`, so existing `saver-word-timing` markers remain valid.
+- Commons now depends on `stopword`; run `npm install` in commons after pulling.
+- Reload Saver and check a video note's transcript view and a Zotero lit-note
+  create/open.
+
 ## 2026-11-21 - Keep flash dropdowns compact in narrow settings
 
 - Obsidian's 400px container query forces dropdowns to full width with a more

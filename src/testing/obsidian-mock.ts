@@ -389,6 +389,10 @@ export class MockTFile {
     }
 }
 
+export function normalizePath(path: string): string {
+    return path.replace(/\\/g, "/").replace(/\/+/g, "/");
+}
+
 export class MockTFolder {
     children: unknown[] = [];
     parent: { path: string } | null = null;

@@ -15,7 +15,17 @@ import * as path from 'path';
  * so it still bundles cleanly for esbuild (Electron is listed as external by
  * the plugin's own build config). Its isolation is verified separately below.
  */
-const browserCleanEntries = ['workspace', 'windows', 'modal', 'geometry', 'search', 'color', 'properties'];
+const browserCleanEntries = [
+    'workspace',
+    'windows',
+    'modal',
+    'geometry',
+    'search',
+    'color',
+    'properties',
+    'litnote',
+    'youtube',
+];
 
 describe('bundling', () => {
     it('keeps the pure property-value entry independent of the Obsidian runtime', async () => {

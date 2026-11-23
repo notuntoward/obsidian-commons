@@ -55,6 +55,8 @@ Local mode needs, in the plugin: `tsconfig` `"moduleResolution": "bundler"` and
 | `commons/properties` | vault property/tag catalog, property-value suggestions, compact single/multi-value picker | public metadata APIs only |
 | `commons/testing` | `FakeWorkspace`, Obsidian mock (`commons/testing/obsidian-mock`) | for plugin tests |
 | `commons/os` | `raiseWindow`, `captureElementImage` (on-screen PNG capture, including cross-origin iframes) | desktop only; isolated so consumers that do not import it never bundle it |
+| `commons/youtube` | YouTube URL/time parsing and timestamp links, caption download (`fetchYouTubeCaptions`, `downloadYouTubeTranscript`), stored-transcript parsing/section lookup, sentence/paragraph grouping, language markers, inline word timings and WhisperX alignment rows | note format shared by Saver's literature-note and video features; pure apart from Obsidian `requestUrl`; consumers own settings, views and commands |
+| `commons/litnote` | `litNotePath`, `hasLiteratureNoteCategory`, `isLiteratureNote`, `getLitNoteFiles`, `findLitNoteFile`, `findLitNoteForCitekey` | `category: literaturenote` notes directly inside a consumer-supplied folder; public vault/metadata APIs only |
 | `commons/color` | `getFilePageColor`, `applyFilePageColor`, `clearFilePageColor` | page-color lookup/styling is implemented; general parsing, contrast and picker helpers remain phase 4 work |
 
 `commons/workspace` also exports `getRegisteredViewType(app, extension)` for
