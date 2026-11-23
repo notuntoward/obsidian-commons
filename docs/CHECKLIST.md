@@ -51,11 +51,13 @@ decisions, incomplete work and verification gates.
 
 ## Remaining library work
 
+- [x] Split standalone Watchword video/transcript UI from Saver, with optional
+  cross-bundle update approvals and external note-open folding notifications.
+
 - [x] D14: move Saver's shared YouTube/transcript and literature-note finder
   code to `commons/youtube` and `commons/litnote` (Saver adopted; 466 commons tests).
-- [ ] Move the generic parts of Saver's remaining YouTube/transcript tests
-  (`youtubeTranscript`, `transcriptSection`, `youtubeLinks`) into commons
-  when Saver is split.
+- [x] Move shared caption/download, transcript-section and YouTube-link tests
+  into commons; Saver keeps Zotero payload tests and Watchword keeps UI tests.
 - [x] Share WCAG luminance and contrast calculations with Page Color and Visible
   Cursor, including contrasting black/white selection for flash previews.
 - [ ] Finish the planned general color API: parse/format, light/dark

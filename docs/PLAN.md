@@ -29,7 +29,7 @@ developers' work are out of scope.
 | D11 | Cache exact instructions and validation per unchanged inputs; load detailed guides conditionally. Docs-only work uses text checks, publication reuses valid evidence, and source/API work checks affected consumers once | Avoid recursive document loading and repeated validation/builds while preserving behavioral and publication safeguards |
 | D12 | `obsidian-commons` is the suite control plane as well as the Obsidian library; project/relationship inventory is generic rather than consumer-specific | one current repository already contains the cross-plugin map, without adding another home repo or mixing Zotero/Chrome runtime code into commons |
 | D13 | Bot-PR and Obsidian community-rule maintenance is a manual, dry-run-safe inventory operation composed from independent `bot-prs`, `community-review` and `maintain` commands | GitHub detection is free and deterministic; local LLM repair is invoked only for selected failures, with no hosted-agent cost or recursive CI |
-| D14 | Saver's YouTube links/captions, stored-transcript format and literature-note finder move to `commons/youtube` and `commons/litnote` before Saver splits into Dialog Saver, Zotero Literature Notes and YouTube Video Notes | the future plugins read and write the same notes; one copy keeps formats and hashes identical. Only code used by at least two of them, with no plugin settings or UI state, moves |
+| D14 | Saver's YouTube links/captions, stored-transcript format and literature-note finder move to `commons/youtube` and `commons/litnote` before Saver splits into Dialog Saver, Zotero Literature Notes and Watchword | the future plugins read and write the same notes; one copy keeps formats and hashes identical. Only code used by at least two of them, with no plugin settings or UI state, moves |
 
 ## How a work session goes (any AI, any IDE)
 
@@ -155,6 +155,8 @@ the log, update `CHECKLIST.md`, `AGENTS.md`, and the global rule if affected, an
 tell the user. Never leave the docs describing a workflow nobody follows.
 
 ## Decision log
+
+- 2026-11-22: Split Watchword (video/transcript UI) from Saver using the plugin template, with a private repository and `main` baseline plus `commons-adoption`. Preserve serialized panes and note formats, import preferences explicitly, and use public workspace events for cross-bundle transcript overwrite approvals and note-open folding. Shared-format tests now live with commons.
 
 - 2026-11-22: D14. Moved Saver's YouTube URL/time helpers, caption download/formatting, stored-transcript parsing, sentence, paragraph, language, timing-storage and alignment helpers to `commons/youtube`, and the literature-note finder (plus `litNotePath`) to `commons/litnote`. The word-timing hash is now a pure-JS SHA-256 (verified against Node `crypto`) so the module passes the community review gate and bundles without Node built-ins. `stopword` is a commons dependency. The guardrail's private `.children` pattern now allows public `TFolder.children` read as `folder.children`.
 - 2026-11-18: Use a generic project/relationship inventory and targeted impact

@@ -63,6 +63,29 @@
             }
         },
         {
+            "name": "obsidian-watchword",
+            "path": "../obsidian-watchword",
+            "kind": "plugin",
+            "host": "obsidian",
+            "phase": 2,
+            "adoptionBranch": "commons-adoption",
+            "check": "npm run build",
+            "communityReview": true,
+            "sharedDependencies": [
+                "commons"
+            ],
+            "release": {
+                "artifacts": [
+                    "main.js",
+                    "manifest.json"
+                ],
+                "optionalArtifacts": [
+                    "styles.css"
+                ],
+                "requirePinnedSharedDependencies": true
+            }
+        },
+        {
             "name": "obsidian-property-porter",
             "path": "../obsidian-property-porter",
             "kind": "plugin",
@@ -213,15 +236,26 @@
         },
         {
             "kind": "dom-protocol",
-            "projects": ["obsidian-steady-links", "obsidian-perplexity-saver"],
+            "projects": ["obsidian-steady-links", "obsidian-watchword"],
             "contract": "commons:link-activation",
             "surfaces": ["links"]
         },
         {
             "kind": "dom-protocol",
-            "projects": ["obsidian-incremental-search", "obsidian-perplexity-saver"],
+            "projects": ["obsidian-incremental-search", "obsidian-watchword"],
             "contract": "commons:search-navigation",
             "surfaces": ["search"]
+        },
+        {
+            "kind": "workspace-protocol",
+            "projects": [
+                "obsidian-perplexity-saver",
+                "obsidian-watchword"
+            ],
+            "contract": "commons:transcript-update-approval / commons:transcript-note-opened",
+            "surfaces": [
+                "youtube"
+            ]
         }
     ]
 }

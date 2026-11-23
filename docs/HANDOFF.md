@@ -8,6 +8,23 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-11-22 - Split Watchword from Saver
+
+- The moved browser suite still asserted a long-removed transcript close button.
+  Its regression now clicks the actual pane-chrome toggle and checks its state;
+  production controls were not changed.
+
+- Watchword is the standalone video/transcript consumer, seeded from the plugin
+  template. Saver keeps Zotero note creation and caption downloads.
+- Optional workspace events in `commons/youtube` carry exact transcript update
+  approvals/revocations and note-open notifications across separately bundled
+  copies. No shared module singleton or plugin-to-plugin import is required.
+- The inventory routes timestamp-link and transcript-search peers to Watchword,
+  and declares the optional Saver/Watchword note-update contract.
+- Existing note formats and serialized video/transcript IDs remain unchanged.
+  Reload updated Saver before enabling Watchword; import video preferences
+  explicitly, then reassign hotkeys. Vault links/settings were not changed.
+
 ## 2026-11-22 - Fix Windows inventory consumer checks
 
 - Inventory checks now use the Node-based Windows-safe npm helper instead of
