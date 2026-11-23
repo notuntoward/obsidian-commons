@@ -1231,19 +1231,22 @@ export function applyBotPullRequestPlan(
     return { ...projectPlan, pullRequests };
 }
 
-function runCheck(project) {
+export function runCheck(project) {
     process.stdout.write(`\n=== ${project.name}: ${project.check}\n`);
     try {
+        const cwd = projectDir(project);
         for (const command of project.check.split(/\s*&&\s*/)) {
             const [executable, ...args] = commandWords(command);
-            execFileSync(resolveExecutable(executable), args, {
-                cwd: projectDir(project),
-                stdio: 'inherit',
-            });
+            const options = { cwd, stdio: 'inherit' };
+            if (executable === 'npm') {
+                runNpm(args, options);
+            } else {
+                execFileSync(resolveExecutable(executable), args, options);
+            }
         }
         process.stdout.write(`=== ${project.name}: PASS\n`);
-    } catch {
-        process.stdout.write(`=== ${project.name}: FAIL\n`);
+    } catch (error) {
+        process.stdout.write(`=== ${project.name}: FAIL: ${caughtErrorMessage(error)}\n`);
         process.exitCode = 1;
     }
 }

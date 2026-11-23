@@ -409,6 +409,29 @@ describe('suite inventory', () => {
         ]);
     });
 
+    it('runs npm-based project checks through the Windows-safe npm entry point', async () => {
+        const { runCheck } = await inventoryModule();
+        const dir = mkdtempSync(path.join(tmpdir(), 'commons-inventory-check-'));
+        const previousExitCode = process.exitCode;
+        try {
+            writeFileSync(
+                path.join(dir, 'package.json'),
+                JSON.stringify({
+                    scripts: {
+                        check: "node -e \"require('node:fs').writeFileSync('check-ran', 'ok')\"",
+                    },
+                }),
+            );
+
+            runCheck({ name: 'fixture', path: dir, check: 'npm run check' });
+
+            expect(readFileSync(path.join(dir, 'check-ran'), 'utf8')).toBe('ok');
+        } finally {
+            process.exitCode = previousExitCode;
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     it('distinguishes a bundled local build from a reproducible release source', async () => {
         const { assessRelease } = await inventoryModule();
 

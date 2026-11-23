@@ -33,6 +33,8 @@ decisions, incomplete work and verification gates.
 - [x] `scripts/inventory.mjs release-check` distinguishes bundled runtime
   readiness from clean-clone/reproducible source readiness.
 - [x] `scripts/consumers.mjs` remains as a compatibility command.
+- [x] Inventory consumer checks use the Windows-safe npm entry point and
+  report command failures.
 - [x] Propagate the short suite-impact instruction to the clean eligible
   Obsidian consumers, the template and Zotero companion.
 - [x] Centralize the Obsidian community-review config in commons, provision

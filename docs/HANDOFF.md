@@ -8,6 +8,12 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-11-22 - Fix Windows inventory consumer checks
+
+- Inventory checks now use the Node-based Windows-safe npm helper instead of
+  spawning `npm.cmd` directly; failures include the underlying error.
+- A fixture test verifies npm scripts execute through the inventory runner.
+
 ## 2026-11-22 - Add commons/youtube and commons/litnote (D14)
 
 - Saver's YouTube links, caption download, stored-transcript format and
