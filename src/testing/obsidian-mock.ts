@@ -60,18 +60,18 @@ if (typeof HTMLElement !== 'undefined') {
         };
     }
     if (!proto.createDiv) {
-        proto.createDiv = function (opts?: { cls?: string; text?: string }) {
+        proto.createDiv = function (opts?: { cls?: string | string[]; text?: string }) {
             const div = document.createElement('div');
-            if (opts?.cls) div.className = opts.cls;
+            if (opts?.cls) div.className = [opts.cls].flat().join(' ');
             if (opts?.text) div.textContent = opts.text;
             this.appendChild(div);
             return div;
         };
     }
     if (!proto.createSpan) {
-        proto.createSpan = function (opts?: { cls?: string; text?: string }) {
+        proto.createSpan = function (opts?: { cls?: string | string[]; text?: string }) {
             const span = document.createElement('span');
-            if (opts?.cls) span.className = opts.cls;
+            if (opts?.cls) span.className = [opts.cls].flat().join(' ');
             if (opts?.text) span.textContent = opts.text;
             this.appendChild(span);
             return span;
@@ -80,10 +80,10 @@ if (typeof HTMLElement !== 'undefined') {
     if (!proto.createEl) {
         proto.createEl = function (
             tag: string,
-            opts?: { cls?: string; text?: string; type?: string; attr?: Record<string, string> },
+            opts?: { cls?: string | string[]; text?: string; type?: string; attr?: Record<string, string> },
         ) {
             const el = document.createElement(tag);
-            if (opts?.cls) el.className = opts.cls;
+            if (opts?.cls) el.className = [opts.cls].flat().join(' ');
             if (opts?.text) el.textContent = opts.text;
             if (opts?.type && 'type' in el) (el as HTMLInputElement).type = opts.type;
             if (opts?.attr) {

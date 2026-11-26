@@ -2,6 +2,7 @@ export * from './catalog';
 export * from './coerce';
 export * from './confirm-new-entry-modal';
 export * from './datetime';
+export * from './merge';
 export * from './picker';
 export * from './presentation';
 export * from './rank-candidates';

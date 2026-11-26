@@ -354,7 +354,7 @@ export class ConfirmNewEntryModal extends Modal {
     }
 }
 
-function normalizeClassPrefix(prefix?: string): string {
+export function normalizeClassPrefix(prefix?: string): string {
     const sanitized = prefix?.trim().replace(/[^A-Za-z0-9_-]/g, '') ?? '';
     return sanitized && /^[A-Za-z_]/.test(sanitized) ? sanitized : 'commons';
 }

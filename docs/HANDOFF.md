@@ -8,6 +8,51 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-11-26 - Shared property review editor
+
+- `commons/properties/review-modal` is Property Porter's former
+  `SelectPropertiesModal`, moved with its CSS (now injected per document by
+  `review-modal-styles.ts`). Classes use `options.classPrefix` (Porter: `pp`,
+  Saver: `perplexity-saver-property`); default `commons`.
+- Review mode (`original` set) has one bulk toggle, "Keep current values" /
+  "Use proposed values", instead of two buttons, and its finish button shows no
+  count: the count covered only properties, while the consumer's action (a
+  Saver merge) does more. The hint line still gives the property counts.
+- Compact review rows place the status badge under the name (grid column 2,
+  row 2) and the "Was:/From/Keep original" block under the value (column 3),
+  with a status-colored left edge. Before this, a tall value pushed both into
+  an orphaned row under the skip box. Verified by a headless render of
+  `propertyReviewCss` at desktop and narrow widths; no unit test (pure CSS).
+- Passing `original` turns it into a review of a proposed result: per-row
+  status badge (`propertyReviewStatus`), "Was:" value with revert (R), "From
+  <note>" provenance from `valueSources`, collapsed unchanged rows, and
+  `readOnly` rows that are never returned. Skipped or emptied rows are
+  omitted from the result, meaning "keep the current value".
+- `merge.ts` adds `findPropertyKey`; `unionFrontmatter` matches property
+  names case-insensitively and `mergeArrays` dedupes tags case-insensitively,
+  keeping the first spelling.
+- New pure subpath `commons/properties/value-sources` (Saver's mock cannot
+  load the full properties index). The commons Obsidian mock's `createDiv`,
+  `createSpan` and `createEl` now accept `cls` arrays.
+- Porter: opt-in **Review merged properties** setting previews single-note
+  Merge pastes in the editor; reviewed values are written as approved.
+- Saver: the duplicate-note merge's property dropdowns were replaced by a final
+  review in this editor (aliases and tags included, Zotero fields read-only).
+
+## 2026-11-25 - Shared frontmatter merging
+
+- `commons/properties/merge` (also re-exported from `commons/properties`) owns
+  `mergeArrays`, `deepMerge`, `unionFrontmatter` and `findScalarConflicts`,
+  moved from Property Porter. Saver's duplicate-note merge uses them to merge
+  the other notes' properties; Porter re-exports them from `frontmatter.ts`.
+- Two Porter bugs were fixed in the move: merge mode replaced a list with a
+  single pasted value (now the value is added), and `#` was stripped from every
+  list value instead of only tags.
+- `commons/properties/merge` and `commons/properties/catalog` are pure
+  subpaths: the full `commons/properties` index loads modal classes that
+  consumers' partial Obsidian mocks lack. Add a matching Vitest alias when a
+  consumer imports them.
+
 ## 2026-11-22 - Split Watchword from Saver
 
 - The moved browser suite still asserted a long-removed transcript close button.

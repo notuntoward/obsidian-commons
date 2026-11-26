@@ -13,6 +13,10 @@
 		"./color": "./src/color/index.ts",
 		"./properties": "./src/properties/index.ts",
 		"./properties/values": "./src/properties/values.ts",
+		"./properties/merge": "./src/properties/merge.ts",
+		"./properties/catalog": "./src/properties/catalog.ts",
+		"./properties/review-modal": "./src/properties/review-modal.ts",
+		"./properties/value-sources": "./src/properties/value-sources.ts",
 		"./geometry": "./src/geometry/index.ts",
 		"./flash": "./src/flash/index.ts",
 		"./search": "./src/search/index.ts",
@@ -43,6 +47,18 @@
 			],
 			"properties/values": [
 				"src/properties/values.ts"
+			],
+			"properties/merge": [
+				"src/properties/merge.ts"
+			],
+			"properties/catalog": [
+				"src/properties/catalog.ts"
+			],
+			"properties/review-modal": [
+				"src/properties/review-modal.ts"
+			],
+			"properties/value-sources": [
+				"src/properties/value-sources.ts"
 			],
 			"geometry": [
 				"src/geometry/index.ts"

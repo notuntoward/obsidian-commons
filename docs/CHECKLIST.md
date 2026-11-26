@@ -62,6 +62,15 @@ decisions, incomplete work and verification gates.
   Cursor, including contrasting black/white selection for flash previews.
 - [ ] Finish the planned general color API: parse/format, light/dark
   pairs, CSS-variable resolution and native picker behavior.
+- [x] Share frontmatter merging (`commons/properties/merge`: list union,
+  merge-mode values, scalar-conflict gathering) between Property Porter and
+  Saver's note merge; `#` is normalized only for tags.
+- [x] Share Porter's property editor as `commons/properties/review-modal`
+  (prefixed classes, injected styles) with a review mode: added/extended/
+  changed/unchanged badges, original value with revert, value provenance,
+  collapsed unchanged rows and read-only rows. Porter's clipboard editor and
+  merge-paste preview and Saver's merge property review use it. Property keys
+  and tags merge case-insensitively.
 - [ ] Finish the remaining `commons/properties` adoptions in Multi Tab and,
   if worthwhile, Saver.
 - [ ] Add a real-Obsidian pop-out smoke test so the fake workspace remains
