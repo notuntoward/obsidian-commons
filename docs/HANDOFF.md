@@ -8,6 +8,14 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-11-28 - Rank stronger shared search matches first
+
+- commons/search compares match quality before field priority, retaining title
+  preference for equal-quality title/subtitle matches. Exact citekey matches
+  now outrank weaker title matches.
+- File Palette uses the same quality-first policy, with filename as its
+  secondary field preference.
+
 ## 2026-11-26 - Shared property review editor
 
 - `commons/properties/review-modal` is Property Porter's former

@@ -27,8 +27,8 @@ export interface WordMatch {
 
 export function compareWordMatches(a: WordMatch, b: WordMatch): number {
     return (
-        a.fieldPriority - b.fieldPriority ||
         a.quality - b.quality ||
+        a.fieldPriority - b.fieldPriority ||
         a.fuzzyScore - b.fuzzyScore
     );
 }

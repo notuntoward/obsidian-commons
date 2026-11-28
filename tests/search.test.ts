@@ -112,7 +112,7 @@ describe('search engine - findLiteralRanges and alignFuzzyRanges', () => {
 });
 
 describe('search engine - compareWordMatches', () => {
-    it('ranks Title over Subtitle', () => {
+    it('ranks Title over Subtitle when match quality is equal', () => {
         const titleMatch = {
             quality: MatchQuality.WholeWord,
             fieldPriority: FieldPriority.Title,
@@ -124,6 +124,20 @@ describe('search engine - compareWordMatches', () => {
             fuzzyScore: 0,
         };
         expect(compareWordMatches(titleMatch, subtitleMatch)).toBeGreaterThan(0);
+    });
+
+    it('ranks a stronger match over a higher-priority field', () => {
+        const exactSubtitleMatch = {
+            quality: MatchQuality.WholeWord,
+            fieldPriority: FieldPriority.Subtitle,
+            fuzzyScore: 0,
+        };
+        const fuzzyTitleMatch = {
+            quality: MatchQuality.Fuzzy,
+            fieldPriority: FieldPriority.Title,
+            fuzzyScore: 0,
+        };
+        expect(compareWordMatches(exactSubtitleMatch, fuzzyTitleMatch)).toBeGreaterThan(0);
     });
 
     it('ranks WholeWord over WordPrefix and Substring within the same field', () => {
@@ -198,13 +212,13 @@ describe('search engine - searchItems', () => {
         expect(results[0].item.title).toBe('Meeting Notes'); // title match beats 'work/meetings/notes.md' subtitle match
     });
 
-    it('prioritizes title WordPrefix over subtitle WholeWord', () => {
+    it('prioritizes subtitle WholeWord over title WordPrefix', () => {
         const testItems: TestItem[] = [
             { title: 'Other File', subtitle: 'folder/meet/other.md' },
             { title: 'Meeting File', subtitle: 'folder/misc/test.md' },
         ];
         const results = searchItems(testItems, 'meet');
-        expect(results[0].item.title).toBe('Meeting File');
+        expect(results[0].item.title).toBe('Other File');
     });
 
     it('finds items by alias and sets matchedAlias', () => {

@@ -8,6 +8,9 @@ decisions, incomplete work and verification gates.
 
 - [x] Obsidian-owned window/tab/focus/OS/modal/search/property/color/test helpers
   extracted and covered by guardrails.
+- [x] Search suggestion ranking compares match quality before field priority,
+  so exact citekeys outrank weaker title matches while equal-quality title
+  matches retain title priority.
 - [x] Line-flash consumers share a centered visual profile and compact
   declarative settings layout with a Flash Style control, retaining independent
   triggers, colors and storage, with consumer-supplied peak-flash previews,
