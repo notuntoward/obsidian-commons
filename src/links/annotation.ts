@@ -1,5 +1,7 @@
 import type { TextQuoteSelector } from '../text-anchor';
 
+const HIGHLIGHT_ID = /^(?:[0-9]+|[a-z0-9]{8})$/i;
+
 export type AnnotationSubpath =
     | { type: 'highlight'; id: string; color?: string }
     | { type: 'quote'; quote: TextQuoteSelector; color?: string; nth?: number };
@@ -20,7 +22,7 @@ export function parseAnnotationSubpath(subpath: string): AnnotationSubpath | nul
     if (color === null) return null;
 
     if (highlightId !== null) {
-        if (!/^[a-z0-9]{8}$/i.test(highlightId) || exact !== null || params.has('p') || params.has('s') || params.has('t')) return null;
+        if (!HIGHLIGHT_ID.test(highlightId) || exact !== null || params.has('p') || params.has('s') || params.has('t')) return null;
         for (const key of params.keys()) if (!['hl', 'color'].includes(key)) return null;
         return { type: 'highlight', id: highlightId, ...(color ? { color } : {}) };
     }
@@ -49,7 +51,7 @@ export function parseAnnotationSubpath(subpath: string): AnnotationSubpath | nul
 export function buildAnnotationSubpath(annotation: AnnotationSubpath): string {
     const params = new URLSearchParams();
     if (annotation.type === 'highlight') {
-        if (!/^[a-z0-9]{8}$/i.test(annotation.id)) throw new TypeError('Highlight ids must be eight base36 characters.');
+        if (!HIGHLIGHT_ID.test(annotation.id)) throw new TypeError('Highlight ids must be numeric SingleFile ids or eight base36 characters.');
         params.set('hl', annotation.id);
         if (annotation.color) params.set('color', annotation.color);
     } else {

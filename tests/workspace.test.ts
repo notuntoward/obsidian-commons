@@ -567,6 +567,26 @@ describe('tab opening', () => {
         expect(raise).toHaveBeenCalledWith(fw.main.win, a);
     });
 
+    it('openFileInLeaf prefers the requested window when a file has duplicate tabs', async () => {
+        const pop = fw.addPopout();
+        const main = fw.addLeaf(fw.addGroup(fw.main), 'notes/a.md');
+        const popup = fw.addLeaf(fw.addGroup(pop), 'notes/a.md');
+        const file = { path: 'notes/a.md' } as TFile;
+
+        expect(await openFileInLeaf(asApp(fw), file, { preferredWindow: pop.win })).toBe(popup);
+        expect(fw.workspace.activeLeaf).toBe(popup);
+        expect(await openFileInLeaf(asApp(fw), file, { preferredWindow: fw.main.win })).toBe(main);
+        expect(fw.workspace.activeLeaf).toBe(main);
+    });
+
+    it('openFileInLeaf still reuses a file in another window when no local tab exists', async () => {
+        const pop = fw.addPopout();
+        const main = fw.addLeaf(fw.addGroup(fw.main), 'notes/a.md');
+        fw.addLeaf(fw.addGroup(pop), 'notes/other.md');
+
+        expect(await openFileInLeaf(asApp(fw), { path: 'notes/a.md' } as TFile, { preferredWindow: pop.win })).toBe(main);
+    });
+
     it('openFileInLeaf respects preferredLeaf if attached', async () => {
         const pop = fw.addPopout();
         fw.addLeaf(fw.addGroup(fw.main), 'notes/a.md');

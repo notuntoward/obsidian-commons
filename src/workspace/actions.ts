@@ -114,18 +114,20 @@ export function focusLeafAndWindow(app: App, leaf: WorkspaceLeaf, options: Focus
  *
  * @param app - The Obsidian App instance.
  * @param fileOrPath - A `TFile` or vault-relative path string.
+ * @param preferredWindow - Prefer a matching tab in this window; otherwise use any matching tab.
  * @returns The matching `WorkspaceLeaf`, or null when not found.
  */
-export function findLeafForFile(app: App, fileOrPath: TFile | string | null | undefined): WorkspaceLeaf | null {
+export function findLeafForFile(app: App, fileOrPath: TFile | string | null | undefined, preferredWindow?: Window | null): WorkspaceLeaf | null {
     if (!fileOrPath) return null;
     const targetPath = typeof fileOrPath === 'string' ? fileOrPath : fileOrPath.path;
     if (!targetPath) return null;
+    let fallback: WorkspaceLeaf | null = null;
     for (const loc of getEditorLeafLocations(app)) {
-        if (getLeafFileKey(loc.leaf) === targetPath) {
-            return loc.leaf;
-        }
+        if (getLeafFileKey(loc.leaf) !== targetPath) continue;
+        if (!preferredWindow || loc.window === preferredWindow) return loc.leaf;
+        fallback ??= loc.leaf;
     }
-    return null;
+    return fallback;
 }
 
 export interface OpenFileOptions extends FocusOptions {
@@ -140,6 +142,9 @@ export interface OpenFileOptions extends FocusOptions {
      * searching existing leaves.
      */
     preferredLeaf?: WorkspaceLeaf | null;
+
+    /** Prefer a matching existing tab in this window before searching other windows. */
+    preferredWindow?: Window | null;
 
     /**
      * Where to allocate a new leaf when no reusable leaf is found.
@@ -164,6 +169,7 @@ export interface OpenFileOptions extends FocusOptions {
  * its native window to the foreground.
  *
  * - Reuses an existing leaf displaying the file unless `reuseExisting: false`.
+ * - Prefers a matching tab in `preferredWindow`, falling back to other windows.
  * - Respects `preferredLeaf` if attached.
  * - Allocates a new tab via `app.workspace.getLeaf('tab')` if needed.
  * - Loads deferred views and reveals the leaf.
@@ -184,6 +190,7 @@ export async function openFileInLeaf(
     const {
         reuseExisting = true,
         preferredLeaf = null,
+        preferredWindow = null,
         newLeaf = 'tab',
         eState,
         onReady,
@@ -195,6 +202,7 @@ export async function openFileInLeaf(
         const recentLeaf = getActiveWorkspaceLeaf(app.workspace);
         const initialWin =
             (preferredLeaf ? getWindowForLeaf(preferredLeaf) : undefined) ??
+            preferredWindow ??
             (recentLeaf ? getWindowForLeaf(recentLeaf) : undefined) ??
             getActiveWindow();
         if (initialWin) {
@@ -211,7 +219,7 @@ export async function openFileInLeaf(
         preferredLeaf && isLeafAttached(preferredLeaf) ? preferredLeaf : null;
 
     if (!targetLeaf && reuseExisting) {
-        targetLeaf = findLeafForFile(app, file);
+        targetLeaf = findLeafForFile(app, file, preferredWindow);
     }
 
     if (!targetLeaf) {

@@ -8,6 +8,18 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## HTML++ Phase 3 - prefer the preview window
+
+- `openFileInLeaf` and `findLeafForFile` can prefer a caller-supplied window when duplicate file tabs exist; they retain the existing cross-window fallback and default behavior. HTML++ passes the preview's owning window in both directions.
+- A regression failed on the previous first-match behavior. Commons check passed (583 tests); all 11 consumers in the impact report passed their configured checks. HTML++ build passed (74 tests), and its browser suite passed 15 tests.
+- In real Obsidian, the user confirmed both preview buttons stayed in the pop-out with duplicate tabs also open in the main window. Annotation writes remain disabled. No release or tag was made.
+
+## HTML++ Phase 3 - numeric highlight IDs
+
+- The shared annotation subpath parser and builder accept numeric SingleFile IDs in addition to the existing eight-character base36 IDs. A regression test demonstrated that #hl=1 was rejected before the change.
+- Commons check passed (581 tests). HTML++ (62 tests), Watchword (713), File Palette (196), and Steady Links (1,234) consumer builds passed; the latter three do not import the annotation parser. Their root bundles were rebuilt.
+- In Obsidian, the numeric link opened the correct snapshot; visual flash and the remaining Phase 3 checks are still being verified. Annotation writes remain disabled.
+
 ## 2026-11-29 - HTML++ Stage 5 search adapter
 
 - Commons now exposes normalized document text-to-range indexing and opt-in

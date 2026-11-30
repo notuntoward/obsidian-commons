@@ -20,6 +20,13 @@ describe('annotation links', () => {
         expect(parseAnnotationSubpath('#q=quote&t=0')).toBeNull();
     });
 
+    it('round-trips numeric SingleFile highlight ids', () => {
+        expect(parseAnnotationSubpath('#hl=1')).toEqual({ type: 'highlight', id: '1' });
+        expect(buildAnnotationSubpath({ type: 'highlight', id: '12' })).toBe('#hl=12');
+        expect(parseAnnotationSubpath('#hl=')).toBeNull();
+        expect(() => buildAnnotationSubpath({ type: 'highlight', id: 'a&b' })).toThrow();
+    });
+
     it('renders only declared template variables and rejects unknown names', () => {
         expect(renderLinkTemplate('> {{text}}\n> {{link}}', { text: 'quoted', link: '[[page.html]]' }))
             .toBe('> quoted\n> [[page.html]]');

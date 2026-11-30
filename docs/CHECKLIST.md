@@ -22,6 +22,7 @@ decisions, incomplete work and verification gates.
 - [x] The navigation model drops a leaf once its known tab group no longer lists
   it, preventing stale-leaf decorators during pop-out moves while preserving
   parentless discovery on hosts that do not expose group metadata.
+- [x] File opening can prefer an existing tab in the caller's window while retaining cross-window fallback.
 - [x] Current Obsidian consumers adopted `commons`; the Zotero companion is
   tracked as a protocol peer.
 - [x] `file:` junctions provide the fast local adoption loop.
@@ -53,6 +54,8 @@ decisions, incomplete work and verification gates.
   pass, and all safe instruction-only consumer diffs select no application build.
 
 ## Remaining library work
+
+- [x] Accept numeric SingleFile highlight IDs as well as existing eight-character IDs in HTML++ annotation subpaths.
 
 - [x] Split standalone Watchword video/transcript UI from Saver, with optional
   cross-bundle update approvals and external note-open folding notifications.
