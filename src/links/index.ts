@@ -131,3 +131,5 @@ export function registerNativeLinkActivation(
         return dispatchLinkActivation(target, checking);
     });
 }
+
+export * from './annotation';

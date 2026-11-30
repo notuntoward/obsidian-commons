@@ -59,6 +59,8 @@ decisions, incomplete work and verification gates.
 
 - [x] D14: move Saver's shared YouTube/transcript and literature-note finder
   code to `commons/youtube` and `commons/litnote` (Saver adopted; 466 commons tests).
+- [x] Add opt-in searchable iframe discovery and normalized text-to-range
+  indexing for HTML documents; consumers share the marker but own search UI.
 - [x] Move shared caption/download, transcript-section and YouTube-link tests
   into commons; Saver keeps Zotero payload tests and Watchword keeps UI tests.
 - [x] Share WCAG luminance and contrast calculations with Page Color and Visible

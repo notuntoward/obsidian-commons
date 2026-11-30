@@ -215,6 +215,22 @@
             }
         },
         {
+            "name": "obsidian-html-plus-plus",
+            "path": "../obsidian-html-plus-plus",
+            "kind": "plugin",
+            "host": "obsidian",
+            "phase": 3,
+            "adoptionBranch": "commons-adoption",
+            "check": "npm run build",
+            "communityReview": true,
+            "sharedDependencies": ["commons"],
+            "release": {
+                "artifacts": ["main.js", "manifest.json"],
+                "optionalArtifacts": ["styles.css"],
+                "requirePinnedSharedDependencies": true
+            }
+        },
+        {
             "name": "zotero-obsidian-companion",
             "path": "../zotero-obsidian-companion",
             "kind": "plugin",

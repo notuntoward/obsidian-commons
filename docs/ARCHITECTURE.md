@@ -163,6 +163,15 @@ their bindings, falling back to optional Incremental Search bindings when
 unassigned. No other plugin is required; shortcut registration remains solely
 with Obsidian.
 
+`createDocumentTextIndex(root, excludeElement?)` maps whitespace-normalized
+document text to DOM ranges, excluding script/style and consumer-filtered
+elements. `findSearchableDocument(leaf)` returns the `contentDocument` only
+for an explicitly marked `iframe[data-commons-searchable="html"]`; unrelated
+iframes are ignored. A host marks the frame only after its content is ready.
+This additive commons contract lets independently bundled plugins cooperate
+without importing one another; consumers retain ownership of matching,
+highlights and UI.
+
 ### Keyboard link activation: Steady Links / Saver handshake
 
 `dispatchLinkActivation(target, checking)` emits a bubbling, cancelable

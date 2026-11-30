@@ -20,6 +20,7 @@
 		"./geometry": "./src/geometry/index.ts",
 		"./flash": "./src/flash/index.ts",
 		"./search": "./src/search/index.ts",
+		"./text-anchor": "./src/text-anchor/index.ts",
 		"./links": "./src/links/index.ts",
 		"./os": "./src/os/index.ts",
 		"./youtube": "./src/youtube/index.ts",
@@ -68,6 +69,9 @@
 			],
 			"search": [
 				"src/search/index.ts"
+			],
+			"text-anchor": [
+				"src/text-anchor/index.ts"
 			],
 			"links": [
 				"src/links/index.ts"

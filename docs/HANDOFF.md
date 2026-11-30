@@ -8,6 +8,166 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-11-29 - HTML++ Stage 5 search adapter
+
+- Commons now exposes normalized document text-to-range indexing and opt-in
+  discovery for iframe[data-commons-searchable="html"]. HTML++ sets the marker
+  only after a snapshot frame loads; Incremental Search consumes it without a
+  direct plugin import. Either plugin remains usable without the other.
+- Incremental Search routes its existing directional commands to a marked HTML++
+  frame. It tries the frame's native window.find for simple literal queries;
+  its matcher and iframe-local CSS Custom Highlights cover richer queries and
+  display without editing the HTML.
+- Incremental Search npm run build passed (lint, community review, typecheck,
+  555 unit tests and bundle); npm run test:browser passed all 28 tests,
+  including two new sandboxed-iframe search cases. A Chromium probe confirmed
+  native find works in the exact sandbox="allow-same-origin" frame mode.
+- Commons npm run check passed (580 tests). The required Watchword consumer
+  check passed (713 tests). HTML++ `npm run build` passed with 23 unit tests;
+  `npm run test:browser` passed both responsive standalone-Find cases. Root
+  `main.js` was rebuilt and verified for the Find status literal.
+- HTML++ also has an independent `Find in HTML view` command using the iframe's
+  native find. Advanced wildcard search remains optional through Incremental
+  Search; neither plugin adds vault-wide HTML indexing.
+- Browser tests do not establish behavior in real Obsidian. Manually verify
+  search command routing, highlights and cleanup in both a main window and a
+  focused pop-out. This adapter does not provide vault-wide HTML indexing.
+  Stage 0 fixture gaps still block Stage 3 and SingleFile compatibility claims;
+  Stage 6 has not started.
+
+## 2026-11-29 - HTML++ Stage 0 baseline (incomplete)
+
+- `node scripts/consumers.mjs status` found all inventory checkouts on
+  `commons-adoption`, with several pre-existing dirty trees. Commons was clean
+  at `8a843ed`; Incremental Search and the template had modified `AGENTS.md`.
+- `node scripts/consumers.mjs check all` passed all 13 inventory projects.
+  Its composite builds include checks and unit tests: commons 567,
+  Incremental Search 550 and Saver 1,024 tests passed.
+- `npm run test:browser` passed in Incremental Search (26) and Saver (11).
+  These browser harnesses are not real Obsidian, SingleFile or Zotero tests.
+- Incremental Search `handleCommand` first handles an explicit editor, then
+  dispatches `commons:search-navigation`, then `getActiveTarget` selects an
+  editor or PDF via focused, recently interacted, active-window and fallback
+  leaves. `widget.ts` adapts each backend to `SearchSessionController`; PDF
+  production matching stays on its native find path.
+- The current suite inventory is `scripts/inventory.json`, not the proposed
+  `scripts/consumers.json`.
+- Created public `notuntoward/obsidian-html-plus-plus` from the GitHub plugin
+  template. Its original checkout is on local `commons-adoption` at `23c9a03`,
+  with `main` as the remote default. The template is not yet adapted to HTML++.
+  The template's initial main Build workflow passed; Dependabot opened a PR
+  and its auto-merge workflow failed. Neither result validates HTML++.
+- A user-designated snapshot was inspected locally without copying its content.
+  It contains 11 `span[data-singlefile-highlight-id]` elements, including
+  nested markup, and a declarative shadow-root template. This is one example,
+  not proof of editor round-trip behavior or the full annotation format.
+- Pinned SingleFile extension manifest 1.43.0 (package metadata 1.2.4;
+  `32572ae1a9af7952bcf9694ed84918b396191cba`) and
+  single-file-core 1.20.0 (`89855f1ba8d40ef95e9814b0f14f0166a6e8c97a`).
+  A local harness exercised all four highlight and note colors from source:
+  highlights use `single-file-highlight` plus a color class and numeric ID;
+  notes use `<single-file-note>`, shadow-root templates, textarea text content,
+  note refs and W3C CSS-selector `cite` values. Findings are documented in
+  HTML++ `docs/singlefile-format.md`; this is not a full editor save/reopen test.
+- Template DOM populated with `appendChild` does not behave like parsed
+  declarative shadow-root markup. Generate fixtures with SingleFile's serializer
+  or test serialized markup through an HTML parser.
+- The original feature specification (`Pasted text #1`) is now available. Its
+  stages 0 through 7 require Stage 0 evidence before implementation; in
+  particular, do not start Stage 3 until the no-op patcher is byte-identical.
+- The user chose AGPL-3.0 for HTML++, superseding the template's MIT instruction
+  in R1 and its MIT assumption in section 15.2. The project plan records this;
+  the template LICENSE and package metadata remain MIT pending release prep.
+  Section 15's installed-CLI capture remains the plan; no SingleFile code is to
+  be bundled or copied.
+- HTML++ template baseline: `npm test` first failed because Vitest was absent;
+  `npm ci` then succeeded and reported 12 moderate audit vulnerabilities.
+  `npm run build && npm test` passed (2 tests). No HTML++ browser test directory
+  exists yet; these template checks do not validate HTML++.
+- Obsidian 1.14.4 declarations in HTML++ and commons have identical SHA-256.
+  View and history signatures are documented in the HTML++ plan; actual
+  subpath, hover and embed behavior remains unverified.
+- The released SingleFile Firefox 1.43.0 extension loaded in an isolated
+  Playwright profile. Privileged extension pages timed out and a simulated save
+  shortcut produced no download; no stock save or round trip was established.
+  Playwright Firefox 151 was installed after its executable was found missing.
+  A synthetic Example Domain editor was also open in Edge, but desktop
+  automation could not verify the page URL and could not safely drive it.
+- Two user-supplied synthetic stock saves (unannotated and blue highlight)
+  were byte-diffed without copying their content. The highlighted file adds a
+  span and an empty root class attribute. A byte-patcher experiment preserved
+  seven inputs with no edits, exactly reversed the three insertions, handled a
+  Unicode replacement and rejected stale and overlapping edits. Its code is in
+  this session database only, not the plugin. Headless Chrome rendered the blue
+  highlight offline with JavaScript disabled. jsdom source offsets are UTF-16,
+  not UTF-8 bytes. Details and hashes are in the HTML++ format notes.
+- Added authored legacy-style sibling-asset, shadow/template and SingleFile-style
+  structure fixtures; stylesheet, template and note structure checks passed.
+  They are synthetic inputs, not stock or historical Zotero snapshots.
+- A synthetic self-extracting archive from SingleFile CLI 2.30.0 passed ZIP
+  integrity and displayed in offline headless Chrome only with scripts enabled.
+  Its ZIP begins after the HTML wrapper, and UTF-8 decode/re-encode corrupts it.
+  It is session-only and contains upstream code, not copied into the repo:
+  session f9188240-97e2-4ddd-a07f-f65a5f382a1d,
+  `files/singlefile-cli/example-self-extracting.html`. The CLI first failed
+  under Node 22 (`CloseEvent` missing); temporary Node 24 worked. The format
+  notes record its hash and limits.
+- A later user-supplied annotated snapshot was inspected read-only: four
+  native highlight colors, three notes (one empty), two paragraph anchors and
+  a root anchor, plus the note-restoration script. Offline headless Chrome
+  displayed all four native colors. The test-only byte patcher preserved its
+  2,905,512 bytes on no-op and exactly reversed an in-memory color-class edit.
+  An earlier save of the same page in the supplied Downloads folder had no
+  marks or notes. Ten changed line blocks reconstructed the two files exactly
+  in both directions using the prototype, but some blocks are very large and
+  DOM element counts differ beyond annotations. This is not an operation-by-
+  operation stock round trip. Details and hashes are in HTML++
+  `docs/singlefile-format.md`; neither page was copied into either repository.
+  Extended the authored structure fixture with positioned paragraph-anchored
+  notes and an empty note; offline Chrome verified their shadow roots and refs.
+  HTML++ `npm run build && npm run test:run` passed again (9 tests).
+- The user reopened the annotated snapshot in SingleFile, edited a note and
+  supplied the saved result. All four highlights and three note IDs, colors and
+  refs survived; the edited textarea changed, other note text did not. Two other
+  note panel styles changed, the restoration script changed, and an infobar
+  shadow template and style appeared. Offline Chrome rendered the highlights
+  and three note roots. A line-block diff reproduced both files exactly in
+  memory with the prototype. This is one stock note-edit round trip, not an
+  HTML++ or unknown-attribute round trip; see the HTML++ format notes.
+- A pinned-serializer-only probe preserved inert HTML++ attributes and nested
+  elements with and without compression. Pinned highlight removal leaves
+  unknown attributes behind; reconciliation must not mistake them for marks.
+  A source-level note/serializer probe covered all four colors and edited text.
+  The user opened the session-only synthetic probe in stock SingleFile, added
+  a pink highlight, and saved it. The original blue mark retained its inert
+  `data-hpp-probe` and nested `data-hpp-probe-element`; Chrome showed both
+  highlights, and the prototype exactly reconstructed both saves in memory.
+  On the same probe the user then removed the blue highlight and saved, then
+  removed a paragraph and saved. The blue native classes and ID disappeared
+  while both inert probe elements remained; the pink highlight survived. The
+  paragraph was absent with no durable removal marker. Offline Chrome and
+  byte-identical no-op/forward/reverse prototype checks passed for both pairs.
+  This covers one placement and value, not arbitrary attributes or versions.
+  The probe input remains `files/htmlpp-singlefile-attribute-probe.html` in
+  session f9188240-97e2-4ddd-a07f-f65a5f382a1d. Desktop automation reported
+  the Edge URL missing and fail-closed; do not act on that browser by another
+  route.
+- A reproducible byte-patcher prototype now lives in HTML++
+  `tests/byte-patcher-prototype.test.ts`. `npm run build && npm run test:run`
+  passed (9 tests, including 7 prototype cases). It tests authored fixtures
+  and synthetic binary data, not vault writes or the missing real fixtures.
+  Further stock round trips and the full fixture gate remain outstanding.
+- Zotero 9.0.3 linked a separate synthetic HTML file as a standalone attachment
+  in Scratch. After two equal-length byte edits, its reader opened and showed
+  the changed marker and annotation text; the item-details preview remained
+  stale. The linked file is session-only and outside the vault; this does not
+  validate the user's linked-file base or an HTML++ vault write. The temporary
+  Scratch attachment remains; its file is in session f9188240-97e2-4ddd-a07f-f65a5f382a1d,
+  `files/htmlpp-zotero-proof.html`.
+  Do not copy private or third-party snapshot content into a repository without
+  clearance. Commons is private; public consumer CI's access to a pinned
+  commons release remains an unresolved release decision.
+
 ## 2026-11-28 - Rank stronger shared search matches first
 
 - commons/search compares match quality before field priority, retaining title
