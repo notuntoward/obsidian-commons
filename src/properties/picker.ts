@@ -311,8 +311,12 @@ export class ValuePicker {
             return;
         }
 
+        const reselectedAfterEdit = !this.showSingleValueChip
+            && sameValues(this.selectedValues, [normalized])
+            && this.inputEl.value !== this.formatInputValue(normalized);
         this.setSingleValue(normalized);
         this.inputEl.value = this.showSingleValueChip ? '' : this.formatInputValue(normalized);
+        if (reselectedAfterEdit) this.options.onChange?.(this.getValue());
         this.suggester.close();
     }
 

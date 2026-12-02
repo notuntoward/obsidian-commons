@@ -133,3 +133,4 @@ export function registerNativeLinkActivation(
 }
 
 export * from './annotation';
+export * from './url';

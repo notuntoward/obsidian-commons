@@ -8,6 +8,18 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## HTML++ / Steady Links - shared web URL normalization
+
+- Moved Steady Links' URL normalizer and bare-domain heuristic into `commons/links`. Steady Links retains its existing public export and behavior; HTML++ accepts scheme-free `www.` URLs for capture.
+- HTML++ renamed its command and ID to Save web page as HTML / `save-web-page-as-html`. No tag or publication requested.
+- Validation: commons check passed 593 tests. Consumer builds passed: Steady Links (1,234 tests), Watchword (713), Property Porter (272), File Palette (196), Page Color (114), Saver (1,031), and HTML++ (173). Saver passed on an isolated rerun after an initial concurrent-run timeout. HTML++ also passed 51 browser tests and five focused real-Obsidian tests. All seven root bundles were rebuilt and verified.
+
+## HTML++ - folder picker reselection
+
+- The shared single-value picker now notifies consumers when the current suggestion is reselected after the input was edited, even if its internal selected value did not change. A regression covers the stale settings value and avoids duplicate notifications when the input was not edited.
+- HTML++ uses the picker for both its default capture-folder setting and capture dialog. Local adoption only; no tag or publication requested.
+- Validation: commons check passed 592 tests; impact-listed Saver (1,031), Property Porter (272), File Palette (196), Page Color (114), and HTML++ (173) builds passed. HTML++ also passed 51 browser tests and four focused real-Obsidian tests. All five root bundles were rebuilt and verified; no tag or publication requested.
+
 ## Incremental Search / HTML++ - shared match geometry
 
 - New `commons/search` match geometry: `matchLineRects` (text-node line rects with ink metrics, half-leading line box and overflow/viewport clipping), `markerBox` (padding clamped to the line box so adjacent-line markers cannot overlap) and `mergedOutlinePath` (one rounded SVG outline for a match wrapped across lines, like Markdown's inline outline).

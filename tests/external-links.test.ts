@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateExternalMarkdownLink, getExternalFilePath } from '../src/links';
+import { generateExternalMarkdownLink, getExternalFilePath, normalizeUrl } from '../src/links';
 
 describe('external file links', () => {
     it('formats external files as portable file URIs', () => {
@@ -37,5 +37,14 @@ describe('external file links', () => {
         expect(getExternalFilePath({ path: 'Notes/local.md' } as never)).toBeNull();
         expect(getExternalFilePath({ path: 'file:C:/Other Vault/legacy.md' } as never))
             .toBe('C:/Other Vault/legacy.md');
+    });
+});
+
+describe('web URL normalization', () => {
+    it('adds HTTPS to www and multi-dot web hosts while leaving note names alone', () => {
+        expect(normalizeUrl(' WWW.nytimes.com/path?q=1 ')).toBe('https://WWW.nytimes.com/path?q=1');
+        expect(normalizeUrl('community.cloud.databricks.com')).toBe('https://community.cloud.databricks.com');
+        expect(normalizeUrl('my.notes.md')).toBe('my.notes.md');
+        expect(normalizeUrl('https://example.com')).toBe('https://example.com');
     });
 });

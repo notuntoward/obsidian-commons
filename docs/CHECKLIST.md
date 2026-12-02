@@ -15,6 +15,7 @@ decisions, incomplete work and verification gates.
   declarative settings layout with a Flash Style control, retaining independent
   triggers, colors and storage, with consumer-supplied peak-flash previews,
   larger contrast-aware lock icons, and native color pickers.
+- [x] Web URL normalization and the bare-domain heuristic are shared by Steady Links and HTML++.
 - [x] External-file link classification and Markdown `file://` generation are
   shared by File Palette and Steady Links with consumer-controlled opt-ins.
 - [x] Shared page-color lookup returns no color for unresolved paths instead of
@@ -85,6 +86,7 @@ decisions, incomplete work and verification gates.
   collapsed unchanged rows and read-only rows. Porter's clipboard editor and
   merge-paste preview and Saver's merge property review use it. Property keys
   and tags merge case-insensitively.
+- [x] Notify single-value picker consumers when a suggestion is reselected after editing its input.
 - [ ] Finish the remaining `commons/properties` adoptions in Multi Tab and,
   if worthwhile, Saver.
 - [ ] Add a real-Obsidian pop-out smoke test so the fake workspace remains

@@ -177,6 +177,25 @@ describe('vault metadata catalog', () => {
 });
 
 describe('ValuePicker', () => {
+    it('notifies when the current suggestion is reselected after editing the input', () => {
+        const onChange = vi.fn();
+        const picker = new ValuePicker(new MockApp() as any, document.createElement('div'), {
+            suggestions: ['Articles'], value: 'Articles', multiple: false, onChange,
+        });
+        try {
+            picker.inputEl.value = 'Art';
+            picker.inputEl.dispatchEvent(new Event('input'));
+            const suggest = MockAbstractInputSuggest.instances.at(-1)!;
+            suggest.select(suggest.suggestions('Art').find((option) => option.kind === 'suggestion')!);
+            expect(picker.inputEl.value).toBe('Articles');
+            expect(onChange).toHaveBeenCalledExactlyOnceWith(['Articles']);
+            suggest.select(suggest.suggestions('Articles').find((option) => option.kind === 'suggestion')!);
+            expect(onChange).toHaveBeenCalledOnce();
+        } finally {
+            picker.destroy();
+        }
+    });
+
     it('reports a newly chosen property type before committing its value, but not for existing entries', () => {
         const calls: unknown[] = [];
         const picker = new ValuePicker(new MockApp() as any, document.createElement('div'), {
