@@ -8,6 +8,19 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Incremental Search / HTML++ - shared match geometry
+
+- New `commons/search` match geometry: `matchLineRects` (text-node line rects with ink metrics, half-leading line box and overflow/viewport clipping), `markerBox` (padding clamped to the line box so adjacent-line markers cannot overlap) and `mergedOutlinePath` (one rounded SVG outline for a match wrapped across lines, like Markdown's inline outline).
+- Incremental Search's HTML overlay and PDF current outline now use it; PDF join clip-path classes were replaced by the merged outline, and token fills tolerate missing or cut-off tokens. HTML++ find markers dropped their duplicate rect/clip/merge code in favour of the helpers.
+- `markerBox` now reports its line box, and the new `matchMarkerBoxes` returns line-aware boxes for a range; `mergedOutlinePath` joins rows whose line boxes touch at any line spacing (falling back to a height-based gap for PDF fragments). Incremental Search uses it for a merged SVG Markdown current-match outline, because CSS outlines cannot join wrapped lines with loose spacing.
+- Commons check passed (591 tests); next-tab-group, Watchword and File Palette consumer checks passed; Incremental Search (565 unit, 35 browser) and HTML++ (168 unit, 47 browser, 21 real-Obsidian) builds passed. No release or tag was made.
+
+## HTML++ basic search - Unicode literal offsets
+
+- `findLiteralRanges` maps offsets back to the original string when Unicode lowercasing expands a character. A focused regression covers expansion before and within a match, literals with punctuation, and surrogate pairs.
+- HTML++ uses the corrected helper for its independent Find bar. Its core Search current file command works via the view's `showSearch` method without patching the command registry.
+- Commons check passed (584 tests). The impact-listed next-tab-group, Watchword, File Palette, Incremental Search, and HTML++ consumer builds passed; HTML++ and Incremental Search browser suites passed 45 and 28 tests respectively. No release or tag was made.
+
 ## HTML++ Phase 3 - prefer the preview window
 
 - `openFileInLeaf` and `findLeafForFile` can prefer a caller-supplied window when duplicate file tabs exist; they retain the existing cross-window fallback and default behavior. HTML++ passes the preview's owning window in both directions.

@@ -64,6 +64,12 @@ decisions, incomplete work and verification gates.
   code to `commons/youtube` and `commons/litnote` (Saver adopted; 466 commons tests).
 - [x] Add opt-in searchable iframe discovery and normalized text-to-range
   indexing for HTML documents; consumers share the marker but own search UI.
+- [x] Preserve original text offsets when case folding expands Unicode characters
+  during shared literal search.
+- [x] Share search-match geometry (`matchLineRects`, `markerBox`,
+  `matchMarkerBoxes`, `mergedOutlinePath`): line-clamped marker boxes and one
+  merged rounded outline for wrapped matches at any line spacing, used by
+  Incremental Search Markdown/HTML/PDF and HTML++ find.
 - [x] Move shared caption/download, transcript-section and YouTube-link tests
   into commons; Saver keeps Zotero payload tests and Watchword keeps UI tests.
 - [x] Share WCAG luminance and contrast calculations with Page Color and Visible

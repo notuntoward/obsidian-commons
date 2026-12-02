@@ -85,6 +85,13 @@ describe('search engine - findLiteralRanges and alignFuzzyRanges', () => {
         ]);
     });
 
+    it('returns original text offsets after a length-changing case fold', () => {
+        expect(findLiteralRanges('İ beta and BETA', 'beta')).toEqual([[2, 6], [11, 15]]);
+        expect(findLiteralRanges('İ a.b A.B', 'a.b')).toEqual([[2, 5], [6, 9]]);
+        expect(findLiteralRanges('İ', 'i')).toEqual([[0, 1]]);
+        expect(findLiteralRanges('😀 İ BETA', 'beta')).toEqual([[5, 9]]);
+    });
+
     it('aligns fuzzy ranges to word boundaries where possible', () => {
         const text = 'my-important-note';
         const rawRanges: [number, number][] = [[3, 6]];

@@ -65,14 +65,28 @@ function classifyLowercase(
 }
 
 export function findLiteralRanges(text: string, queryWord: string): [number, number][] {
-    const ranges: [number, number][] = [];
     const lowerText = text.toLowerCase();
     const lowerWord = queryWord.toLowerCase();
-    if (!lowerWord) return ranges;
+    if (!lowerWord) return [];
+    const starts: number[] = [];
+    const ends: number[] = [];
+    // Case folding can expand a character, so map folded offsets back to the original text.
+    if (lowerText.length !== text.length) {
+        let offset = 0;
+        for (const character of text) {
+            for (let i = 0; i < character.toLowerCase().length; i++) {
+                starts.push(offset);
+                ends.push(offset + character.length);
+            }
+            offset += character.length;
+        }
+    }
+    const ranges: [number, number][] = [];
     let index = lowerText.indexOf(lowerWord);
     while (index >= 0) {
-        ranges.push([index, index + lowerWord.length]);
-        index = lowerText.indexOf(lowerWord, index + lowerWord.length);
+        const end = index + lowerWord.length;
+        ranges.push(starts.length ? [starts[index], ends[end - 1]] : [index, end]);
+        index = lowerText.indexOf(lowerWord, end);
     }
     return ranges;
 }
