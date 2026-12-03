@@ -8,6 +8,11 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## HTML++ - test mock `setCssProps`
+
+- `commons/testing/obsidian-mock` now polyfills `HTMLElement.setCssProps` (custom properties through `style.setProperty`). HTML++ sizes its hidden re-render iframe with it, and its browser harness uses the commons polyfills.
+- Validation: commons check passed 593 tests. HTML++ build passed (212 unit tests), plus 61 browser and 39 real-Obsidian tests. Local only; no tag.
+
 ## HTML++ / Steady Links - shared web URL normalization
 
 - Moved Steady Links' URL normalizer and bare-domain heuristic into `commons/links`. Steady Links retains its existing public export and behavior; HTML++ accepts scheme-free `www.` URLs for capture.

@@ -93,6 +93,11 @@ if (typeof HTMLElement !== 'undefined') {
             return el;
         };
     }
+    if (!proto.setCssProps) {
+        proto.setCssProps = function (props: Record<string, string>) {
+            for (const [name, value] of Object.entries(props)) this.style.setProperty(name, value);
+        };
+    }
     if (!proto.setText) {
         proto.setText = function (text: string) {
             this.textContent = text;
