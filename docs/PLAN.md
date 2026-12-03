@@ -123,8 +123,11 @@ commons implementation is complete; consumer migrations remain pending.
 
 ### Phase 5 - release and guard
 
-- Real-Obsidian smoke test (Playwright from the template drives a real vault
-  with popouts) so `FakeWorkspace` stays honest as Obsidian updates.
+- Evidence-first testing is accepted for cross-repository use; follow
+  [docs/testing.md](testing.md). The existing real-Obsidian harness uses a
+  disposable profile/vault, never a personal vault, so `FakeWorkspace` stays
+  honest as Obsidian updates. Shared runner packaging/pop-out coverage is a
+  separate implementation step, not completed merely by adopting the procedure.
 - The GitHub repo exists (private, created 2026-10-20). Decide with the user
   whether to make it public or give consumer CI a token. Cut the next approved
   semver tag, run `inventory.mjs use-tag all <tag>`, pass each project's check

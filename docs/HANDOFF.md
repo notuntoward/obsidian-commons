@@ -8,6 +8,18 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Evidence-first testing promoted (2026-12-03)
+
+- The user accepted the HTML++ testing procedure for cross-repository use.
+  General policy is in the canonical global rules; [docs/testing.md](testing.md)
+  records the reusable procedure and disposable Obsidian safety contract.
+- The inventory-owned instruction stanza distributes a standalone summary to
+  consumers and the template, including agents without personal global files.
+  Thin harness pointers refer to each repository's root AGENTS, not copied rules.
+- This is instructions/documentation work, not a shared-runner migration. The
+  executable harness remains in HTML++; no app builds or consumer tests are
+  required for this promotion. Unrelated pending changes remain untouched.
+
 ## HTML++ - test mock `setCssProps`
 
 - `commons/testing/obsidian-mock` now polyfills `HTMLElement.setCssProps` (custom properties through `style.setProperty`). HTML++ sizes its hidden re-render iframe with it, and its browser harness uses the commons polyfills.

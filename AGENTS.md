@@ -27,6 +27,14 @@ file adds only what is specific to working inside this repository.
   fresh branch/identity/message checks before commit/push and final remote verification.
   The source/adoption loops below do not apply to docs/publication-only tasks.
 
+## Evidence-first testing
+
+Follow [the shared testing procedure](docs/testing.md) for debugging and real/test
+disagreements, including when personal global rules are unavailable. A green
+fixture does not prove the user outcome; use bounded evidence to create the
+right regression and verify the actual result. Docs-only changes do not run
+application builds, tests or consumer sweeps.
+
 ## Your job here
 
 You own this library. You decide when to change it, you run the checks, you adopt

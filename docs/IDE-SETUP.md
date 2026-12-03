@@ -18,7 +18,12 @@ Exact file names and behaviors of these tools change; verify anything marked
 | `.kiro/steering/commons.md` | Kiro steering, always included; embeds `AGENTS.md` and `docs/HANDOFF.md` with `#[[file:...]]` (verify) |
 | `.kilo/command/commons-session.md` | Kilo slash command `/commons-session [item]` starts a session per the plan |
 | `obsidian-commons.code-workspace` | Focused multi-root workspace for the most common library/consumer edits; not the full suite inventory |
-| `~/.config/kilo/AGENTS.md` (global, via chezmoi) | Kilo/Delta/Gemini on this machine: rule "Obsidian shared library" |
+| `~/.config/kilo/AGENTS.md` (global, via chezmoi) | Kilo/Delta/Gemini/Copilot/OpenCode on this machine: global debugging and shared-library rules |
+
+The accepted [evidence-first testing procedure](testing.md) is summarized in
+the inventory-managed repository instructions and inherited by the Obsidian
+template. Copilot/Gemini adapters point to those root instructions; they do not
+copy the policy. Personal global rules apply it to non-Obsidian projects too.
 
 Global rules only reach tools on this machine that read them. The GitHub app and
 cloud agents never see them, which is why anything essential is also in the repo's
