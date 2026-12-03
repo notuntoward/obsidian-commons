@@ -179,7 +179,7 @@ describe('suite inventory', () => {
             expect(readFileSync(file, 'utf8')).toBe(original);
             rmSync(path.join(dir, 'unrelated.txt'));
             expect(syncProjectInstructions(inventory, project)).toMatchObject({ current: true, synced: true });
-            expect(readFileSync(file, 'utf8')).toMatch(/^# Local rules\n\n<!-- BEGIN SUITE IMPACT -->\n## Suite impact/);
+            expect(readFileSync(file, 'utf8')).toMatch(/^# Local rules\n\n<!-- BEGIN SUITE IMPACT -->\n\n## Suite impact/);
             expect(inspectProjectInstructions(inventory, project)).toMatchObject({ current: true });
             expect(syncProjectInstructions(inventory, project).synced).toBeUndefined();
         } finally {

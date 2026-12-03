@@ -10,6 +10,10 @@ Detailed history through 2026-11-15 remains in:
 
 ## Evidence-first testing promoted (2026-12-03)
 
+- Publication follow-up: the managed stanza begins with a blank separator so
+  repository Markdown hooks and inventory synchronization preserve the same
+  layout. Companion's hook exposed the previous spacing disagreement.
+
 - The user accepted the HTML++ testing procedure for cross-repository use.
   General policy is in the canonical global rules; [docs/testing.md](testing.md)
   records the reusable procedure and disposable Obsidian safety contract.
