@@ -71,6 +71,8 @@ decisions, incomplete work and verification gates.
   `matchMarkerBoxes`, `mergedOutlinePath`): line-clamped marker boxes and one
   merged rounded outline for wrapped matches at any line spacing, used by
   Incremental Search Markdown/HTML/PDF and HTML++ find.
+- [x] Share spatial arrow-key navigation (`directionalNeighbor`): the nearest
+  item in a direction by layout, not DOM order; used by HTML++ note placement.
 - [x] Move shared caption/download, transcript-section and YouTube-link tests
   into commons; Saver keeps Zotero payload tests and Watchword keeps UI tests.
 - [x] Share WCAG luminance and contrast calculations with Page Color and Visible

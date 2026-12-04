@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ringOrder, windowScreenRect, cyclicNeighbor, relativeDirection, type Rect } from '../src/geometry';
+import { ringOrder, windowScreenRect, cyclicNeighbor, relativeDirection, directionalNeighbor, type Rect } from '../src/geometry';
 
 const byName = (a: string, b: string) => a.localeCompare(b);
 const order = (rects: Record<string, Rect>, names = Object.keys(rects).reverse()) =>
@@ -93,5 +93,58 @@ describe('relativeDirection', () => {
         expect(relativeDirection(null, ref)).toBeNull();
         expect(relativeDirection(ref, null)).toBeNull();
         expect(relativeDirection(null, null)).toBeNull();
+    });
+});
+
+describe('directionalNeighbor', () => {
+    // A two-column page: an article column on the left and an infobox on the right
+    // whose bottom row holds several inline links.
+    const rects: Record<string, Rect> = {
+        intro: r(0, 0, 700, 40),
+        para1: r(0, 50, 380, 120),
+        para2: r(0, 180, 380, 80),
+        boxTitle: r(400, 50, 300, 30),
+        boxRow: r(400, 160, 300, 24),
+        linkA: r(400, 200, 90, 20),
+        linkB: r(500, 200, 90, 20),
+        linkC: r(600, 200, 90, 20),
+        footer: r(0, 300, 700, 40),
+    };
+    const names = Object.keys(rects);
+    const go = (from: string, direction: 'left' | 'right' | 'above' | 'below') =>
+        directionalNeighbor(names, (n) => rects[n], from, direction);
+
+    it('moves horizontally between columns to the aligned item, not by document order', () => {
+        expect(go('boxRow', 'left')).toBe('para2');
+        expect(go('boxTitle', 'left')).toBe('para1');
+        expect(go('para1', 'right')).toBe('boxTitle');
+    });
+
+    it('moves left and right within a row and leaves the row downward', () => {
+        expect(go('linkA', 'right')).toBe('linkB');
+        expect(go('linkB', 'right')).toBe('linkC');
+        expect(go('linkC', 'left')).toBe('linkB');
+        expect(go('linkB', 'below')).toBe('footer');
+        expect(go('linkC', 'above')).toBe('boxRow');
+    });
+
+    it('prefers the vertically aligned column when moving up and down', () => {
+        expect(go('boxTitle', 'below')).toBe('boxRow');
+        expect(go('para1', 'below')).toBe('para2');
+        expect(go('para1', 'above')).toBe('intro');
+    });
+
+    it('does not move to a container or an item behind the current one', () => {
+        const nested: Record<string, Rect> = { outer: r(0, 0, 200, 200), inner: r(20, 20, 100, 40) };
+        const keys = Object.keys(nested);
+        expect(directionalNeighbor(keys, (n) => nested[n], 'inner', 'below')).toBeNull();
+        expect(directionalNeighbor(keys, (n) => nested[n], 'inner', 'left')).toBeNull();
+    });
+
+    it('returns null at an edge or when the current rectangle is unknown', () => {
+        expect(go('linkA', 'left')).toBe('para2');
+        expect(go('footer', 'below')).toBeNull();
+        expect(go('intro', 'above')).toBeNull();
+        expect(directionalNeighbor(names, () => null, 'intro', 'below')).toBeNull();
     });
 });

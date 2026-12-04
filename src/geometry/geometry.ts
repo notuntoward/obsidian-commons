@@ -125,3 +125,48 @@ export function relativeDirection(target: Rect | null, ref: Rect | null): Direct
     if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'right' : 'left';
     return dy > 0 ? 'below' : 'above';
 }
+
+/**
+ * Spatial arrow-key navigation: the item nearest to `current` that lies
+ * beyond it in `direction`, or null when there is none. An item qualifies only
+ * when its near edge is at or past the current item's far edge (a quarter of
+ * the smaller extent may overlap, for tight line spacing), so containers of
+ * `current` and items in the same row/column are skipped. Candidates are scored
+ * by the gap along the direction plus twice the gap across it (aligned items
+ * win), then by how far their centres are offset across the direction.
+ */
+export function directionalNeighbor<T>(
+    items: T[],
+    rect: (item: T) => Rect | null,
+    current: T,
+    direction: Direction,
+): T | null {
+    const from = rect(current);
+    if (!from) return null;
+    const vertical = direction === 'above' || direction === 'below';
+    const forward = direction === 'below' || direction === 'right';
+    const along = (box: Rect) => vertical ? { start: box.y, size: box.h } : { start: box.x, size: box.w };
+    const across = (box: Rect) => vertical ? { start: box.x, size: box.w } : { start: box.y, size: box.h };
+    const a = along(from);
+    const c = across(from);
+    let best: { item: T; score: number; offset: number } | null = null;
+    for (const item of items) {
+        if (item === current) continue;
+        const box = rect(item);
+        if (!box || box.w <= 0 || box.h <= 0) continue;
+        const ba = along(box);
+        const bc = across(box);
+        const tolerance = Math.min(a.size, ba.size) / 4;
+        const gap = forward ? ba.start - (a.start + a.size) : a.start - (ba.start + ba.size);
+        if (gap < -tolerance) continue;
+        const centreShift = (ba.start + ba.size / 2) - (a.start + a.size / 2);
+        if (forward ? centreShift <= 0 : centreShift >= 0) continue;
+        const crossGap = Math.max(0, bc.start - (c.start + c.size), c.start - (bc.start + bc.size));
+        const score = Math.max(0, gap) + crossGap * 2;
+        const offset = Math.abs((bc.start + bc.size / 2) - (c.start + c.size / 2));
+        if (!best || score < best.score || (score === best.score && offset < best.offset)) {
+            best = { item, score, offset };
+        }
+    }
+    return best?.item ?? null;
+}

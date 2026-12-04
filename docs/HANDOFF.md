@@ -8,6 +8,11 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## HTML++ - spatial arrow navigation (`directionalNeighbor`)
+
+- `commons/geometry` adds `directionalNeighbor(items, rect, current, direction)`: arrow keys move to the nearest item lying in that direction by layout (two-column pages, infoboxes, rows of links) instead of DOM order. HTML++ note placement uses it; other pickers can adopt it.
+- Validation: commons check passed 598 tests; required consumers `next-tab-group` and HTML++ passed. Local only; no tag.
+
 ## Evidence-first testing promoted (2026-12-03)
 
 - Publication follow-up: the managed stanza begins with a blank separator so
