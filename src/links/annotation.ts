@@ -1,10 +1,13 @@
 import type { TextQuoteSelector } from '../text-anchor';
 
 const HIGHLIGHT_ID = /^(?:[0-9]+|[a-z0-9]{8})$/i;
+const NOTE_ID = /^[0-9]+$/;
 
 export type AnnotationSubpath =
     | { type: 'highlight'; id: string; color?: string }
-    | { type: 'quote'; quote: TextQuoteSelector; color?: string; nth?: number };
+    | { type: 'quote'; quote: TextQuoteSelector; color?: string; nth?: number }
+    /** A SingleFile note by its native `data-note-id`, independent of any highlight it is attached to. */
+    | { type: 'note'; id: string };
 
 function exactlyOne(params: URLSearchParams, key: string): string | null {
     const values = params.getAll(key);
@@ -15,6 +18,12 @@ function exactlyOne(params: URLSearchParams, key: string): string | null {
 export function parseAnnotationSubpath(subpath: string): AnnotationSubpath | null {
     const value = subpath.startsWith('#') ? subpath.slice(1) : subpath;
     const params = new URLSearchParams(value);
+    if (params.has('note')) {
+        const noteId = exactlyOne(params, 'note');
+        if (noteId === null || !NOTE_ID.test(noteId)) return null;
+        for (const key of params.keys()) if (key !== 'note') return null;
+        return { type: 'note', id: noteId };
+    }
     const highlightId = exactlyOne(params, 'hl');
     const exact = exactlyOne(params, 'q');
     const colorValues = params.getAll('color');
@@ -54,6 +63,9 @@ export function buildAnnotationSubpath(annotation: AnnotationSubpath): string {
         if (!HIGHLIGHT_ID.test(annotation.id)) throw new TypeError('Highlight ids must be numeric SingleFile ids or eight base36 characters.');
         params.set('hl', annotation.id);
         if (annotation.color) params.set('color', annotation.color);
+    } else if (annotation.type === 'note') {
+        if (!NOTE_ID.test(annotation.id)) throw new TypeError('Note ids must be numeric SingleFile note ids.');
+        params.set('note', annotation.id);
     } else {
         if (!annotation.quote.exact) throw new TypeError('Quote selectors require non-empty exact text.');
         params.set('q', annotation.quote.exact);

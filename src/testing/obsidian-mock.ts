@@ -513,6 +513,10 @@ export class MockPluginSettingTab {
     display(): void {
         /* no-op */
     }
+    /** Obsidian 1.13+: re-evaluates declarative settings rows. */
+    update(): void {
+        /* no-op */
+    }
     /** Obsidian 1.14+: declarative settings definition items. */
     getSettingDefinitions(): any[] {
         return [];
@@ -816,11 +820,15 @@ export class MockSuggestModal<T> {
 
 export class MockNotice {
     static notices: MockNotice[] = [];
+    hidden = false;
     constructor(
-        public message: string,
-        _timeout?: number,
+        public message: string | DocumentFragment,
+        public timeout?: number,
     ) {
         MockNotice.notices.push(this);
+    }
+    hide(): void {
+        this.hidden = true;
     }
 }
 export const Notice = MockNotice;
@@ -925,6 +933,7 @@ export class MockMenuItem {
     title = '';
     icon = '';
     checked = false;
+    isLabel = false;
     click: () => void = () => undefined;
     setTitle(title: string): this {
         this.title = title;
@@ -938,6 +947,10 @@ export class MockMenuItem {
         this.checked = checked;
         return this;
     }
+    setIsLabel(isLabel: boolean): this {
+        this.isLabel = isLabel;
+        return this;
+    }
     onClick(callback: () => void): this {
         this.click = callback;
         return this;
@@ -948,11 +961,17 @@ export class MockMenuItem {
 export class MockMenu {
     static last: MockMenu | null = null;
     items: MockMenuItem[] = [];
+    separators: number[] = [];
     shownAt: { x: number; y: number } | null = null;
     addItem(callback: (item: MockMenuItem) => void): this {
         const item = new MockMenuItem();
         callback(item);
         this.items.push(item);
+        return this;
+    }
+    /** Records the separator's position as the number of items that precede it. */
+    addSeparator(): this {
+        this.separators.push(this.items.length);
         return this;
     }
     showAtPosition(position: { x: number; y: number }): this {

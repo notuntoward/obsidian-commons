@@ -8,6 +8,8 @@ decisions, incomplete work and verification gates.
 
 - [x] Obsidian-owned window/tab/focus/OS/modal/search/property/color/test helpers
   extracted and covered by guardrails.
+- [x] Opt-in `registerModalTabNavigation` keeps form-modal Tab/Shift+Tab traversal
+  inside enabled, visible controls, including dynamically replaced receipt actions.
 - [x] Search suggestion ranking compares match quality before field priority,
   so exact citekeys outrank weaker title matches while equal-quality title
   matches retain title priority.
@@ -15,6 +17,8 @@ decisions, incomplete work and verification gates.
   declarative settings layout with a Flash Style control, retaining independent
   triggers, colors and storage, with consumer-supplied peak-flash previews,
   larger contrast-aware lock icons, and native color pickers.
+- [x] Annotation subpaths include an additive `#note=<id>` target for SingleFile notes;
+  `#hl=` and `#q=` parsing is unchanged.
 - [x] Web URL normalization and the bare-domain heuristic are shared by Steady Links and HTML++.
 - [x] External-file link classification and Markdown `file://` generation are
   shared by File Palette and Steady Links with consumer-controlled opt-ins.

@@ -1,5 +1,50 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { registerEmacsMotionKeys } from '../src/modal';
+import { registerEmacsMotionKeys, registerModalTabNavigation } from '../src/modal';
+import { Scope } from 'obsidian';
+
+describe('registerModalTabNavigation', () => {
+    it.each(['main', 'popout'])('wraps in both directions and follows replaced controls in the %s document', (where) => {
+        const doc = where === 'main' ? document : document.implementation.createHTMLDocument('popout');
+        const contentEl = doc.body.appendChild(doc.createElement('div'));
+        const first = contentEl.appendChild(doc.createElement('input'));
+        const disabled = contentEl.appendChild(doc.createElement('button'));
+        disabled.disabled = true;
+        const hidden = contentEl.appendChild(doc.createElement('button'));
+        hidden.hidden = true;
+        const last = contentEl.appendChild(doc.createElement('button'));
+        let active: Element | null = last;
+        const activeDescriptor = Object.getOwnPropertyDescriptor(doc, 'activeElement');
+        Object.defineProperty(doc, 'activeElement', { configurable: true, get: () => active });
+        const rects = [new DOMRect(0, 0, 10, 10)];
+        for (const element of [first, disabled, hidden, last]) {
+            vi.spyOn(element, 'getClientRects').mockReturnValue({
+                0: rects[0], length: 1, item: (index) => rects[index] ?? null,
+                [Symbol.iterator]: () => rects.values(),
+            });
+            vi.spyOn(element, 'focus').mockImplementation(() => { active = element; });
+        }
+        const scope = new Scope();
+        const register = vi.spyOn(scope, 'register');
+        registerModalTabNavigation({ scope, contentEl });
+        const press = (shiftKey = false) => register.mock.calls[0][2](new KeyboardEvent('keydown', {
+            key: 'Tab', shiftKey, cancelable: true,
+        }), { key: 'Tab', vkey: 'Tab', modifiers: shiftKey ? 'Shift' : '' });
+        press();
+        expect(active).toBe(first);
+        press();
+        expect(active).toBe(last);
+        press(true);
+        expect(active).toBe(first);
+        press(true);
+        expect(active).toBe(last);
+        contentEl.replaceChildren(first);
+        press();
+        expect(active).toBe(first);
+        if (activeDescriptor) Object.defineProperty(doc, 'activeElement', activeDescriptor);
+        else Reflect.deleteProperty(doc, 'activeElement');
+        contentEl.remove();
+    });
+});
 
 interface MockScope {
     registrations: Array<{

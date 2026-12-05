@@ -27,6 +27,16 @@ describe('annotation links', () => {
         expect(() => buildAnnotationSubpath({ type: 'highlight', id: 'a&b' })).toThrow();
     });
 
+    it('round-trips note ids and rejects mixed or malformed note subpaths', () => {
+        expect(buildAnnotationSubpath({ type: 'note', id: '12' })).toBe('#note=12');
+        expect(parseAnnotationSubpath('#note=12')).toEqual({ type: 'note', id: '12' });
+        expect(parseAnnotationSubpath('#hl=1')).toEqual({ type: 'highlight', id: '1' });
+        for (const bad of ['#note=', '#note=abc', '#note=1&note=2', '#note=1&hl=1', '#note=1&color=blue']) {
+            expect(parseAnnotationSubpath(bad)).toBeNull();
+        }
+        expect(() => buildAnnotationSubpath({ type: 'note', id: 'x' })).toThrow(TypeError);
+    });
+
     it('renders only declared template variables and rejects unknown names', () => {
         expect(renderLinkTemplate('> {{text}}\n> {{link}}', { text: 'quoted', link: '[[page.html]]' }))
             .toBe('> quoted\n> [[page.html]]');

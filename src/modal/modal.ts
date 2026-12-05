@@ -1,6 +1,33 @@
 import { Scope, setIcon, type Modal, type SuggestModal } from 'obsidian';
 import { inheritScopeFocusTrap } from '../internals';
 
+/** Keeps a form modal's Tab order inside its current, visible controls. */
+export function registerModalTabNavigation(modal: Pick<Modal, 'scope' | 'contentEl'>): void {
+    modal.scope.register(null, 'Tab', (event) => {
+        if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return true;
+        const root = modal.contentEl;
+        const doc = root.ownerDocument;
+        const stops = Array.from(root.querySelectorAll<HTMLElement>(
+            'input, button, select, textarea, a[href], [tabindex], [contenteditable="true"]',
+        )).filter((element) => element.tabIndex >= 0 &&
+            !element.matches(':disabled') && !element.closest('[hidden], [inert]') &&
+            element.getClientRects().length > 0 &&
+            doc.defaultView?.getComputedStyle(element).visibility !== 'hidden');
+        event.preventDefault();
+        if (!stops.length) {
+            root.tabIndex = -1;
+            root.focus();
+            return false;
+        }
+        const current = stops.findIndex((element) => element === doc.activeElement);
+        const next = current < 0
+            ? event.shiftKey ? stops.length - 1 : 0
+            : (current + (event.shiftKey ? -1 : 1) + stops.length) % stops.length;
+        stops[next].focus();
+        return false;
+    });
+}
+
 export interface ChooserLike {
     selectedItem?: number;
     values?: unknown[];

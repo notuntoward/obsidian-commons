@@ -8,6 +8,34 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## HTML++ - note links and Menu/Notice mock coverage
+
+- `commons/links` adds `{ type: 'note', id }`, serialized as `#note=<numeric id>`.
+  It is exclusive: mixing `note` with `hl`, `q` or `color` is rejected. Existing
+  highlight and quote links parse and build exactly as before.
+- `commons/testing/obsidian-mock` adds Obsidian APIs used by HTML++ copy presets:
+  `Menu.addSeparator`, `MenuItem.setIsLabel`, `Notice.hide` (plus `hidden` and
+  `timeout`) and `PluginSettingTab.update`.
+- HTML++ resolves note links to the note host (live shadow root or parsed
+  template), opens the note on navigation and copies note links from note menus.
+  Local adoption; no tag.
+
+## HTML++ - capture dialog keyboard containment (2026-12-04)
+
+- Added opt-in `registerModalTabNavigation` to `commons/modal`. It registers with
+  the modal's existing scope, cycles visible enabled form controls in both
+  directions, and queries the current DOM so saved-receipt actions remain usable.
+  Other dialogs keep their existing behavior unless they opt in.
+- HTML++ uses it for the capture dialog. A disposable Obsidian regression first
+  exposed Tab entering the hidden capture webview; excluding that view revealed
+  a second escape into the underlying Settings dialog. The regression now checks
+  ownership by the exact capture dialog, not just any `.modal`.
+- Unit coverage includes main and stand-in pop-out documents, disabled/hidden
+  controls, reverse wrapping, and replaced content. Local adoption; no tag.
+- Commons check passed 600 tests. HTML++ build passed 248 unit tests, 110 browser
+  tests, and three disposable Obsidian capture checks including exact-dialog
+  Tab/Shift+Tab containment and main/pop-out save/open behavior.
+
 ## HTML++ - spatial arrow navigation (`directionalNeighbor`)
 
 - `commons/geometry` adds `directionalNeighbor(items, rect, current, direction)`: arrow keys move to the nearest item lying in that direction by layout (two-column pages, infoboxes, rows of links) instead of DOM order. HTML++ note placement uses it; other pickers can adopt it.
