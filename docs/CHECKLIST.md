@@ -61,6 +61,8 @@ decisions, incomplete work and verification gates.
 ## Remaining library work
 
 - [x] Accept numeric SingleFile highlight IDs as well as existing eight-character IDs in HTML++ annotation subpaths.
+- [x] Add Obsidian mock coverage for `MenuItem.setDisabled()` and `setWarning()` used by HTML++ menus.
+- [x] Add owner-window `writeClipboardItemsIn` for image clipboard writes, preserving the existing text clipboard API and permission-error propagation.
 
 - [x] Split standalone Watchword video/transcript UI from Saver, with optional
   cross-bundle update approvals and external note-open folding notifications.

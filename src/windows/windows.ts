@@ -34,33 +34,35 @@ export function requestFrameIn(win: Window, fn: FrameRequestCallback): CancelTim
     return () => win.cancelAnimationFrame(id);
 }
 
-/**
- * Writes text to the clipboard of a specific window. `navigator.clipboard` of an
- * unfocused window rejects, so pass the window the user is in (e.g. `activeWindow`).
- */
+function clipboardFor(win: Window, method: 'writeText' | 'write' | 'readText'): Clipboard | null {
+    return typeof win?.navigator?.clipboard?.[method] === 'function'
+        ? win.navigator.clipboard
+        : typeof activeWindow !== 'undefined' &&
+            typeof activeWindow.navigator?.clipboard?.[method] === 'function'
+          ? activeWindow.navigator.clipboard
+          : null;
+}
+
+/** Writes text using the owner window's clipboard; permission errors propagate. */
 export async function writeClipboardIn(win: Window, text: string): Promise<boolean> {
-    const clipboard =
-        typeof win?.navigator?.clipboard?.writeText === 'function'
-            ? win.navigator.clipboard
-            : typeof activeWindow !== 'undefined' &&
-                typeof activeWindow.navigator?.clipboard?.writeText === 'function'
-              ? activeWindow.navigator.clipboard
-              : null;
+    const clipboard = clipboardFor(win, 'writeText');
     if (!clipboard) return false;
     await clipboard.writeText(text);
+    return true;
+}
+
+/** Writes images or other ClipboardItems without changing the text-writer contract. */
+export async function writeClipboardItemsIn(win: Window, items: ClipboardItem[]): Promise<boolean> {
+    const clipboard = clipboardFor(win, 'write');
+    if (!clipboard) return false;
+    await clipboard.write(items);
     return true;
 }
 
 /** Reads text from the clipboard of a specific window; null when denied or unavailable. */
 export async function readClipboardIn(win: Window): Promise<string | null> {
     try {
-        const clipboard =
-            typeof win?.navigator?.clipboard?.readText === 'function'
-                ? win.navigator.clipboard
-                : typeof activeWindow !== 'undefined' &&
-                    typeof activeWindow.navigator?.clipboard?.readText === 'function'
-                  ? activeWindow.navigator.clipboard
-                  : null;
+        const clipboard = clipboardFor(win, 'readText');
         if (!clipboard) return null;
         return await clipboard.readText();
     } catch {

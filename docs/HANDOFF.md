@@ -8,6 +8,30 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## HTML++ - image clipboard writes
+
+- Added `commons/windows.writeClipboardItemsIn(win, items)` for image clipboard
+  payloads. Clipboard resolution is shared with the existing text APIs; the
+  `writeClipboardIn(win, text)` signature and read/write behavior are unchanged.
+  Owner-window writes and permission-error propagation have regression coverage.
+- Extending the text writer with a union payload initially broke Watchword's
+  typed test mock. The separate additive API avoids changing existing consumers.
+- Commons check passed with 603 tests. All 12 required consumer builds passed,
+  including their local community-review gates. HTML++ passed 293 unit tests
+  and three disposable Obsidian main/pop-out control checks. The user approved
+  the revised note controls; refreshed narrow-note baselines and all 181
+  browser tests pass. Local adoption; no tag.
+
+## HTML++ - menu disabled and warning mock coverage
+
+- `commons/testing/obsidian-mock` now implements `MenuItem.setDisabled()` and
+  `setWarning()`, recording both states for HTML++ menu tests. A focused
+  regression covers the new mock behavior.
+- Commons check passed with 602 tests. Required consumer checks passed:
+  next-tab-group, Perplexity Saver, Watchword, Property Porter, File Palette,
+  Visible Cursor, Page Color, Multi Tab, the plugin template, and HTML++ (293
+  unit tests and 175 browser tests). Local adoption; no tag.
+
 ## HTML++ - note links and Menu/Notice mock coverage
 
 - `commons/links` adds `{ type: 'note', id }`, serialized as `#note=<numeric id>`.

@@ -933,6 +933,8 @@ export class MockMenuItem {
     title = '';
     icon = '';
     checked = false;
+    disabled = false;
+    warning = false;
     isLabel = false;
     click: () => void = () => undefined;
     setTitle(title: string): this {
@@ -945,6 +947,14 @@ export class MockMenuItem {
     }
     setChecked(checked: boolean): this {
         this.checked = checked;
+        return this;
+    }
+    setDisabled(disabled: boolean): this {
+        this.disabled = disabled;
+        return this;
+    }
+    setWarning(warning: boolean): this {
+        this.warning = warning;
         return this;
     }
     setIsLabel(isLabel: boolean): this {
