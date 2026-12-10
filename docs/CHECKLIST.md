@@ -27,6 +27,8 @@ decisions, incomplete work and verification gates.
 - [x] The navigation model drops a leaf once its known tab group no longer lists
   it, preventing stale-leaf decorators during pop-out moves while preserving
   parentless discovery on hosts that do not expose group metadata.
+- [x] Canonical window entries expose a session-stable identity: M for main,
+  pop-out numbers starting at 2 and never reused within a loaded library instance.
 - [x] File opening can prefer an existing tab in the caller's window while retaining cross-window fallback.
 - [x] Current Obsidian consumers adopted `commons`; the Zotero companion is
   tracked as a protocol peer.

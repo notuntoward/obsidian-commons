@@ -12,6 +12,7 @@ import {
 import { relativeDirection } from '../geometry';
 import { NO_RECENCY } from './recency';
 import type { LeafLocation, NavigationModel, Recency, TabEntry, TabGroup, WindowEntry } from './types';
+import { getWindowIdentity } from './window-identity';
 
 /**
  * Every editor leaf with its real native window and parent group. Sidebar
@@ -141,6 +142,7 @@ export function buildWindowEntries<G extends TabGroup>(
             lastActive: recency.get(representative),
             isCurrent: win === currentWin,
             isMain,
+            identity: getWindowIdentity({ window: win, isMainWindow: isMain }),
             popoutOrdinal: isMain ? null : (popouts += 1),
         });
     }

@@ -8,6 +8,15 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Canonical session window identities
+
+- `commons/workspace` assigns M to the main window and session-stable pop-out
+  numbers starting at 2. `WindowEntry.identity` is distinct from the existing
+  recency-ordered `popoutOrdinal`. Each bundled library instance has its own
+  registry; this alone does not synchronize numbers across plugins.
+- Next Tab Group consumes the shared identities. Local adoption; no tag.
+- Commons check passed 606 tests; all 12 required consumer checks passed.
+
 ## HTML++ - image clipboard writes
 
 - Added `commons/windows.writeClipboardItemsIn(win, items)` for image clipboard

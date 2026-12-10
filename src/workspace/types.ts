@@ -45,7 +45,9 @@ export interface WindowEntry<G extends TabGroup = TabGroup> {
     lastActive: number;
     isCurrent: boolean;
     isMain: boolean;
-    /** 1-based number among pop-outs (in model order); null for the main window. */
+    /** Session-stable display identity: M for main, otherwise a number starting at 2. */
+    identity: string;
+    /** 1-based position among pop-outs in model order, not a stable identity; null for main. */
     popoutOrdinal: number | null;
 }
 

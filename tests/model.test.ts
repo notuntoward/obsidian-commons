@@ -13,6 +13,7 @@ import {
     getOpenWindows,
     getTabsInWindow,
     getWindowForLeaf,
+    resetSessionWindowIndices,
 } from '../src/workspace';
 
 const asApp = (fw: FakeWorkspace) => fw.app as unknown as App;
@@ -21,6 +22,7 @@ const asLeaf = (leaf: unknown) => leaf as WorkspaceLeaf;
 describe('navigation model', () => {
     let fw: FakeWorkspace;
     beforeEach(() => {
+        resetSessionWindowIndices();
         fw = createFakeWorkspace();
     });
 
@@ -106,6 +108,31 @@ describe('navigation model', () => {
                 .sort(),
         ).toEqual([1, 2]);
         expect(model.windows.find((w) => w.isMain)?.popoutOrdinal).toBeNull();
+    });
+
+    it('keeps canonical window identities stable across model reorder and window closure', () => {
+        const first = fw.addPopout();
+        const second = fw.addPopout();
+        const main = fw.addLeaf(fw.addGroup(fw.main), 'main.md');
+        const a = fw.addLeaf(fw.addGroup(first), 'first.md');
+        const b = fw.addLeaf(fw.addGroup(second), 'second.md');
+        const recency = new LeafRecency();
+        const model = buildNavigationModel(asApp(fw), asLeaf(main), { recency });
+        expect(model.windows.find((w) => w.isMain)?.identity).toBe('M');
+        expect(model.windows.find((w) => w.window === first.win)?.identity).toBe('2');
+        expect(model.windows.find((w) => w.window === second.win)?.identity).toBe('3');
+
+        recency.touch(asLeaf(b), 100);
+        recency.touch(asLeaf(a), 50);
+        const reordered = buildNavigationModel(asApp(fw), asLeaf(main), { recency });
+        expect(reordered.windows.find((w) => w.window === first.win)?.identity).toBe('2');
+        expect(reordered.windows.find((w) => w.window === second.win)?.identity).toBe('3');
+
+        fw.closeWindow(first);
+        const third = fw.addPopout();
+        fw.addLeaf(fw.addGroup(third), 'third.md');
+        const afterClose = buildNavigationModel(asApp(fw), asLeaf(main), { recency });
+        expect(afterClose.windows.find((w) => w.window === third.win)?.identity).toBe('4');
     });
 
     it('orders by recency and falls back to leaf id', () => {
