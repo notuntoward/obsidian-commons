@@ -10,6 +10,7 @@
  *
  * Nothing here may throw: a failed lookup yields `undefined`/`false`/`null`.
  */
+import { WorkspaceSplit } from 'obsidian';
 import type { App, Command, MarkdownSubView, MarkdownView, Scope, WorkspaceLeaf, WorkspaceParent } from 'obsidian';
 
 const scriptWindow = typeof activeWindow === 'undefined' ? undefined : activeWindow;
@@ -129,6 +130,47 @@ interface SizedPane {
     setDimension?: (percent: number) => void;
     setSize?: (pixels: number) => void;
     size?: number;
+}
+
+interface NativeSplit {
+    direction?: 'horizontal' | 'vertical';
+    children?: unknown[];
+    setDirection?: (direction: 'horizontal' | 'vertical') => void;
+    insertChild?: (index: number, child: unknown) => void;
+    removeChild?: (child: unknown) => void;
+    recomputeChildrenDimensions?: () => void;
+}
+
+/**
+ * `Workspace.setLayout` forces the restored main root split back to vertical, so
+ * a horizontal root looks right until the next launch, then reloads as columns.
+ * Obsidian's own `splitLeaf` expresses a top-level stack as a vertical root that
+ * holds one horizontal split; this rebuilds a horizontal root that way, keeping
+ * the children (and their dimensions) in order. Returns whether it changed.
+ */
+export function normalizeRootSplitDirection(app: App): boolean {
+    try {
+        const root = workspaceOf(app).rootSplit as NativeSplit | undefined;
+        if (!root || root.direction !== 'horizontal' || !Array.isArray(root.children)) return false;
+        const { setDirection, insertChild, removeChild } = root;
+        if (typeof setDirection !== 'function' || typeof insertChild !== 'function' || typeof removeChild !== 'function') {
+            throw new Error('Native split methods are unavailable.');
+        }
+        const Split = WorkspaceSplit as unknown as new (workspace: unknown, direction: 'horizontal' | 'vertical') => NativeSplit;
+        const wrapper = new Split(app.workspace, 'horizontal');
+        if (typeof wrapper.insertChild !== 'function') throw new Error('Native split methods are unavailable.');
+        const children = root.children.slice();
+        for (const child of children) removeChild.call(root, child);
+        children.forEach((child, index) => wrapper.insertChild!(index, child));
+        setDirection.call(root, 'vertical');
+        insertChild.call(root, 0, wrapper);
+        wrapper.recomputeChildrenDimensions?.();
+        root.recomputeChildrenDimensions?.();
+        return true;
+    } catch (error) {
+        console.error('commons/workspace: could not normalize the root split direction', error);
+        return false;
+    }
 }
 
 /** Native 1.15 splits store percentage dimensions; sidedocks store pixel widths. */

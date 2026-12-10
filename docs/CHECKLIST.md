@@ -27,9 +27,12 @@ decisions, incomplete work and verification gates.
 - [x] The navigation model drops a leaf once its known tab group no longer lists
   it, preventing stale-leaf decorators during pop-out moves while preserving
   parentless discovery on hosts that do not expose group metadata.
-- [x] Canonical window entries expose a session-stable identity: M for main,
-  pop-out numbers starting at 2 and never reused within a loaded library instance.
+- [x] Canonical window entries expose a snapshot-stable identity: M for main;
+  open pop-out numbers start at 2 and compact when a window disappears.
 - [x] File opening can prefer an existing tab in the caller's window while retaining cross-window fallback.
+- [x] `normalizeRootSplitDirection` rebuilds a horizontal main root split as a
+  vertical root holding one horizontal split, because Obsidian restores the root
+  as vertical on load; Next Tab Group rotation persists across restarts.
 - [x] Current Obsidian consumers adopted `commons`; the Zotero companion is
   tracked as a protocol peer.
 - [x] `file:` junctions provide the fast local adoption loop.

@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { App, WorkspaceLeaf } from 'obsidian';
 import { FakeWorkspace } from '../src/testing';
 import { capturePaneArrangement, restorePaneArrangement } from '../src/workspace/pane-layout';
-import { restorePaneWeights } from '../src/internals';
+import { normalizeRootSplitDirection, restorePaneWeights } from '../src/internals';
+import { MockWorkspaceSplit } from '../src/testing/obsidian-mock';
 
 function fixture() {
     const fake = new FakeWorkspace();
@@ -148,5 +149,38 @@ describe('targeted pane geometry', () => {
             async () => { throw new Error('View failed'); })).rejects.toThrow('View failed');
         expect(detach).toHaveBeenCalledOnce();
         expect(note.getViewState().state?.file).toBe('note.md');
+    });
+});
+
+describe('normalizeRootSplitDirection', () => {
+    // Workspace.setLayout forces the restored root split back to vertical.
+    it('moves a horizontal root\'s children into a horizontal split under a vertical root', () => {
+        const root = new MockWorkspaceSplit({}, 'horizontal');
+        const top = new MockWorkspaceSplit({}, 'vertical');
+        const bottom = { parent: null as unknown };
+        root.insertChild(0, top);
+        root.insertChild(1, bottom);
+        const app = { workspace: { rootSplit: root } } as unknown as App;
+
+        expect(normalizeRootSplitDirection(app)).toBe(true);
+
+        expect(root.direction).toBe('vertical');
+        expect(root.containerEl.classList.contains('mod-vertical')).toBe(true);
+        expect(root.children).toHaveLength(1);
+        const wrapper = root.children[0] as MockWorkspaceSplit;
+        expect(wrapper).toBeInstanceOf(MockWorkspaceSplit);
+        expect(wrapper.direction).toBe('horizontal');
+        expect(wrapper.parent).toBe(root);
+        expect(wrapper.children).toEqual([top, bottom]);
+        expect(top.parent).toBe(wrapper);
+        expect(bottom.parent).toBe(wrapper);
+    });
+
+    it('leaves a vertical root untouched', () => {
+        const root = new MockWorkspaceSplit({}, 'vertical');
+        const child = { parent: null as unknown };
+        root.insertChild(0, child);
+        expect(normalizeRootSplitDirection({ workspace: { rootSplit: root } } as unknown as App)).toBe(false);
+        expect(root.children).toEqual([child]);
     });
 });

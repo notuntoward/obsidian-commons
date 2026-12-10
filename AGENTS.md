@@ -121,6 +121,15 @@ shared-package dependencies, release artifacts and explicit cross-project
 relationships. Read it once for inventory work; do not discover related
 repositories by scanning sibling folders.
 
+When an inventory operation or its required checks reveals local uncommitted
+changes, promptly tell the user which repositories and branches are affected.
+For each, summarize the changed areas (such as source, tests, docs or a tracked
+build artifact) and identify staged and untracked files when present. Distinguish
+changes made in the current task from pre-existing changes when known; otherwise
+do not guess their origin or call them work in progress. Describe uncommitted
+changes separately from unpushed commits. Do not scan unrelated repositories solely
+to produce this summary, and never commit or overwrite changes without authorization.
+
 Run `node scripts/inventory.mjs impact` before and after a source or contract
 change. It returns only the required checks, explicit contract peers and
 same-surface symmetry candidates for the changed files. Read a sibling

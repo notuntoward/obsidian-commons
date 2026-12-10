@@ -8,7 +8,22 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
-## Canonical session window identities
+## Compact canonical window numbers
+
+- Navigation snapshots keep pop-out numbers in their existing relative order,
+  close gaps when a window disappears, and append newly observed windows.
+  Captured indices keep existing picker labels stable across later snapshots.
+- Next Tab Group consumes the captured indices and colors the native active-tab
+  corner layers to match its deduplication fill. Local adoption; no tag.
+- Commons check passed 606 tests; Next Tab Group build passed 392 tests.
+  Headless pixel checks used Obsidian 1.15.1 and Page Color CSS in light and
+  dark themes. In Obsidian 1.15.1 after reload, the same pop-out showed 2
+  and its checked deduplication shading had no white corner squares.
+- Seven other consumer builds passed; Saver, Incremental Search, Multi Tab and
+  HTML++ passed checks and unit tests without rebuilding their existing
+  artifacts, preserving pre-existing local changes.
+
+## Canonical session window identities (superseded)
 
 - `commons/workspace` assigns M to the main window and session-stable pop-out
   numbers starting at 2. `WindowEntry.identity` is distinct from the existing
@@ -16,6 +31,17 @@ Detailed history through 2026-11-15 remains in:
   registry; this alone does not synchronize numbers across plugins.
 - Next Tab Group consumes the shared identities. Local adoption; no tag.
 - Commons check passed 606 tests; all 12 required consumer checks passed.
+
+## Next Tab Group - rotated layout lost on restart
+
+- Obsidian 1.15 `Workspace.setLayout` forces the restored main root split to
+  vertical (pop-out `WorkspaceWindow` roots are always vertical too). Rotating
+  the root to horizontal looked right until restart, then reloaded as columns.
+- Added `commons/workspace.normalizeRootSplitDirection(app)` in `internals.ts`:
+  it moves a horizontal root's children into a native `WorkspaceSplit`, the same
+  vertical-root-over-horizontal-split shape `Workspace.splitLeaf` builds. The
+  mock gained a native-shaped `WorkspaceSplit`. Regression verified to fail
+  without the adapter. Local adoption; no tag.
 
 ## HTML++ - image clipboard writes
 

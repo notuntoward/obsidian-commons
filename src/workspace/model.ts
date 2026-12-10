@@ -12,7 +12,7 @@ import {
 import { relativeDirection } from '../geometry';
 import { NO_RECENCY } from './recency';
 import type { LeafLocation, NavigationModel, Recency, TabEntry, TabGroup, WindowEntry } from './types';
-import { getWindowIdentity } from './window-identity';
+import { getSessionWindowIndex, getWindowIdentity, synchronizeWindowIndices } from './window-identity';
 
 /**
  * Every editor leaf with its real native window and parent group. Sidebar
@@ -108,8 +108,8 @@ export function buildTabEntries<G extends TabGroup>(
 
 /**
  * Builds window entries from groups. The main window is decided once: a window
- * is main when it holds a main-area leaf or is the main window itself. Pop-outs
- * are numbered in the order their most recent group appears.
+ * is main when it holds a main-area leaf or is the main window itself. Pop-out
+ * numbers preserve their relative order and compact when a window disappears.
  */
 export function buildWindowEntries<G extends TabGroup>(
     app: App,
@@ -128,13 +128,19 @@ export function buildWindowEntries<G extends TabGroup>(
     const mainWin = getMainWindow(app);
     const entries: Array<WindowEntry<G>> = [];
     let popouts = 0;
+    const sources = [...byWindow].map(([win, windowGroups]) => ({
+        win,
+        windowGroups,
+        isMain: win === mainWin || windowGroups.some((g) => g.leaves.some((l) => isMainLeaf(app, l))),
+    }));
+    synchronizeWindowIndices(sources.map(({ win, isMain }) => ({ window: win, isMainWindow: isMain })));
 
-    for (const [win, windowGroups] of byWindow) {
+    for (const { win, windowGroups, isMain } of sources) {
         const sorted = [...windowGroups].sort(
             (a, b) => b.lastActive - a.lastActive || compareById(a.representative, b.representative),
         );
-        const isMain = win === mainWin || sorted.some((g) => g.leaves.some((l) => isMainLeaf(app, l)));
         const representative = sorted[0].representative;
+        const windowIndex = getSessionWindowIndex({ window: win, isMainWindow: isMain });
         entries.push({
             window: win,
             groups: sorted,
@@ -142,7 +148,8 @@ export function buildWindowEntries<G extends TabGroup>(
             lastActive: recency.get(representative),
             isCurrent: win === currentWin,
             isMain,
-            identity: getWindowIdentity({ window: win, isMainWindow: isMain }),
+            windowIndex,
+            identity: getWindowIdentity({ window: win, isMainWindow: isMain, windowIndex }),
             popoutOrdinal: isMain ? null : (popouts += 1),
         });
     }

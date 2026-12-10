@@ -268,6 +268,33 @@ export class MockWorkspaceWindow {
     }
 }
 
+/** Native-shaped split: `(workspace, direction)` constructor plus the child methods. */
+export class MockWorkspaceSplit {
+    type = 'split';
+    parent: MockWorkspaceSplit | null = null;
+    children: Array<{ parent?: unknown }> = [];
+    containerEl = new MockContainerEl();
+    direction: 'horizontal' | 'vertical' = 'vertical';
+
+    constructor(public workspace?: unknown, direction: 'horizontal' | 'vertical' = 'vertical') {
+        this.setDirection(direction);
+    }
+    setDirection(direction: 'horizontal' | 'vertical'): void {
+        this.containerEl.classList.remove(`mod-${this.direction}`);
+        this.direction = direction;
+        this.containerEl.classList.add(`mod-${direction}`);
+    }
+    insertChild(index: number, child: { parent?: unknown }): void {
+        this.children.splice(index, 0, child);
+        child.parent = this;
+    }
+    removeChild(child: { parent?: unknown }): void {
+        this.children.splice(this.children.indexOf(child), 1);
+        child.parent = null;
+    }
+    recomputeChildrenDimensions(): void {}
+}
+
 export class MockWorkspace {
     activeLeaf: MockWorkspaceLeaf | null = null;
     rootLeaves: MockWorkspaceLeaf[] = [];
@@ -883,6 +910,7 @@ export const Modal = MockModal;
 export const PluginSettingTab = MockPluginSettingTab;
 export const Setting = MockSetting;
 export const WorkspaceLeaf = MockWorkspaceLeaf;
+export const WorkspaceSplit = MockWorkspaceSplit;
 export const SuggestModal = MockSuggestModal;
 export const FuzzySuggestModal = MockFuzzySuggestModal;
 export const AbstractInputSuggest = MockAbstractInputSuggest;

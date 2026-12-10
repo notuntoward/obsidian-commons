@@ -110,7 +110,7 @@ describe('navigation model', () => {
         expect(model.windows.find((w) => w.isMain)?.popoutOrdinal).toBeNull();
     });
 
-    it('keeps canonical window identities stable across model reorder and window closure', () => {
+    it('compacts canonical window identities after closure without changing existing snapshots', () => {
         const first = fw.addPopout();
         const second = fw.addPopout();
         const main = fw.addLeaf(fw.addGroup(fw.main), 'main.md');
@@ -129,10 +129,15 @@ describe('navigation model', () => {
         expect(reordered.windows.find((w) => w.window === second.win)?.identity).toBe('3');
 
         fw.closeWindow(first);
+        const afterClose = buildNavigationModel(asApp(fw), asLeaf(main), { recency });
+        expect(afterClose.windows.find((w) => w.window === second.win)?.identity).toBe('2');
+        expect(model.windows.find((w) => w.window === second.win)?.identity).toBe('3');
+
         const third = fw.addPopout();
         fw.addLeaf(fw.addGroup(third), 'third.md');
-        const afterClose = buildNavigationModel(asApp(fw), asLeaf(main), { recency });
-        expect(afterClose.windows.find((w) => w.window === third.win)?.identity).toBe('4');
+        const afterOpen = buildNavigationModel(asApp(fw), asLeaf(main), { recency });
+        expect(afterOpen.windows.find((w) => w.window === second.win)?.identity).toBe('2');
+        expect(afterOpen.windows.find((w) => w.window === third.win)?.identity).toBe('3');
     });
 
     it('orders by recency and falls back to leaf id', () => {

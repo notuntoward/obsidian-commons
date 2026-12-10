@@ -52,5 +52,6 @@ export {
     isSidebarCollapsed,
     isSidebarLeaf,
     loadLeafIfDeferred,
+    normalizeRootSplitDirection,
     setSidebarCollapsed,
 } from '../internals';
