@@ -34,6 +34,12 @@ Only explicitly marked elements receive content styling:
 - `commons-modal-error`: visible validation text; the caller supplies `role="alert"`.
 - `commons-modal-actions`: wrapping, end-aligned action row without a divider.
   Keep native `mod-cta` / `mod-warning` classes and existing DOM action order.
+- `commons-modal-compact-setting`: add to an Obsidian `Setting` row in the
+  modal content for a compact, divider-free label/control row. Labels use a
+  120px column on desktop; rows stack at viewport widths of 480px or less.
+- `commons-modal-compact-actions`: add to a `Setting` action row for a compact,
+  divider-free, end-aligned footer. These classes do not style unmarked rows.
+  Let inputs fill their control column where appropriate.
 
 Do not add a shortcut footer for the standard Tab/Enter/Esc behavior in a simple
 dialog. Complex dialogs can retain `renderKeyHints` and their own hint styling
@@ -49,13 +55,22 @@ default action from the form or filter. **Space** changes a focused toggle
 or a checkable picker row; native buttons may still respond to Space, but
 it must not be the only way to activate an action. Keep selection, hover
 and keyboard focus visually distinct. A selected preset can use an accent
-fill; keyboard focus gets its own visible accent outline, even on a
-selected preset or primary button.
+fill; keyboard focus must remain visible even on a selected preset or primary
+button.
 
 Pass `{ buttonFocus: true }` to `applyModalAppearance` to opt in to the
-theme-colored `:focus-visible` button outline without changing the button's
-fill or layout. If a compact icon button's container clips an outside
-outline, set `--commons-modal-button-focus-offset: -2px` on the button.
+slight enlargement of a keyboard-focused button. Commons preserves Obsidian's
+native focus ring, including its theme-selected color; it does not add a
+separate outline. Reserve space for both the ring and the enlarged button on
+every side: increase row and column gaps and container padding as needed, and
+allow action groups to wrap at narrow widths. A gap that looks adequate without
+focus may leave the ring touching a neighboring control, especially for wide
+buttons. Aim for at least 4 CSS pixels of clear space around the painted ring;
+test each action focused, including wrapped rows and modal edges. The default
+`commons-modal-actions` gap is not a guarantee of focus clearance. Verify the
+ring remains distinguishable in light and dark themes. Native focus colors can
+have low contrast against neutral backgrounds; assess the actual theme and
+both primary and secondary controls instead of assuming a pass.
 
 In a `SuggestModal` with action buttons, the native chooser's Enter binding
 would otherwise intercept the key before a focused button receives it. Call
@@ -65,8 +80,10 @@ Don't add a second Enter listener or opt in when the native chooser should
 accept the highlighted suggestion.
 
 Opening a modal must leave focus where Enter performs the default action:
-the filter of a picker or the primary field of a form. Obsidian focuses the
-first focusable element after `onOpen`, so a picker that inserts preset or
+the filter of a picker or the primary field of a form. If there is no filter,
+choose a meaningful, safe initial control and never activate it merely by
+opening the modal. Obsidian focuses the first focusable element after `onOpen`,
+so a picker that inserts preset or
 other buttons before its filter must refocus the filter after `super.open()`.
 Otherwise Enter on open activates that button instead of the default action.
 
@@ -111,3 +128,5 @@ future modal work should opt into this standard without erasing functionality.
 Validate light/dark and narrow layouts, long messages/actions, validation,
 accept/cancel and the owning document. Real Obsidian main/pop-out appearance and
 focus still require a manual smoke check; a browser fixture is not the host app.
+For `Setting` rows include the host's modal row selectors in the fixture; verify
+the actual painted focus ring as well as computed focus and layout properties.

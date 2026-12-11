@@ -8,7 +8,31 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
-## Action buttons in suggestion pickers
+## Focus-ring clearance
+
+- The modal guide calls for space around the enlarged button and native ring,
+  including wrapped rows and modal edges; existing commons action-row gaps are
+  not an automatic guarantee of clearance. No shared runtime code changed.
+- Next Tab Group's preset and footer actions have wider gaps and can wrap. A
+  headless browser checked real CSS and painted rings in light/dark at 320, 480
+  and 800px; its production build passed 394 unit tests. Live light-theme
+  geometry after reload showed 9.18px and 11.19px clearance for the reported
+  top and footer buttons. Real dark-theme and pop-out checks remain outstanding.
+
+## Compact forms and native button focus
+
+- Commons supplies opt-in compact `Setting` rows and action rows; Steady Links
+  adopts them without changing its link editing behavior.
+- `buttonFocus` retains the native theme ring and adds slight enlargement;
+  Next Tab Group no longer adds a separate outline. No tag was created.
+- Commons check passed 607 tests; all nine affected consumer builds passed.
+  Steady Links passed 1,244 unit tests and six focused browser checks; Next Tab
+  Group passed 394 unit tests. Browser regressions inspect focus-ring pixels.
+- In the current light theme the native #bdbdbd ring contrasts 1.88:1 against
+  white. It was retained as requested; real Obsidian appearance and pop-outs
+  still need a manual check, especially on neutral secondary controls.
+
+## Action buttons in suggestion pickers (focus styling superseded)
 
 - Obsidian's suggestion scope takes Enter before button key handling.
   Next Tab Group opts in to `attachSuggestionEnterAction` on a child scope

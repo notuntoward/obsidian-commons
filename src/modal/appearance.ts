@@ -3,7 +3,7 @@ import type { Modal } from 'obsidian';
 export interface ModalAppearanceOptions {
     /** Omit to preserve the consumer's existing width and scrolling layout. */
     size?: 'compact' | 'standard';
-    /** Opt in to a theme-accent outline on keyboard-focused buttons. */
+    /** Slightly enlarge keyboard-focused buttons without replacing native focus styling. */
     buttonFocus?: boolean;
 }
 
@@ -57,10 +57,40 @@ export function applyModalAppearance(
     font-size: var(--font-ui-small);
     line-height: 1.5;
 }
+.modal.commons-modal .modal-content .setting-item.commons-modal-compact-setting:not(.setting-item-heading) {
+    border-top: none;
+    padding: 4px 0;
+    align-items: center;
+    gap: 12px;
+}
+.modal.commons-modal .modal-content .commons-modal-compact-setting .setting-item-info {
+    flex: 0 0 120px;
+    min-width: 0;
+    padding-right: 0;
+}
+.modal.commons-modal .modal-content .commons-modal-compact-setting .setting-item-control {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-left: 0;
+    justify-content: flex-start;
+}
+.modal.commons-modal .modal-content .setting-item.commons-modal-compact-actions:not(.setting-item-heading) {
+    border-top: none;
+    padding: 8px 0 0;
+    justify-content: flex-end;
+}
 @media (max-width: 480px) {
     .commons-modal .commons-modal-field {
         grid-template-columns: minmax(0, 1fr);
         gap: var(--size-4-2);
+    }
+    .modal.commons-modal .modal-content .setting-item.commons-modal-compact-setting:not(.setting-item-heading) {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--size-4-2);
+    }
+    .modal.commons-modal .modal-content .commons-modal-compact-setting .setting-item-info {
+        flex: 0 1 auto;
     }
 }
 .commons-modal input.commons-modal-input {
@@ -91,9 +121,7 @@ export function applyModalAppearance(
     max-width: 100%;
 }
 .commons-modal-button-focus button:focus-visible {
-    box-shadow: none;
-    outline: 2px solid var(--interactive-accent);
-    outline-offset: var(--commons-modal-button-focus-offset, 2px);
+    transform: scale(1.05);
 }
 `;
         doc.head.appendChild(style);

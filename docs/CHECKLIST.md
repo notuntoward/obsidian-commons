@@ -11,7 +11,9 @@ decisions, incomplete work and verification gates.
 - [x] Opt-in `registerModalTabNavigation` keeps form-modal Tab/Shift+Tab traversal
   inside enabled, visible controls, including dynamically replaced receipt actions.
 - [x] Action-button suggestion pickers can preserve native Enter activation and
-  use the opt-in modal button focus outline independently of selection.
+  use the native theme focus ring independently of selection, with opt-in focus
+  enlargement. Compact native `Setting` rows can opt in to the shared layout.
+- [x] Compact rows and native button focus have rendered browser regressions.
 - [x] Search suggestion ranking compares match quality before field priority,
   so exact citekeys outrank weaker title matches while equal-quality title
   matches retain title priority.
