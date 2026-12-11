@@ -1,6 +1,42 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { registerEmacsMotionKeys, registerModalTabNavigation } from '../src/modal';
-import { Scope } from 'obsidian';
+import { attachSuggestionEnterAction, registerEmacsMotionKeys, registerModalTabNavigation } from '../src/modal';
+import { App, Scope, SuggestModal } from 'obsidian';
+
+describe('attachSuggestionEnterAction', () => {
+    it('leaves focused buttons to the browser and overrides the chooser for the filter', () => {
+        class Picker extends SuggestModal<string> {
+            getSuggestions() { return []; }
+            renderSuggestion() {}
+            onChooseSuggestion() {}
+        }
+        const modal = new Picker(new App());
+        const chooserEnter = vi.fn();
+        modal.scope.register([], 'Enter', chooserEnter);
+        const action = vi.fn();
+        attachSuggestionEnterAction(modal, action);
+        document.body.append(modal.modalEl);
+        try {
+            const button = modal.modalEl.appendChild(document.createElement('button'));
+            const pressEnter = (options: KeyboardEventInit = {}) => {
+                const event = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, ...options });
+                const ctx = { key: 'Enter', vkey: 'Enter', modifiers: '' };
+                const allowed = Reflect.get(modal.scope, 'handleKey').call(modal.scope, event, ctx);
+                return [allowed, event.defaultPrevented];
+            };
+            button.focus();
+            expect(pressEnter()).toEqual([true, false]);
+            modal.inputEl.focus();
+            expect(pressEnter({ isComposing: true })).toEqual([true, false]);
+            expect(pressEnter({ repeat: true })).toEqual([false, true]);
+            expect(action).not.toHaveBeenCalled();
+            expect(pressEnter()).toEqual([false, true]);
+            expect(action).toHaveBeenCalledOnce();
+            expect(chooserEnter).not.toHaveBeenCalled();
+        } finally {
+            modal.modalEl.remove();
+        }
+    });
+});
 
 describe('registerModalTabNavigation', () => {
     it.each(['main', 'popout'])('wraps in both directions and follows replaced controls in the %s document', (where) => {

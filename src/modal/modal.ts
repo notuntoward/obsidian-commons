@@ -62,10 +62,29 @@ export function getChooser(modal: SuggestModal<unknown>): ChooserLike | undefine
     return (modal as unknown as { chooser?: ChooserLike }).chooser;
 }
 
-export function attachSuggestionPaging(modal: SuggestModal<unknown>): void {
+function extendSuggestionScope(modal: SuggestModal<unknown>): Scope {
     const scope = new Scope(modal.scope);
     inheritScopeFocusTrap(modal.scope, scope);
     modal.scope = scope;
+    return scope;
+}
+
+/** Call before open(), so the binding runs before the native chooser's Enter. */
+export function attachSuggestionEnterAction(modal: SuggestModal<unknown>, action: () => void): void {
+    const scope = extendSuggestionScope(modal);
+    scope.register([], 'Enter', (event) => {
+        if (event.isComposing) return true;
+        const root = modal.modalEl;
+        const focused = root.ownerDocument.activeElement;
+        if (focused?.matches('button') && root.contains(focused)) return true;
+        event.preventDefault();
+        if (!event.repeat) action();
+        return false;
+    });
+}
+
+export function attachSuggestionPaging(modal: SuggestModal<unknown>): void {
+    const scope = extendSuggestionScope(modal);
     const page = (direction: -1 | 1) => (event: KeyboardEvent): boolean => {
         if (event.isComposing) return true;
         if (modal.inputEl.ownerDocument.activeElement !== modal.inputEl) return true;

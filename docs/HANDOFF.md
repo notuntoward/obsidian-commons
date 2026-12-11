@@ -8,6 +8,14 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Action buttons in suggestion pickers
+
+- Obsidian's suggestion scope takes Enter before button key handling.
+  Next Tab Group opts in to `attachSuggestionEnterAction` on a child scope
+  before opening, and uses the shared `buttonFocus` outline separately from
+  the selected preset's fill. Existing form modals and native choosers do not
+  opt in automatically. See [Modal appearance](modal-appearance.md).
+
 ## Compact canonical window numbers
 
 - Navigation snapshots keep pop-out numbers in their existing relative order,

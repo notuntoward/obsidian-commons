@@ -41,6 +41,35 @@ for non-obvious shortcuts, selection, skipping or navigation. Reserve accent
 color for primary actions, selected controls and focus; reserve callouts for
 genuine warnings or consequential decisions, not routine instructions.
 
+## Keyboard controls and focus
+
+As in Steady Links' Edit Link modal, **Tab / Shift+Tab move focus without
+changing a value**. **Enter** activates a focused action button or runs the
+default action from the form or filter. **Space** changes a focused toggle
+or a checkable picker row; native buttons may still respond to Space, but
+it must not be the only way to activate an action. Keep selection, hover
+and keyboard focus visually distinct. A selected preset can use an accent
+fill; keyboard focus gets its own visible accent outline, even on a
+selected preset or primary button.
+
+Pass `{ buttonFocus: true }` to `applyModalAppearance` to opt in to the
+theme-colored `:focus-visible` button outline without changing the button's
+fill or layout. If a compact icon button's container clips an outside
+outline, set `--commons-modal-button-focus-offset: -2px` on the button.
+
+In a `SuggestModal` with action buttons, the native chooser's Enter binding
+would otherwise intercept the key before a focused button receives it. Call
+`attachSuggestionEnterAction(modal, action)` before `open()` to leave Enter
+on a focused native button to the browser and run the picker action elsewhere.
+Don't add a second Enter listener or opt in when the native chooser should
+accept the highlighted suggestion.
+
+Opening a modal must leave focus where Enter performs the default action:
+the filter of a picker or the primary field of a form. Obsidian focuses the
+first focusable element after `onOpen`, so a picker that inserts preset or
+other buttons before its filter must refocus the filter after `super.open()`.
+Otherwise Enter on open activates that button instead of the default action.
+
 ## Search and result hierarchy
 
 For suggestion pickers, keep the primary result recognizable and align its

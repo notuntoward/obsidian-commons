@@ -10,6 +10,8 @@ decisions, incomplete work and verification gates.
   extracted and covered by guardrails.
 - [x] Opt-in `registerModalTabNavigation` keeps form-modal Tab/Shift+Tab traversal
   inside enabled, visible controls, including dynamically replaced receipt actions.
+- [x] Action-button suggestion pickers can preserve native Enter activation and
+  use the opt-in modal button focus outline independently of selection.
 - [x] Search suggestion ranking compares match quality before field priority,
   so exact citekeys outrank weaker title matches while equal-quality title
   matches retain title priority.

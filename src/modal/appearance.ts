@@ -3,6 +3,8 @@ import type { Modal } from 'obsidian';
 export interface ModalAppearanceOptions {
     /** Omit to preserve the consumer's existing width and scrolling layout. */
     size?: 'compact' | 'standard';
+    /** Opt in to a theme-accent outline on keyboard-focused buttons. */
+    buttonFocus?: boolean;
 }
 
 /**
@@ -88,10 +90,16 @@ export function applyModalAppearance(
     overflow-wrap: anywhere;
     max-width: 100%;
 }
+.commons-modal-button-focus button:focus-visible {
+    box-shadow: none;
+    outline: 2px solid var(--interactive-accent);
+    outline-offset: var(--commons-modal-button-focus-offset, 2px);
+}
 `;
         doc.head.appendChild(style);
     }
     modalEl.classList.add('commons-modal');
+    modalEl.classList.toggle('commons-modal-button-focus', options.buttonFocus === true);
     if (options.size) {
         modalEl.classList.remove('commons-modal-compact', 'commons-modal-standard');
         modalEl.classList.add(`commons-modal-${options.size}`);

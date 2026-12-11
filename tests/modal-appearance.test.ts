@@ -30,6 +30,7 @@ describe('shared modal appearance', () => {
         expect(clicked).toHaveBeenCalledOnce();
         expect(button.className).toBe('mod-warning');
         expect(modal.modalEl.classList.contains('consumer-scroll-frame')).toBe(true);
+        expect(modal.modalEl.classList.contains('commons-modal-button-focus')).toBe(false);
         expect(modal.titleEl.textContent).toBe('Go to time');
         expect(modal.titleEl.firstChild).toBe(titleContent);
         expect(modal.titleEl.childNodes).toHaveLength(1);
@@ -42,10 +43,11 @@ describe('shared modal appearance', () => {
         vi.stubGlobal('activeWindow', window);
         try {
             const modal = frame(doc);
-            applyModalAppearance(modal);
+            applyModalAppearance(modal, { buttonFocus: true });
             applyModalAppearance(frame(doc));
             expect(doc.head.querySelectorAll('style[data-commons-modal]')).toHaveLength(1);
             expect(modal.modalEl.classList.contains('commons-modal')).toBe(true);
+            expect(modal.modalEl.classList.contains('commons-modal-button-focus')).toBe(true);
             expect(modal.modalEl.classList.contains('commons-modal-compact')).toBe(false);
             expect(modal.titleEl.querySelector('[data-commons-modal-icon]')).toBeNull();
         } finally {
