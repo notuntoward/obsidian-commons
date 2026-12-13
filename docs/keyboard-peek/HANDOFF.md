@@ -14,7 +14,7 @@
 - Hotkey suppression, via `commons/keyboard` on the session's own policy: `editor:open-link-in-new-leaf` on Mod+Enter is hidden while the session is open; exact scroll and dismiss chords are hidden only while pinned. Other commands on those keys are untouched. If policy registration fails, `hotkeysSuppressed` is false and scrolling still works.
 - Stage 2 fix: a session that closes itself (Escape) no longer blocks future peeks. `registry.active` is reaped when its session reports `closed` (`index.ts` `reapActive`). Covered by the controller integration test.
 - Guardrail: `tests/guardrails.test.ts` fails if `src/keyboard-peek/` mentions HTML++ or Steady Links names, `keepLinksSteady`, `hpp:`-style prefixes, or imports from those plugins.
-- Verified 2026-12-13: commons `npm run check` green (714 tests; 50 new in `tests/keyboard-peek-session.test.ts` plus one guardrail). `inventory.mjs impact` selected no consumer checks, because only `src/keyboard-peek/` changed. Stage 2 selected 12 only because `package.json` changed. No commit, push, tag, or dependency change.
+- Verified 2026-12-13: commons `npm run check` green (714 tests; 50 new in `tests/keyboard-peek-session.test.ts` plus one guardrail). `inventory.mjs impact` selected no consumer checks, because only `src/keyboard-peek/` changed. Stage 2 selected 12 only because `package.json` changed. Committed as `bf98f8e` and pushed to `commons-adoption` without tags; no dependency change.
 
 ### Not verified (Stage 4 must prove these in real Obsidian)
 
@@ -45,6 +45,7 @@
 ## Open user decision (carry to final stage)
 
 - Snapshot-preview console noise (blocked GTM iframe, sandboxed `about:srcdoc` script blocks) is expected and harmless. The user will decide the policy when the last stage completes. Options and the animation/layout checks needed first are in `PLAN.md` Stage 9 and `CHECKLIST.md`.
+- Focus loss while a preview is pinned (Stage 3, open, default applied): option A is built (the preview closes, suppressed bindings return, focus stays where the user put it); option B (stay pinned while focus is in the note) is not built. Stage 4 uses A unless the user chooses B. Recorded on the Stage 3 `USER` line in `CHECKLIST.md`.
 
 ## Next stage
 

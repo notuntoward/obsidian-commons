@@ -39,6 +39,14 @@ Detailed work is tracked in this folder. The root `docs/PLAN.md`, `docs/CHECKLIS
 
 At each stage end, update this folder's checklist, handoff, and exact next-session prompt; update the short root pointers; record branch/commit identity and test results. Before and after every source/API change, run `node scripts/inventory.mjs impact`; run only the consumer checks it requires. Use disposable Obsidian profiles and synthetic files for app tests, never the user's real vault. A source release, tag, or dependency flip is not authorized by this plan; follow the root release gate and obtain the required user authorization.
 
+**End-of-stage user step.** Every stage's final report ends with one of three items, and the item is recorded in that stage's `CHECKLIST.md` under a `USER` line:
+
+1. **Decision:** a choice only the user can make, with the options, the recommended default, and what happens if the user says nothing. The next stage proceeds with the default.
+2. **Suggested test:** a manual check on the user's own setup (keymap, notes, PDF++ settings, or library), with exact steps and what to report back. Use it only where the check needs data or settings the AI should not or cannot access.
+3. **None:** no user action this stage, with a one-line reason.
+
+Add a decision or test only when the work genuinely depends on a preference, personal data, or a setup the AI cannot exercise. Do not invent one to fill the section. An open decision keeps its default and stays on its `USER` line until the user answers.
+
 ## Stage 1 — Shared hotkey policy and HTML++ adoption
 
 Add `commons/keyboard` hotkey-policy primitives backed by the single app-anchored wrapper. Move HTML++'s zoom-ordering logic behind the shared policy and migrate its current peek-state `Mod+Enter` suppression. Suppress only `editor:open-link-in-new-leaf` when its binding conflicts with pinning; preserve other commands assigned `Mod+Enter`. Keep the current HTML++ peek implementation local until Stage 4.
@@ -51,6 +59,8 @@ The commons internal adapter must read the installed `hotkeyManager` shape, incl
 - A guardrail test keeps all undocumented hotkey-manager access in `src/internals.ts`.
 - HTML++'s experimental Obsidian test verifies peek + `Mod+Enter` pins without opening a new tab, the conflicting binding returns after dismiss, zoom priorities remain unchanged outside the peek, and unrelated `Mod+Enter` commands remain present.
 - Run commons `npm run check`; run the HTML++ focused Obsidian pin/peek tests and the checks selected by the commons inventory impact report.
+
+**End-of-stage user step:** None. Stage 1 is complete.
 
 ## Stage 2 — Commons keyboard-peek engine and provider arbitration
 
@@ -65,6 +75,8 @@ HTML++ and Steady Links must be able to register independent providers. Use dete
 - Multi-bundle tests instantiate separate commons module copies sharing one app object and prove the same provider registry is used; multi-window tests prove one listener set per window and cleanup after the last registration.
 - Run commons `npm run check` and the impact-selected consumer checks.
 
+**End-of-stage user step:** None. The 400 ms hold delay is a commons default that each registration can override, so it needs no decision before Stage 4.
+
 ## Stage 3 — Preview sessions, hover-popover adapter, and scroll routing
 
 Implement `PreviewSession` behavior and the generic hover-popover adapter. Support a same-origin sandboxed HTML iframe and a generic scrollable Markdown surface without relying on consumer CSS classes. Permit an optional consumer-supplied surface locator for custom preview DOM. Pinning must focus the scroll surface, keep the popover open, and restore focus to the originating editor on dismissal. Wire native and Emacs-style scroll keys through the owner window and iframe window as appropriate.
@@ -78,6 +90,15 @@ Do not implement PDF-specific surfaces here; Stage 6 must first establish whethe
 - Verify normal pointer-driven hover previews are not pinned or dismissed by the keyboard session.
 - Run commons `npm run check`; verify consumer-specific iframe and host focus behavior in Stage 4's real-Obsidian tests rather than treating jsdom as proof.
 
+**End-of-stage user step:**
+
+- **Decision (open; default applied):** what happens when focus leaves a pinned preview.
+  - **A (built; the default):** the preview closes, its suppressed bindings return, and focus stays where the user put it. A pinned preview never outlives its focus, so no shortcut stays hidden while the screen shows nothing pinned.
+  - **B (not built):** the preview stays pinned while focus is in the note. Bindings on the scroll keys stay hidden until Escape or Ctrl+G, and the preview has no focus. Choosing B also requires a visible unfocused state, so it needs a design choice first.
+
+  Stage 4 proceeds with A unless the user chooses B. This item stays open on the `USER` line until answered.
+- **Suggested test:** none. No consumer uses the session until Stage 4, so there is nothing in a real vault to check yet.
+
 ## Stage 4 — HTML++ provider migration
 
 Replace HTML++'s local keyboard state machine, pin state, and scroll routing with the commons engine/session. Register a high-priority provider for HTML annotation links and reuse the existing HTML++ `hover-link` preview renderer. Retain a lower-priority Markdown-link fallback for standalone HTML++ compatibility; when Steady Links is also loaded, its higher-priority Markdown provider owns those links.
@@ -89,6 +110,16 @@ Replace HTML++'s local keyboard state machine, pin state, and scroll routing wit
 - Run HTML++ `npm run build`, `npm run test:browser`, and focused `playwright.obsidian.config.ts` tests. Verify root `main.js` contains a unique fingerprint newer than the build start.
 - Run the checks selected by `node scripts/inventory.mjs impact`.
 
+**End-of-stage user step:** suggested test, run only after the automated gate passes, on your own HTML++ setup with your hotkeys and your Emacs setting:
+
+1. Hold Mod (Ctrl on Windows/Linux, Cmd on macOS) over an HTML annotation link, then release. The preview should disappear and no tab should open.
+2. Hold Mod and press Mod+Enter, then press the arrow keys and PageDown. The preview should scroll, and the note's caret and selection should not move.
+3. Press Escape. Focus should return to the note with the same caret.
+4. Repeat steps 1 to 3 in a pop-out window.
+5. While a preview is pinned, check whether your own shortcuts on the scroll keys (Ctrl+N, Ctrl+P, Ctrl+V, Alt+V) stop working. They should work again after the preview closes.
+
+Report the first failing step, with your Obsidian and HTML++ versions.
+
 ## Stage 5 — Steady Links Markdown provider
 
 Register Steady Links as the preferred provider for internal Markdown wikilinks and Markdown file links, including heading and block subpaths. Support Source and Live Preview. Keep the provider independent of `keepLinksSteady`; that setting must not be changed and must not gate whether a preview is available. Exclude embeds and external URLs in this initial provider. Do not claim PDF support until Stage 7 passes.
@@ -99,6 +130,11 @@ Register Steady Links as the preferred provider for internal Markdown wikilinks 
 - In isolated Obsidian, test Steady Links alone with Keep Links Steady on and off, in Source and Live Preview. Verify preview scrolling does not expand/edit links, move the editor cursor, or change normal Enter/link-follow behavior.
 - With HTML++ also enabled, verify Steady Links claims Markdown, HTML++ claims HTML annotations, and exactly one preview opens per target.
 - Run Steady Links' full configured check/unit/browser suites, read its link regression guide for affected areas, and run impact-selected consumer checks.
+
+**End-of-stage user step:**
+
+- **Decision:** whether Steady Links' keyboard preview is on by default after the update. Recommended: on, because it adds no network requests and responds only to a held Mod key. The alternative is a new opt-in toggle, which this plan does not otherwise add.
+- **Suggested test:** in your Steady Links setup, with Keep Links Steady on and then off, in Source and in Live Preview: hold Mod over a `[[note#Heading]]` wikilink and over a `[label](note.md)` link, then scroll the pinned preview. Links should not expand or edit, the caret should not move, and a plain Enter should still follow the link.
 
 ## Stage 6 — PDF/PDF++ capability evidence gate
 
@@ -113,6 +149,12 @@ For each stock Obsidian and PDF++ mode tested, determine the actual scroll surfa
 - If a mode opens an existing tab and has no preview popover, mark it unsupported for peek-then-pin; do not hijack navigation or claim the generic adapter supports it.
 - No source/build checks are required for this evidence-only stage. If PDF++ cannot be exercised in the disposable environment, record the exact missing evidence and leave Stage 7 conditional rather than claiming support.
 
+**End-of-stage user step:**
+
+- **Decision (go/no-go gate):** after the evidence record is written, the user confirms which PDF modes Stage 7 may implement. Recommended: only modes with a focusable popover surface. Modes that open an existing tab stay unsupported.
+- **Approval, only if blocked:** if PDF++ cannot be installed into the disposable profile from this environment, the user either supplies a copy of the same version or approves the download source. Nothing else in this stage needs approval.
+- **Suggested test:** in each PDF++ mode you use, hover a `[[file.pdf#page=N]]` link to a PDF you are willing to open for the test (no personal content is needed), then report whether the hover shows a popover or opens or activates a tab. This confirms the disposable-profile record against your own setup.
+
 ## Stage 7 — Conditional PDF/PDF++ provider implementation
 
 Proceed only for PDF modes that Stage 6 proves have a stable, focusable preview surface. Add PDF link matching to the Steady Links provider and use the generic session adapter where possible; any PDF++-specific surface lookup stays in a consumer adapter, not commons. Unsupported existing-tab modes remain documented as unsupported. If Stage 6 is a no-go for every mode, mark this stage not applicable with the evidence and do not implement speculative behavior.
@@ -124,6 +166,8 @@ Proceed only for PDF modes that Stage 6 proves have a stable, focusable preview 
 - Run Steady Links' configured full checks and browser/Obsidian tests; run commons `npm run check` and impact-selected consumer checks for the changed contract.
 - A mode without a real popover/scroll surface remains explicitly unsupported; it is not counted as a passing implementation.
 
+**End-of-stage user step:** if Stage 6 supports only some modes, the user confirms the supported-mode list before implementation starts. Then, with your PDF library, pin a page-link preview in each supported mode and report the page shown, whether the scroll keys turn pages, and whether dismissal returns focus to the note. If no mode is supported, the step is "None: Stage 7 not applicable."
+
 ## Stage 8 — Watchword timestamp provider
 
 Register Watchword as an independent provider for supported YouTube timestamp links, using `commons/youtube` parsing and Watchword's existing offline transcript model. The preview shows a bounded transcript excerpt around the timestamp without fetching, writing notes, starting playback, or changing the existing timestamp-click setting. Show a paired saved PNG only when an existing, verified association is available; do not create or fetch screenshots. Any “open at timestamp” action is explicit and uses Watchword's existing opening policy.
@@ -134,6 +178,11 @@ Register Watchword as an independent provider for supported YouTube timestamp li
 - Tests assert peeking/pinning makes no network request, note write, or playback change; an explicit open action follows Watchword's established route.
 - In disposable Obsidian with Watchword alone, verify timestamp preview and scroll. With other providers enabled, verify no overlap or duplicate preview.
 - Run Watchword's configured full checks/browser suite, verify its `main.js` fingerprint, and run impact-selected consumer checks.
+
+**End-of-stage user step:**
+
+- **Decision:** whether a pinned Watchword preview gets an open-at-timestamp key, or relies only on the existing click action. Recommended: click action only, so peeking and pinning stay side-effect-free. An extra key would add a playback path.
+- **Suggested test:** in your vault, hold Mod over a timestamp link and pin it. In the developer-tools Network tab, expect no requests. Confirm that the excerpt matches your transcript near that timestamp.
 
 ## Stage 9 — Cross-plugin matrix and release readiness
 
@@ -150,3 +199,8 @@ Run the focused combination matrix: each consumer alone, each pair, all three to
 
 - Decide whether to suppress or filter third-party iframe/GTM/`about:srcdoc` console noise in HTML++ snapshot previews. Options recorded 2026-12-13: (a) leave content as is and rely on devtools filters (recommended); (b) strip `<script>` elements in the preview only; (c) strip `<iframe>` elements in the preview only (changes layout, because blocked frames reserve space); (d) strip at capture time (not recommended; alters saved HTML).
 - Before deciding, verify on a disposable profile that CSS animations in snapshots, HTML++ `element.animate` flashes (`html-view.ts`), and the find outline (`find-markers.ts`) still run, and that embedded-iframe layout is unchanged.
+
+**End-of-stage user step (in addition to the reminder above)**
+
+- **Decision:** whether to release. Tagging, flipping `file:` dependencies, or publishing needs separate user authorization under the root release gate. This plan does not authorize any of them.
+- **Suggested test:** run the cross-plugin matrix once on your own vault setup, with all three providers enabled, one pop-out window, Emacs keys on, and both Source and Live Preview. Report any duplicate preview, any shortcut that stays broken after dismissal, or any preview still open after a reload.

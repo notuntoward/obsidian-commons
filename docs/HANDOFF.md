@@ -10,7 +10,7 @@ Detailed history through 2026-11-15 remains in:
 
 ## Keyboard Peek-Then-Pin (Stage 3 complete in commons)
 
-- Commons `commons/keyboard-peek` now has the generic `PreviewSession` and hover-popover adapter (`createHoverPopoverSession`), same-origin iframe and generic scrollable Markdown surfaces, native and Emacs-style scroll keys, and exact hotkey suppression on the shared policy. Commons check (714 tests) passes. `impact` selected no consumer checks because only `src/keyboard-peek/` changed. No commit/push/tag; commons stays `file:`-linked.
+- Commons `commons/keyboard-peek` now has the generic `PreviewSession` and hover-popover adapter (`createHoverPopoverSession`), same-origin iframe and generic scrollable Markdown surfaces, native and Emacs-style scroll keys, and exact hotkey suppression on the shared policy. Committed as `bf98f8e` and pushed to `commons-adoption`. Commons check (714 tests) passes. `impact` selected no consumer checks because only `src/keyboard-peek/` changed. No tag; commons stays `file:`-linked.
 - Real-Obsidian behavior (iframe focus, stored key names, Mod+Enter ordering, popover keep-open) is unverified and is Stage 4's job; see [`keyboard-peek/HANDOFF.md`](keyboard-peek/HANDOFF.md).
 - Stage 4 (HTML++ provider migration) is next; see [`keyboard-peek/NEXT-SESSION.md`](keyboard-peek/NEXT-SESSION.md).
 
