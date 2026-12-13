@@ -1,4 +1,4 @@
-import { setIcon, type App, type EventRef } from 'obsidian';
+import { Platform, setIcon, type App, type EventRef } from 'obsidian';
 import {
     isModEnterBinding,
     registerHotkeyPolicy,
@@ -8,6 +8,7 @@ import {
 import { bindingUsesScrollChord, scrollActionFor } from './keys';
 import { installPeekPinStyles } from './pin-styles';
 import { findScrollSurface, type PreviewSurface, type ScrollSurfaceLocator } from './surface';
+import { setTimeoutIn } from '../windows/windows';
 import type { KeyboardPeekSession } from './types';
 
 /**
@@ -36,6 +37,11 @@ export interface PreviewSessionOptions {
      * the popover root.
      */
     hintHost?: (popover: HTMLElement) => PeekHintHost | null;
+    /**
+     * Optional consumer hook that opens the preview target. `newLeaf` is true for
+     * the new-tab variant. Without it, Enter and Mod+Enter are left to the host.
+     */
+    openTarget?: (newLeaf: boolean) => void | Promise<void>;
 }
 
 export interface PeekHintHost {
@@ -55,6 +61,10 @@ export interface PreviewSession extends KeyboardPeekSession {
     readonly pinned: boolean;
     /** False when the hotkey policy was not registered, so conflicting bindings were not suppressed. */
     readonly hotkeysSuppressed: boolean;
+    /** True when the session can open its target for Enter / Mod+Enter. */
+    readonly canOpen: boolean;
+    /** Close the preview, then open the target. `newLeaf` opens a new tab. */
+    open(newLeaf: boolean): void;
     /** Pin the preview. Returns false when no usable scroll surface exists. */
     pin(): boolean;
     /** Dismiss the preview. Restores focus to the origin only when the pinned surface held it. Idempotent. */
@@ -82,7 +92,7 @@ function isFocusable(node: Element | null): node is HTMLElement {
  * while pinned. Each suppression is exact; other bindings are untouched.
  */
 export function createHoverPopoverSession(options: PreviewSessionOptions): PreviewSession {
-    const { app, owner, popover, surface: locator, hintHost } = options;
+    const { app, owner, popover, surface: locator, hintHost, openTarget } = options;
     const origin: Element | null = options.origin !== undefined ? options.origin : owner.document.activeElement;
     let closed = false;
     let pinned = false;
@@ -121,12 +131,29 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         const onKey = (event: Event): void => handleKey(target, event as KeyboardEvent);
         const onFocusOut = (event: Event): void => {
             if (!pinned) return;
-            const next = (event as FocusEvent).relatedTarget;
-            if (next && target.contains(next)) return;
+            const next = (event as FocusEvent).relatedTarget as Node | null;
+            // Moving into the popover chrome (header buttons) keeps the preview.
+            if (next && (target.contains(next) || (pinnedRoot?.contains(next) ?? false))) return;
             shutdown(false);
         };
         const onBlur = (): void => {
-            if (pinned) shutdown(false);
+            if (!pinned) return;
+            if (target.realm === owner) {
+                // The owner window lost focus altogether.
+                shutdown(false);
+                return;
+            }
+            // An iframe lost focus. Give focus a tick to land, and keep the
+            // preview when it moved into the popover chrome.
+            const root = pinnedRoot;
+            const win = root?.ownerDocument.defaultView ?? owner;
+            setTimeoutIn(win, () => {
+                if (closed || !pinned) return;
+                const active = root?.ownerDocument.activeElement ?? null;
+                const docFocused = typeof root?.ownerDocument.hasFocus === 'function' ? root.ownerDocument.hasFocus() : true;
+                if (docFocused && root && active && root.contains(active)) return;
+                shutdown(false);
+            }, 0);
         };
         realm.addEventListener('keydown', onKey, true);
         realm.addEventListener('focusout', onFocusOut, true);
@@ -148,7 +175,10 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         const icon = doc.createElement('span');
         icon.className = 'commons-peek-hint-icon';
         setIcon(icon, 'arrow-up-down');
-        hint.append(icon, doc.createTextNode('Esc'));
+        const enterIcon = doc.createElement('span');
+        enterIcon.className = 'commons-peek-hint-icon';
+        setIcon(enterIcon, 'corner-down-left');
+        hint.append(icon, enterIcon, doc.createTextNode('Esc'));
         let host: PeekHintHost | null = null;
         if (hintHost) {
             try {
@@ -175,8 +205,51 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         pinnedRoot = null;
     }
 
+    /** null when not an open chord; false for plain Enter; true for Mod+Enter. */
+    function openChord(event: KeyboardEvent): boolean | null {
+        if (event.key !== 'Enter') return null;
+        const mod = Platform.isMacOS ? event.metaKey : event.ctrlKey;
+        const other = Platform.isMacOS ? event.ctrlKey : event.metaKey;
+        if (event.altKey || event.shiftKey || other) return null;
+        return mod;
+    }
+
+    function activate(newLeaf: boolean): void {
+        if (closed || !openTarget) return;
+        const open = openTarget;
+        shutdown(false);
+        try {
+            const result = open(newLeaf);
+            if (result) {
+                result.catch((error: unknown) => {
+                    console.error('commons/keyboard-peek: opening the preview target failed', error);
+                });
+            }
+        } catch (error) {
+            console.error('commons/keyboard-peek: opening the preview target failed', error);
+        }
+    }
+
     function handleKey(target: PreviewSurface, event: KeyboardEvent): void {
         if (!pinned || closed) return;
+        const openAs = openChord(event);
+        if (openAs !== null) {
+            if (!openTarget) {
+                const action = scrollActionFor(event);
+                if (!action) return;
+            } else {
+                if (!target.isAlive()) {
+                    shutdown(true);
+                    return;
+                }
+                if (!target.contains(event.target)) return;
+                event.preventDefault();
+                event.stopPropagation();
+                event.stopImmediatePropagation();
+                if (!event.repeat) activate(openAs);
+                return;
+            }
+        }
         const action = scrollActionFor(event);
         if (!action) return;
         if (!target.isAlive()) {
@@ -251,7 +324,11 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         get hotkeysSuppressed() {
             return policy.available;
         },
+        get canOpen() {
+            return openTarget !== undefined;
+        },
         pin,
+        open: activate,
         close: () => shutdown(true),
     };
 }

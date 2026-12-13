@@ -241,6 +241,9 @@ function onKeyDown(registry: SharedRegistry, app: App, win: Window, event: Keybo
     }
     if (isModEnter(event) && (registry.active || registry.pending)) {
         if (registry.active) {
+            // A pinned session that can open its target owns Mod+Enter (new tab);
+            // otherwise the chord has nothing to do and is swallowed.
+            if (registry.active.pinned && registry.active.session.canOpen === true) return;
             pinActive(registry);
         } else if (registry.pending) {
             // Fast Mod+Enter before the hold delay: open the peek now instead of
@@ -249,6 +252,14 @@ function onKeyDown(registry: SharedRegistry, app: App, win: Window, event: Keybo
         }
         // The peek owns the pin chord: swallow it so the editor never falls
         // through to its own Ctrl+Enter behavior.
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+    }
+    if (event.key === 'Escape' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && registry.active?.pinned) {
+        // The surface handler covers focus inside the preview; this covers the
+        // popover chrome (header buttons) where surface listeners ignore keys.
+        closeActive(registry);
         event.preventDefault();
         event.stopImmediatePropagation();
         return;

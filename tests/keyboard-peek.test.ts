@@ -18,12 +18,13 @@ function makeTarget(key: string, path = `${key}.md`): Target {
     return { key, data: { path } };
 }
 
-function makeSession({ pinnable = true }: { pinnable?: boolean } = {}) {
+function makeSession({ pinnable = true, canOpen = false }: { pinnable?: boolean; canOpen?: boolean } = {}) {
     const session = {
         closed: false,
         close: vi.fn(() => {
             session.closed = true;
         }),
+        canOpen,
         ...(pinnable
             ? {
                   pin: vi.fn(() => true),
@@ -389,6 +390,40 @@ describe('keyboard-peek', () => {
             expect(p.sessions[0].pin).toHaveBeenCalledTimes(1);
             keyup(document, 'Control');
             expect(p.sessions[0].close).not.toHaveBeenCalled();
+        });
+
+        it('leaves Mod+Enter to a pinned session that can open its target', () => {
+            const p = makeProvider({ open: () => makeSession({ canOpen: true }) });
+            track(registerKeyboardPeekProvider(app, p.provider));
+            keydown(document, 'Control');
+            vi.advanceTimersByTime(DEFAULT_KEYBOARD_PEEK_DELAY_MS + 1);
+            keydown(document, 'Enter', { ctrlKey: true });
+            const event = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true });
+            document.dispatchEvent(event);
+            expect(event.defaultPrevented).toBe(false);
+        });
+
+        it('swallows Mod+Enter for a pinned session that cannot open a target', () => {
+            const p = makeProvider();
+            track(registerKeyboardPeekProvider(app, p.provider));
+            keydown(document, 'Control');
+            vi.advanceTimersByTime(DEFAULT_KEYBOARD_PEEK_DELAY_MS + 1);
+            keydown(document, 'Enter', { ctrlKey: true });
+            const event = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true });
+            document.dispatchEvent(event);
+            expect(event.defaultPrevented).toBe(true);
+        });
+
+        it('dismisses a pinned session on bare Escape outside the surface', () => {
+            const p = makeProvider();
+            track(registerKeyboardPeekProvider(app, p.provider));
+            keydown(document, 'Control');
+            vi.advanceTimersByTime(DEFAULT_KEYBOARD_PEEK_DELAY_MS + 1);
+            keydown(document, 'Enter', { ctrlKey: true });
+            const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+            document.dispatchEvent(event);
+            expect(p.sessions[0].close).toHaveBeenCalledTimes(1);
+            expect(event.defaultPrevented).toBe(true);
         });
 
         it('does not pin twice', () => {

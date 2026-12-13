@@ -29,6 +29,8 @@ export interface KeyboardPeekSession {
     pin?(): boolean;
     /** True when the session is already closed. Optional; close() must not throw either way. */
     readonly closed?: boolean;
+    /** True when the session can open its target itself (Enter / Mod+Enter while pinned). */
+    readonly canOpen?: boolean;
 }
 
 /**

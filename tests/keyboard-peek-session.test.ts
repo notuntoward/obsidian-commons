@@ -222,7 +222,10 @@ describe('hover-popover preview session', () => {
         expect(hint).not.toBeNull();
         expect(hint?.getAttribute('aria-hidden')).toBe('true');
         expect(hint?.textContent).toBe('Esc');
-        expect(hint?.querySelector('.commons-peek-hint-icon')?.getAttribute('data-icon')).toBe('arrow-up-down');
+        const icons = hint?.querySelectorAll('.commons-peek-hint-icon') ?? [];
+        expect(icons.length).toBe(2);
+        expect(icons[0]?.getAttribute('data-icon')).toBe('arrow-up-down');
+        expect(icons[1]?.getAttribute('data-icon')).toBe('corner-down-left');
         expect(document.querySelector('style[data-commons-peek-pin]')).not.toBeNull();
         s.close();
         expect(popover.root.classList.contains('commons-peek-pinned')).toBe(false);
@@ -293,6 +296,65 @@ describe('hover-popover preview session', () => {
     it('returns false when the popover is no longer on screen', () => {
         popover.root.remove();
         expect(open().pin()).toBe(false);
+    });
+
+    it('plain Enter opens the target in the current tab, then closes without restoring focus', () => {
+        const openTarget = vi.fn();
+        const s = open(popover.handle, { openTarget });
+        const surface = popover.root.querySelector('div') as HTMLElement;
+        s.pin();
+        const event = press(surface, 'Enter', {}, 'Enter');
+        expect(openTarget).toHaveBeenCalledTimes(1);
+        expect(openTarget).toHaveBeenCalledWith(false);
+        expect(event.defaultPrevented).toBe(true);
+        expect(s.closed).toBe(true);
+        expect(popover.hide).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).not.toBe(origin);
+    });
+
+    it('Mod+Enter opens the target in a new tab', () => {
+        const openTarget = vi.fn();
+        const s = open(popover.handle, { openTarget });
+        const surface = popover.root.querySelector('div') as HTMLElement;
+        s.pin();
+        press(surface, 'Enter', { ctrl: true }, 'Enter');
+        expect(openTarget).toHaveBeenCalledWith(true);
+        expect(s.closed).toBe(true);
+    });
+
+    it('ignores repeated and modified Enter chords', () => {
+        const openTarget = vi.fn();
+        const s = open(popover.handle, { openTarget });
+        const surface = popover.root.querySelector('div') as HTMLElement;
+        s.pin();
+        const repeat = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', ctrlKey: true, repeat: true, bubbles: true, cancelable: true });
+        surface.dispatchEvent(repeat);
+        expect(repeat.defaultPrevented).toBe(true);
+        expect(openTarget).not.toHaveBeenCalled();
+        const shifted = press(surface, 'Enter', { shift: true }, 'Enter');
+        expect(shifted.defaultPrevented).toBe(false);
+        expect(openTarget).not.toHaveBeenCalled();
+        expect(s.closed).toBe(false);
+    });
+
+    it('leaves Enter untouched when the session cannot open a target', () => {
+        const s = open();
+        const surface = popover.root.querySelector('div') as HTMLElement;
+        s.pin();
+        const event = press(surface, 'Enter', {}, 'Enter');
+        expect(event.defaultPrevented).toBe(false);
+        expect(s.closed).toBe(false);
+    });
+
+    it('keeps the preview when focus moves into the popover chrome', () => {
+        const s = open();
+        s.pin();
+        const button = document.createElement('button');
+        popover.root.appendChild(button);
+        button.focus();
+        document.body.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: button }));
+        expect(document.activeElement).toBe(button);
+        expect(s.closed).toBe(false);
     });
 
     it('Escape dismisses, restores focus to the origin, keeps the caret, and removes temporary focusability', () => {
