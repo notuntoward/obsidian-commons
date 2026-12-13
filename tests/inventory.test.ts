@@ -143,6 +143,8 @@ describe('suite inventory', () => {
         const updated = upsertManagedInstructions(old, managed, inventory.suite.agentInstructions);
 
         expect(managed).toContain('node ../obsidian-commons/scripts/inventory.mjs impact');
+        expect(managed).toContain('src/links/formats.json');
+        expect(managed).toContain('commons/links');
         expect(updated).toBe(
             `# Agent rules\r\n\r\n${managed.replaceAll('\n', '\r\n')}\r\n\r\n## Project rules\r\n\r\nKeep this.\r\n`,
         );

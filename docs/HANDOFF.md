@@ -8,6 +8,18 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Shared link path rewriting and format stewardship
+
+- `commons/links` exports `replaceLinkPath(original, replacementPath)`, preserving
+  the original fragment, label, title and delimiters; unsafe syntax returns
+  `undefined`. The replacement is a literal verified vault path.
+- `src/links/formats.json` is an executable preservation catalog. The managed
+  suite-instruction template directs future format changes there; nine consumer
+  instructions, including the plugin template, are synchronized. Saver, Watchword
+  and HTML++ remain blocked by dirty checkouts; Companion is deferred while its
+  agent is active. `docs/LINK-FORMATS.md` records guard limits and the two existing
+  YouTube parser exceptions.
+
 ## Keyboard Peek-Then-Pin (Stage 8 complete in code: timestamp, bare-timestamp and screenshot peeks; manual check pending)
 
 - Shared native hover previews moved into commons (`openNativeHoverPreview`, `activeSourceView`, `cursorAnchorElement`); HTML++ and Steady Links dropped their duplicate copies. Watchword's screenshot peek uses them. The Enter-opens disposable regression spec is restored in HTML++ as `tests/obsidian-app/watchword-peeks.spec.ts`. Pinned versions remain unimplemented; the consumer and test backlog is in `AGENTS.md` ("Pinned-version backlog (deferred)"). See `keyboard-peek/HANDOFF.md`.

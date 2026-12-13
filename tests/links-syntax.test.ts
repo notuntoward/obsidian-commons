@@ -5,6 +5,7 @@ import {
     findMarkdownLinks,
     findWikiLinks,
     parseLinkDestination,
+    replaceLinkPath,
 } from '../src/links/syntax';
 
 describe('findMarkdownLinks', () => {
@@ -92,5 +93,39 @@ describe('parseLinkDestination', () => {
 
     it('tolerates a malformed percent escape', () => {
         expect(parseLinkDestination(md('bad%ZZ.md')).path).toBe('bad%ZZ.md');
+    });
+});
+
+describe('replaceLinkPath', () => {
+    it.each([
+        ['[[old.html#hl=1|My alias]]', 'Folder/New page.html', '[[Folder/New page.html#hl=1|My alias]]'],
+        ['![[old.pdf#page=3&selection=1,2,3,4|300]]', 'Moved/Doc.pdf', '![[Moved/Doc.pdf#page=3&selection=1,2,3,4|300]]'],
+        ['[[ old.md#q=a%20b&color=yellow |label ]]', 'new.md', '[[ new.md#q=a%20b&color=yellow |label ]]'],
+        ['[escaped \\] label](old%20file.html#note=12 "A \\"title\\"")', 'New folder/a#b%.html', '[escaped \\] label](New%20folder/a%23b%25.html#note=12 "A \\"title\\"")'],
+        ['![PDF](<old folder/a.pdf#page=2&rect=1,2,3,4> \'title\')', 'new folder/(final).pdf', '![PDF](<new%20folder/%28final%29.pdf#page=2&rect=1,2,3,4> \'title\')'],
+        ['[file](old\\#name.md#Heading "title")', 'literal%20.md', '[file](literal%2520.md#Heading "title")'],
+        ['[link](old.md#^block)', 'unicode/é space.md', '[link](unicode/%C3%A9%20space.md#^block)'],
+    ])('changes only the path in %s', (original, path, expected) => {
+        expect(replaceLinkPath(original, path)).toBe(expected);
+    });
+
+    it.each([
+        ['prefix [[old]]', 'new'],
+        ['[[old|one|two]]', 'new'],
+        ['[[old', 'new'],
+        ['[[old]]', 'new#fragment'],
+        ['[[old]]', 'new|alias'],
+        ['[[old]]', ' new '],
+        ['[[old]]', 'new]]tail'],
+        ['[x](old.md) trailing', 'new'],
+        ['[x](old.md "unterminated)', 'new'],
+        ['[x](old.md other)', 'new'],
+        ['[x](old%ZZ.md)', 'new'],
+        ['[x](https://example.test/a.md)', 'new'],
+        ['[x](old.md?query=1)', 'new'],
+        ['[x](old.md)', ''],
+        ['[x](old.md)', 'bad\nname'],
+    ])('rejects ambiguous or unsafe input %s', (original, path) => {
+        expect(replaceLinkPath(original, path)).toBeUndefined();
     });
 });

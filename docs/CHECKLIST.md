@@ -6,6 +6,9 @@ decisions, incomplete work and verification gates.
 
 ## Completed foundations
 
+- [x] Link path rewriting and executable format examples are centralized in
+  `commons/links`; documented guardrails identify their coverage and gaps.
+
 - [x] Obsidian-owned window/tab/focus/OS/modal/search/property/color/test helpers
   extracted and covered by guardrails.
 - [x] Opt-in `registerModalTabNavigation` keeps form-modal Tab/Shift+Tab traversal

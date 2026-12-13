@@ -122,3 +122,97 @@ export function parseLinkDestination(link: LinkSyntax): LinkDestinationParts {
     const subpath = hash === -1 ? '' : linktext.slice(hash);
     return { linktext, path: link.isWiki ? path : safeDecode(path), subpath };
 }
+
+interface PathRange {
+    start: number;
+    end: number;
+    wiki: boolean;
+}
+
+function wikiPathRange(original: string, start: number): PathRange | undefined {
+    if (!original.endsWith(']]')) return;
+    const innerStart = start + 2;
+    const inner = original.slice(innerStart, -2);
+    if (['[', ']', '\\'].some((char) => inner.includes(char)) || (inner.match(/\|/g)?.length ?? 0) > 1) return;
+    const pipe = inner.indexOf('|');
+    const target = pipe < 0 ? inner : inner.slice(0, pipe);
+    const hash = target.indexOf('#');
+    const rawPath = hash < 0 ? target : target.slice(0, hash);
+    const leading = rawPath.length - rawPath.trimStart().length;
+    const trailing = rawPath.trimEnd().length;
+    if (leading >= trailing) return;
+    return { start: innerStart + leading, end: innerStart + trailing, wiki: true };
+}
+
+function markdownPathRange(original: string, start: number): PathRange | undefined {
+    if (original[start] !== '[' || !original.endsWith(')')) return;
+    let cursor = start + 1;
+    for (; cursor < original.length; cursor++) {
+        if (original[cursor] === '\\') {
+            if (++cursor >= original.length) return;
+        } else if (original[cursor] === '[') return;
+        else if (original[cursor] === ']') break;
+    }
+    if (original.slice(cursor, cursor + 2) !== '](') return;
+    cursor += 2;
+    const angle = original[cursor] === '<';
+    if (angle) cursor++;
+    const pathStart = cursor;
+    let pathEnd = -1;
+    let destinationEnd = -1;
+    for (; cursor < original.length; cursor++) {
+        const char = original[cursor];
+        if (char === '\\') {
+            if (++cursor >= original.length || !/[!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~]/.test(original[cursor])) return;
+            continue;
+        }
+        if (char === '#' && pathEnd < 0) pathEnd = cursor;
+        if (angle ? char === '>' : /\s/.test(char) || char === ')') {
+            destinationEnd = cursor;
+            break;
+        }
+        if (char === '<' || (!angle && (char === '(' || char === '>' || char === '[' || char === ']'))) return;
+    }
+    if (destinationEnd < 0) return;
+    if (pathEnd < 0) pathEnd = destinationEnd;
+    if (pathEnd === pathStart) return;
+    const tail = original.slice(destinationEnd + (angle ? 1 : 0), -1);
+    if (tail && !/^\s+(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\((?:\\[\s\S]|[^()\\])*\))\s*$/.test(tail)) return;
+    const rawPath = original.slice(pathStart, pathEnd);
+    try {
+        const decoded = decodeURIComponent(rawPath.replace(/\\([!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~])/g, '$1'));
+        if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(decoded) || rawPath.includes('?')) return;
+    } catch {
+        return;
+    }
+    return { start: pathStart, end: pathEnd, wiki: false };
+}
+
+function hasControlCharacters(value: string): boolean {
+    return Array.from(value).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
+}
+
+/**
+ * Replace the path of one complete indexed link or embed. `replacementPath` is
+ * a literal, already-resolved vault path (not URI-encoded). Returns undefined
+ * for syntax that cannot be rewritten without guessing. All non-path bytes
+ * are retained verbatim; Markdown paths are encoded as URI path segments.
+ */
+export function replaceLinkPath(original: string, replacementPath: string): string | undefined {
+    if (!replacementPath || replacementPath.includes('\\') || hasControlCharacters(replacementPath) || hasControlCharacters(original)) return;
+    const start = original.startsWith('!') ? 1 : 0;
+    const range = original.startsWith('[[', start)
+        ? wikiPathRange(original, start)
+        : markdownPathRange(original, start);
+    if (!range) return;
+    if (range.wiki && (['#', '|', '[', ']'].some((char) => replacementPath.includes(char)) || replacementPath !== replacementPath.trim())) return;
+    let replacement: string;
+    try {
+        replacement = range.wiki ? replacementPath : replacementPath.split('/').map((part) =>
+            encodeURIComponent(part).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`),
+        ).join('/');
+    } catch {
+        return;
+    }
+    return original.slice(0, range.start) + replacement + original.slice(range.end);
+}

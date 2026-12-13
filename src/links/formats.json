@@ -1,0 +1,16 @@
+[
+    {"kind":"path-rewrite","id":"markdown","original":"[label](old%20name.md \"title\")","replacementPath":"new folder/name.md","expected":"[label](new%20folder/name.md \"title\")"},
+    {"kind":"path-rewrite","id":"markdown-embed","original":"![label](old.png)","replacementPath":"new.png","expected":"![label](new.png)"},
+    {"kind":"path-rewrite","id":"wiki","original":"[[old.md|alias]]","replacementPath":"new.md","expected":"[[new.md|alias]]"},
+    {"kind":"path-rewrite","id":"wiki-embed","original":"![[old.png|300]]","replacementPath":"new.png","expected":"![[new.png|300]]"},
+    {"kind":"path-rewrite","id":"heading","original":"[[old.md#A heading]]","replacementPath":"new.md","expected":"[[new.md#A heading]]"},
+    {"kind":"path-rewrite","id":"block","original":"[label](old.md#^abc123)","replacementPath":"new.md","expected":"[label](new.md#^abc123)"},
+    {"kind":"path-rewrite","id":"html-highlight","original":"[[old.html#hl=abcd1234&color=yellow|highlight]]","replacementPath":"new.html","expected":"[[new.html#hl=abcd1234&color=yellow|highlight]]"},
+    {"kind":"path-rewrite","id":"html-quote","original":"[quote](old.html#q=hello%20world&p=before&s=after&t=2)","replacementPath":"new.html","expected":"[quote](new.html#q=hello%20world&p=before&s=after&t=2)"},
+    {"kind":"path-rewrite","id":"html-note","original":"[[old.html#note=12|note]]","replacementPath":"new.html","expected":"[[new.html#note=12|note]]"},
+    {"kind":"path-rewrite","id":"pdf-selection","original":"[[old.pdf#page=3&selection=1,2,3,4|selection]]","replacementPath":"new.pdf","expected":"[[new.pdf#page=3&selection=1,2,3,4|selection]]"},
+    {"kind":"path-rewrite","id":"pdf-rectangle","original":"![PDF](<old.pdf#page=2&rect=1,2,3,4> \"title\")","replacementPath":"new.pdf","expected":"![PDF](<new.pdf#page=2&rect=1,2,3,4> \"title\")"},
+    {"kind":"path-rewrite","id":"pdf-annotation","original":"[[old.pdf#page=3&annotation=12R|highlight]]","replacementPath":"new.pdf","expected":"[[new.pdf#page=3&annotation=12R|highlight]]"},
+    {"kind":"youtube","id":"youtube-timestamp","original":"[01:05](https://youtu.be/dQw4w9WgXcQ?t=1m5s)","url":"https://youtu.be/dQw4w9WgXcQ?t=1m5s","expected":{"videoId":"dQw4w9WgXcQ","seconds":65}},
+    {"kind":"zotero-uri","id":"zotero-uri","original":"[Open item](zotero://select/library/items/ABCD1234)","url":"zotero://select/library/items/ABCD1234","expected":{"protocol":"zotero:","host":"select","pathname":"/library/items/ABCD1234"}}
+]
