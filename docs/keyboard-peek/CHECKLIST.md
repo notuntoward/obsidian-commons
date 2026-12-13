@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin Checklist
 
-Plan status: Stage 4 complete in HTML++ (host-verified 2026-12-13); Stage 5 is next. Complete one stage per session. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
+Plan status: Stage 5 complete in Steady Links (disposable-Obsidian verified 2026-12-13); Stage 6 is next. Complete one stage per session. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
 
 ## Planning
 
@@ -42,10 +42,10 @@ Plan status: Stage 4 complete in HTML++ (host-verified 2026-12-13); Stage 5 is n
 
 ## Stage 5 — Steady Links Markdown provider
 
-- [ ] Register Markdown provider with stable priority and no dependency on `keepLinksSteady`.
-- [ ] Cover source/Live Preview, link forms, setting on/off, and HTML++ arbitration.
-- [ ] Run Steady Links full configured checks and impact-required consumer checks.
-- [ ] USER: decide whether keyboard preview is on by default in Steady Links, and run its suggested manual test (`PLAN.md` Stage 5).
+- [x] Register Markdown provider with stable priority and no dependency on `keepLinksSteady`.
+- [x] Cover source/Live Preview, link forms, setting on/off, and HTML++ arbitration.
+- [x] Run Steady Links full configured checks and impact-required consumer checks.
+- [x] USER: keyboard preview is on by default in Steady Links, via a new `keyboardPeek` setting (default `true`, toggle "Keyboard preview of links" in Settings). User confirmed everything works.
 
 ## Stage 6 — PDF/PDF++ evidence gate
 

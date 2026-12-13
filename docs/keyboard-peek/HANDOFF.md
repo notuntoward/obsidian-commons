@@ -1,6 +1,24 @@
 # Keyboard Peek-Then-Pin Handoff
 
-## Current state — Stage 4 complete in HTML++ (host-verified)
+## Current state — Stage 5 complete in Steady Links (disposable-Obsidian verified)
+
+Stage 5 (2026-12-13): Steady Links registers a Markdown-link peek provider. No commons source changes; commons is consumed as-is.
+
+- Setting added after the user decision: new `keyboardPeek` setting (default `true`, live-read gate in the provider; "Keyboard preview" group with a "Keyboard preview of links" toggle in settings; `factories.ts` default updated; SettingTab test updated). Verified in a fresh disposable profile: default-on, off disables only Steady Links' provider (HTML++ fallback then claims markdown links), re-enabling restores it.
+- New `src/keyboardPeek.ts` in obsidian-steady-links: detection reuses `detectLinkAtCursor` (Source and Live Preview share the line text); resolves through `metadataCache.getFirstLinkpathDest` (empty path = current file); claims only links resolving to `.md` files. Excludes embeds, external URLs (scheme regex + `isUrl`, Windows drive letters excepted), unresolved links, and non-Markdown targets. Explicitly independent of `keepLinksSteady`.
+- Provider: priority `0` (HTML++ HTML provider is -10, HTML++ Markdown fallback is 10), registered in `onload` via `registerKeyboardPeekProvider`; `openTarget` is passed so pinned peeks get Enter (replace source tab) and Mod+Enter (new tab) via commons. `Enter` on a pinned preview opens the target in the current tab via `commons/workspace openFileInLeaf` with `preferredLeaf` + `reuseExisting:false`, `eState.subpath` for `#heading`/`#^block`.
+- One real bug found and fixed during disposable-Obsidian verification: the candidate carried the *source* file instead of the resolved target, so Enter reopened the current note. Regression test asserts the target payload carries the resolved path. Note: unit tests were written alongside/after implementation this stage, not strictly failing-first.
+- Verified: Steady Links `npm run check` (incl. community-review lint), 1288 unit tests green; `npm run bundle` rebuilt (`main.js` is gitignored); browser suite 15/15; `inventory.mjs impact` requires `obsidian-watchword` (passed) and `obsidian-steady-links` (passed).
+- Disposable Obsidian (hidden-desktop harness from the HTML++ repo, temp spec removed afterwards): Steady Links alone (HTML++ disabled) with Keep Links Steady on (Source mode) and off (Live Preview) — hold-Mod peek opens, pin works, Ctrl+N scrolls, caret and note text unchanged, Ctrl+G dismisses, focus returns to the editor. With both plugins enabled, a wikilink opens via Steady Links (no `.hpp-preview-title` header) and an HTML annotation link opens via HTML++ (`.hpp-html-preview`), exactly one popover each. Plain Enter while pinned opens the target in the same tab.
+- Steady Links commit `a41c1d7` ("Add keyboard preview for Markdown links") on `commons-adoption`: `src/keyboardPeek.ts`, `src/main.ts`, `src/types.ts`, `src/SettingTab.ts`, `tsconfig.json` (+`DOM.Iterable` for commons surface.ts), `README.md`, `tests/keyboardPeek.test.ts`, `tests/SettingTab.test.ts`, `tests/factories.ts`. `test-results/.last-run.json` restored after accidental deletion. HTML++ repo is clean; its peek specs were not added (temporary verification spec removed).
+- Test-first caveat and verification caveats recorded; no tag; commons stays `file:`-linked.
+
+### Stage 5 end-of-stage user step (open)
+
+- DECIDED 2026-12-13: keyboard preview is on by default. Implemented as a new `keyboardPeek` setting (default `true`, independent of `keepLinksSteady`) with a "Keyboard preview of links" toggle under a new "Keyboard preview" group in settings; `registerKeyboardPreview` gates on the setting read live. Toggling off in the disposable vault disabled the Steady Links peek (HTML++'s fallback then claims markdown links; with HTML++ also disabled no preview opens); toggling back on restored it. Default-on verified on a fresh profile (setting absent in `data.json` resolves to enabled).
+- Manual test suggested: with Keep Links Steady on and off, in Source and Live Preview, hold Mod over `[[note#Heading]]` and `[label](note.md)`, pin with Mod+Enter, scroll with arrows/Ctrl+N, press Escape; links should not expand/edit, the caret should not move, and plain Enter should still follow the link. (User reported "everything works" on 2026-12-13.)
+
+## Stage 4 complete in HTML++ (host-verified)
 
 ### Open-from-pinned keyboard action (2026-12-13, decisions D1-B, D1b, D2-C, D3, D4)
 
@@ -85,4 +103,4 @@
 
 ## Next stage
 
-Stage 4 is next: HTML++ provider migration. Use `NEXT-SESSION.md` for the exact prompt.
+Stage 6 is next: PDF/PDF++ capability evidence gate. Use `NEXT-SESSION.md` for the exact prompt.

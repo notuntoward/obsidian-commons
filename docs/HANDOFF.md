@@ -8,7 +8,9 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
-## Keyboard Peek-Then-Pin (Stage 4 complete in HTML++)
+## Keyboard Peek-Then-Pin (Stage 5 complete in Steady Links)
+
+- Steady Links registers a priority-0 Markdown-link peek provider (wikilinks and Markdown file links, heading/block subpaths, Source and Live Preview; embeds and external URLs excluded; independent of `keepLinksSteady`) behind a new `keyboardPeek` setting, on by default per the Stage 5 user decision. Pinning reuses commons' `openTarget`: Enter replaces the source tab, Mod+Enter opens a new tab. Settings tab gains a "Keyboard preview" group; toggling off suppresses only Steady Links' provider (HTML++'s fallback still claims markdown links). 1289 unit tests, full `check`, browser suite and disposable-Obsidian verification (default-on, toggle on/off, both coexistence scenarios); Steady Links committed in `a41c1d7`; HTML++ untouched. See `keyboard-peek/HANDOFF.md`.
 
 - Open-from-pinned action added same day: while pinned, Enter replaces the source tab with the destination (D1-B, same tab even if the target is open elsewhere — D1b) and Mod+Enter or the header button open a new tab; the hint shows two lucide icons plus `Esc` (D2-C). Focus moving into popover chrome no longer closes the preview, an iframe blur that lands on chrome is ignored, and the engine still swallows Mod+Enter only for pinned sessions that cannot open a target (D3); failures close first and report via Notice (D4). Commons 729 tests, HTML++ 300 unit tests, 15 focused Obsidian specs green.
 
@@ -20,7 +22,7 @@ Detailed history through 2026-11-15 remains in:
 - Round 3 same day: markdown previews had no header, so the hint pill stretched across the flex popover root (icon clipped off the left edge) — HTML previews looked right because their pill lives in a `flex:none` header. Markdown previews now reuse HTML++'s `addPreviewHeader`/`openPreviewTarget`, so path, pill and open button share one code path; the absolute fallback is `width: max-content`. Focused pin tests (9) and both builds green.
 - Real-device round-2 fixes same day: the pill uses a lucide `arrow-up-down` icon plus `Esc` (UI-font arrows rendered badly; tests now require the svg); pinned popovers close on `active-leaf-change` when their origin tab deactivates (they had floated over every tab until restart); and short previews now pin by focusing the popover root when nothing can scroll. Commons self-check 720 tests, HTML++ build and focused real-Obsidian tests green; the inventory-wide sweep awaits user approval per `docs/PLAN.md`.
 - Pinned affordance added same day: neutral focus-color border ring (via `--background-modifier-border-focus`, 3px effective, no layout shift) plus an aria-hidden `↑↓ · Esc` pill, mounted in HTML++'s preview header and absolutely on native Markdown/PDF popovers. Verified in light and dark with pixel probes; CSS is installed by commons once per document; 719 commons tests pass. Stage 5 is next.
-- Stage 5 (Steady Links Markdown provider) is next; see [`keyboard-peek/NEXT-SESSION.md`](keyboard-peek/NEXT-SESSION.md). Stages 1-3 detail remains below.
+- Stage 6 (PDF/PDF++ capability evidence gate) is next; see [`keyboard-peek/NEXT-SESSION.md`](keyboard-peek/NEXT-SESSION.md). Stages 1-4 detail remains below. Stage 5 detail is in [`keyboard-peek/HANDOFF.md`](keyboard-peek/HANDOFF.md).
 
 ## Keyboard Peek-Then-Pin (Stage 2 complete)
 
