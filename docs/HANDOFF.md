@@ -8,6 +8,12 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Keyboard Peek-Then-Pin (Stage 8 complete in code: timestamp, bare-timestamp and screenshot peeks; manual check pending)
+
+- Shared native hover previews moved into commons (`openNativeHoverPreview`, `activeSourceView`, `cursorAnchorElement`); HTML++ and Steady Links dropped their duplicate copies. Watchword's screenshot peek uses them. The Enter-opens disposable regression spec is restored in HTML++ as `tests/obsidian-app/watchword-peeks.spec.ts`. Pinned versions remain unimplemented; the consumer and test backlog is in `AGENTS.md` ("Pinned-version backlog (deferred)"). See `keyboard-peek/HANDOFF.md`.
+
+- Watchword registers a timestamp peek: hold Mod on a timestamp link to hold it open; it shows a bounded window of the current note's transcript (active cue highlighted) plus a same-block, filename-verified screenshot when one exists. No player or network until the user opens it: Enter on the pinned peek opens the video through the same code path as clicking the link (Mod+Enter mirrors Ctrl/Cmd+click; decision of 2026-12-13). Commons gained `createPeekHeader` so peek hints pin to the header's upper-right in every consumer (the `.commons-peek-pinned` CSS no longer requires `.hover-popover`). See `keyboard-peek/HANDOFF.md` for scope and verification; the real-vault Network-tab check remains open.
+
 ## Keyboard Peek-Then-Pin (Stage 7 implemented; manual verification pending)
 
 - Stage 7 extends Steady Links' keyboard-only native PDF preview and adds generic late-scroll discovery in commons. Disposable linked-selection, rectangle, early-pin and existing-tab safety checks passed; annotation rendering was observed but unique annotation focus was not established. Both consumers were built and verified; no real vault was tested. See `keyboard-peek/HANDOFF.md` for exact results and limitations.

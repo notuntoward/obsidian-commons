@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin: Multi-Plugin Plan
 
-Status: Stage 7 native PDF previews are implemented; real-app verification remains pending. Stage 8 is next. Stage 10 evaluates and develops a unified HTML-style PDF preview after the existing stages.
+Status: Stage 8 (Watchword timestamp provider) is implemented and disposable-profile verified, including the Enter-opens-via-click-path decision (2026-12-13); the real-app manual check remains open. Stage 9 is next once the user closes that item. Stage 10 evaluates and develops a unified HTML-style PDF preview after the existing stages.
 
 This initiative is separate from the main commons-adoption phases. It adds a reusable keyboard peek/pin/scroll service to commons, with independent providers in HTML++, Steady Links, and Watchword. One stage is completed per session.
 
@@ -181,7 +181,7 @@ Register Watchword as an independent provider for supported YouTube timestamp li
 
 **End-of-stage user step:**
 
-- **Decision:** whether a pinned Watchword preview gets an open-at-timestamp key, or relies only on the existing click action. Recommended: click action only, so peeking and pinning stay side-effect-free. An extra key would add a playback path.
+- **Decided (2026-12-13):** the pinned peek opens the timestamp with Enter via the same code path as clicking the link (Mod+Enter mirrors Ctrl/Cmd+click); peek/pin themselves stay side-effect-free, and network happens only on the explicit open.
 - **Suggested test:** in your vault, hold Mod over a timestamp link and pin it. In the developer-tools Network tab, expect no requests. Confirm that the excerpt matches your transcript near that timestamp.
 
 ## Stage 9 — Cross-plugin matrix and release readiness
@@ -208,6 +208,8 @@ Run the focused combination matrix: each consumer alone, each pair, all three to
 ## Stage 10 — Unified HTML-style PDF previews
 
 After Stages 8 and 9 are complete, evaluate and develop option 3: an HTML-style PDF preview shared by mouse hover and keyboard activation. **Read [the Stage 10 starting points and Stage 7 evidence](HANDOFF.md#stage-10--implementation-starting-points) before investigating or designing the implementation.** First inspect the existing HTML preview and native/PDF++ hover integration, then prototype the unified surface in a disposable profile with synthetic PDFs. Compare it with the native preview before deciding whether to replace the existing mouse-hover experience; do not silently change the default or PDF++ settings.
+
+Variable zoom around a highlight: evaluate zooming the PDF view around the linked highlight (selection, annotation or rectangle target) with adjustable zoom levels. Study the zoom and focus techniques in the `obsidian-incremental-search` plugin and the zoom handling in HTML++'s preview, then choose the approach that keeps the highlight visible at each zoom level without changing PDF++ zoom settings or the saved view state.
 
 Preserve linked page, text selection, annotation and rectangle behavior where supported, including the visible highlight; retain PDF navigation, scrolling, keyboard pin/dismiss/open controls, focus restoration, pop-out behavior, and ordinary link clicks. Account for PDF++ existing-tab mode, plugin absence, settings and version compatibility, unsupported targets, and safe fallback without duplicate previews, unintended tab activation, network requests or vault writes. Reuse existing HTML-preview and commons infrastructure where appropriate rather than copying it.
 

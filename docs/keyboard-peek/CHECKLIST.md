@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin Checklist
 
-Plan status: Stage 7 implementation and disposable-profile checks completed 2026-12-13; the real-app manual check remains open. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
+Plan status: Stage 8 implementation and disposable-profile checks completed 2026-12-13; the real-app manual check remains open. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
 
 ## Planning
 
@@ -38,7 +38,7 @@ Plan status: Stage 7 implementation and disposable-profile checks completed 2026
 - [x] Run HTML++ build, browser suite, focused real-Obsidian tests, and artifact verification.
 - [x] Run impact-required consumer checks.
 - [x] Committed and pushed: commons `c79ebce` + `e21526b`, HTML++ `efa25dd` on `commons-adoption`; impact required only the HTML++ check.
-- [ ] USER: suggested manual test on your HTML++ setup after the automated gate (`PLAN.md` Stage 4). This now includes Enter (replace tab), Mod+Enter (new tab), and clicking the header expand button while pinned.
+- [x] USER (confirmed 2026-12-13): manual test on your HTML++ setup after the automated gate (`PLAN.md` Stage 4), including Enter (replace tab), Mod+Enter (new tab), and clicking the header expand button while pinned.
 
 ## Stage 5 — Steady Links Markdown provider
 
@@ -59,15 +59,17 @@ Plan status: Stage 7 implementation and disposable-profile checks completed 2026
 - [x] Implement supported native popover modes; decline PDF++ existing-tab redirect and ambiguous unsafe cases.
 - [x] Add focused provider and late-surface regressions; verify selection, early pin, scrolling, opening, existing-tab safety and rectangle preview in disposable Obsidian. Annotation rendering was observed, but unique focus/scroll remains unverified.
 - [x] Run Steady Links, commons, and impact-required HTML++ checks; verify both consumer artifacts.
-- [ ] USER: manual verification in the real Obsidian setup, including a real pop-out; renderer and actual loaded artifacts remain unverified.
+- [x] USER (confirmed 2026-12-13): manual verification in the real Obsidian setup, including a real pop-out. Renderer and loaded artifacts were verified by the user in the real setup.
 
 ## Stage 8 — Watchword timestamp provider
 
-- [ ] Register timestamp provider using existing commons YouTube parsing and Watchword offline transcript data.
-- [ ] Keep peek/pin side-effect-free; support optional existing screenshot and explicit open action only.
-- [ ] Test excerpt boundaries, missing data, no network/write/playback, standalone behavior, and coexistence.
-- [ ] Run Watchword configured checks and impact-required consumer checks.
-- [ ] USER: decide the open-at-timestamp key (recommended: none) and run the Network-tab test (`PLAN.md` Stage 8).
+- [x] Register timestamp provider using existing commons YouTube parsing and Watchword offline transcript data.
+- [x] Keep peek/pin side-effect-free until open: no network during peek, no playback, no writes; peek shows a bounded transcript excerpt (current note only) plus an at-most-one paired screenshot (same block as the link, Watchword screenshot file name with matching seconds).
+- [x] Test excerpt boundaries, missing data, no network/write/playback, standalone behavior, and coexistence (34 new unit tests; disposable-profile run of the full flow incl. pin, scroll, dismiss and zero video-domain requests).
+- [x] Run Watchword configured checks and impact-required consumer checks (plus HTML++ after the commons change).
+- [x] DECIDED (user, 2026-12-13): Enter on the pinned peek opens the video via the same code path as clicking the link (Mod+Enter mirrors Ctrl/Cmd+click). Implemented via `VideoController.openTimestampLink`.
+- [x] Screenshot peek (native image preview of a Watchword screenshot embed; Enter opens the paired timestamp) and bare-timestamp peek implemented on commons' native-hover helper; disposable spec `tests/obsidian-app/watchword-peeks.spec.ts` green.
+- [x] USER (confirmed 2026-12-13): manual verification in the real vault: hold Mod over a timestamp link, excerpt matches the transcript, screenshot preview and pairing, pin/scroll/dismiss, Enter opens the viewer, and the Network tab stays silent until Enter.
 
 ## Stage 9 — Cross-plugin matrix and release readiness
 
@@ -80,6 +82,7 @@ Plan status: Stage 7 implementation and disposable-profile checks completed 2026
 
 ## Stage 10 — Unified HTML-style PDF previews
 
+- [ ] Evaluate variable zoom of the PDF view around the linked highlight, using the incremental-search zoom/focus techniques or HTML++'s preview zoom; keep the highlight visible per zoom level without changing PDF++ settings or saved view state.
 - [ ] After Stages 8 and 9, evaluate native/PDF++ hover and prototype a shared HTML-style PDF preview for mouse and keyboard.
 - [ ] Preserve supported page, selection, annotation and rectangle highlights, navigation, focus and existing PDF++ behavior; document unsupported modes and safe fallbacks.
 - [ ] Verify real painted highlights and interaction parity in disposable profiles, including stock/PDF++, existing-tab mode and pop-outs; run affected checks, browser suites and artifact verification.

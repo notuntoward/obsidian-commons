@@ -18,7 +18,7 @@ developers' work are out of scope.
 |---|---|---|
 | D1 | Repo `obsidian-commons`, package name `commons`, private, ESM, source-only | no publish/build step; plugin esbuild links it |
 | D2 | Standardize every plugin on Obsidian 1.14: `minAppVersion 1.14.0`, `obsidian ~1.14.4` | one API surface to test against; 1.14.4 is on npm |
-| D3 | Local `file:` dependency during migration, immutable tag/commit for source release | fast edit loop and a bundled `main.js` locally; pinned source is required for clean-clone reproducibility |
+| D3 | Local `file:` dependency during migration, immutable tag/commit for source release (pinned versions not implemented yet; see the Releasing status and `AGENTS.md` "Pinned-version backlog") | fast edit loop and a bundled `main.js` locally; pinned source is required for clean-clone reproducibility |
 | D4 | Plain git on `commons-adoption` in commons and every inventoried consumer during adoption, no required PRs (solo). Topic branches require explicit user authorization and integration before completion. Preserve main/master; local attribution hooks and GitHub validate outgoing commits. Required checks for changed source/build inputs run once on the integration branch; docs/publication-only work reuses unchanged evidence | One persistent integration branch prevents validated fixes being stranded on topics; PRs add ceremony without a reviewer |
 | D5 | The AI decides when to change commons, runs checks, adopts it in consumers, and tells the user; the user does not run builds | user instruction |
 | D6 | Colors are a separate sub-path (`commons/color`), phase 4 | several plugins are starting to duplicate it; do window/tab first |
@@ -136,6 +136,8 @@ commons implementation is complete; consumer migrations remain pending.
 - Decide on Renovate/Dependabot for tag bumps (only if there are many consumers).
 
 ## Releasing and "making it available" (AI does this)
+
+Status (2026-12-13): pinned versions are not implemented. Commons plugins are far from being released, so every consumer stays on its `file:` junction and the steps below are the future flip, not current practice. The consumers and tests that will need pinning are listed in `AGENTS.md` under "Pinned-version backlog (deferred)"; tests are never deleted to make a release step pass.
 
 - Local mode: nothing to publish. After `npm run check` passes in commons, the
   consumer sees the change through its junction. Run the consumer's full check.

@@ -168,6 +168,16 @@ valid `main.js`, but its source dependency is not clean-clone reproducible.
 10. Public API is what `src/<module>/index.ts` exports. Prefer additive changes;
     a removal or signature change is a major version and needs every consumer adapted
     in the same sitting.
+11. Link and embed syntax (Markdown links and embeds, wikilinks and wiki embeds,
+    destinations, angle brackets, titles, subpaths) is parsed only in
+    `src/links/syntax.ts`. Consumers call `findLinks`, `detectLinkAtCursor`,
+    `detectMarkdownLinkAtCursor`, `detectWikiLinkAtCursor` and
+    `parseLinkDestination`. A consumer that defines its own link regex or
+    destination helper is drift; move it here first.
+12. Editor DOM access for previews goes through `sourceEditorView` and
+    `cursorAnchorElement` in `src/keyboard-peek/native-hover.ts`. Consumers must not
+    call `EditorView.findFromDOM` for peek anchors. `@codemirror/view` is a commons
+    peer dependency and must stay external in every consumer bundle.
 
 ## Changing the library (the loop)
 
@@ -187,6 +197,39 @@ For suite-wide validation of the Obsidian community profile, run
 `node scripts/inventory.mjs community-review all` after each target's local
 community gate is clean. This is an explicit suite operation, never an
 automatic part of a consumer build.
+
+## Pinned-version backlog (deferred)
+
+Status: pinned versions are not implemented. Commons plugins are far from release, so every consumer stays on its `file:` junction and `inventory.mjs use-tag` and `release-check` are not release gates yet. `docs/PLAN.md` "Releasing" describes the future flip. Until then:
+
+- Never delete a test to make pinning or a release gate pass. A test that needs changing when pinning starts stays in place and is listed below with the action it needs. Renaming or moving a test keeps its assertions.
+- When a tag is cut, work through this list, then remove each row only after its action is verified.
+
+Consumers that will need `use-tag` pinning (every project in `scripts/inventory.json` whose `sharedDependencies` include `commons`):
+
+| Consumer | Action at pinning time |
+| --- | --- |
+| next-tab-group | `use-tag`, full check, `release-check` |
+| obsidian-perplexity-saver | `use-tag`, full check, `release-check`; disposable specs keep linking built artifacts |
+| obsidian-watchword | `use-tag`, full check, `release-check`; `tests/playwright/video-layout.spec.ts` bundles against commons sources and must keep passing |
+| obsidian-property-porter | `use-tag`, full check, `release-check` |
+| obsidian-file-palette | `use-tag`, full check, `release-check` |
+| obsidian-incremental-search | `use-tag`, full check, `release-check` |
+| obsidian-visible-cursor | `use-tag`, full check, `release-check` |
+| page-color-prop | `use-tag`, full check, `release-check` |
+| obsidian-steady-links | `use-tag`, full check, `release-check`; `keyboardPeek.ts` uses `openNativeHoverPreview` |
+| obsidian-multi-tab | `use-tag`, full check, `release-check` |
+| obsidian-plugin-template | `use-tag`, full check, `release-check` |
+| obsidian-html-plus-plus | `use-tag`, full check, `release-check`; `keyboard-preview.ts` uses `openNativeHoverPreview` |
+
+Tests that encode the release model:
+
+| Test | Why it matters for pinning | Action at pinning time |
+| --- | --- | --- |
+| `tests/inventory.test.ts` "distinguishes a bundled local build from a reproducible release source" | Requires `file:` to block release and a tagged dependency to pass | Keep as the release gate; do not weaken it |
+| `tests/inventory.test.ts` "runs npm-based project checks through the Windows-safe npm entry point" | Exercises the check runner used by `use-tag` and `release-check` | Keep; rerun when the runner changes |
+| `obsidian-html-plus-plus/tests/obsidian-app/keyboard-preview-pin.spec.ts` | Loads Steady Links and Emacs from sibling checkouts through the disposable harness | Keep; after tagging, verify the loaded artifacts still match the checkouts |
+| `obsidian-html-plus-plus/tests/obsidian-app/watchword-peeks.spec.ts` | Loads Watchword from its sibling checkout through the disposable harness | Keep; same artifact verification |
 
 ## Adapting
 
