@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin: Multi-Plugin Plan
 
-Status: Stage 4 (HTML++ provider migration) complete 2026-12-13; Stage 5 is next.
+Status: Stage 4 (HTML++ provider migration) complete and committed 2026-12-13 (`c79ebce`, `e21526b`; HTML++ `efa25dd`); Stage 5 is next.
 
 This initiative is separate from the main commons-adoption phases. It adds a reusable keyboard peek/pin/scroll service to commons, with independent providers in HTML++, Steady Links, and Watchword. One stage is completed per session.
 

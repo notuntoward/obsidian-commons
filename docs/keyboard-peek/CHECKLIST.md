@@ -37,7 +37,8 @@ Plan status: Stage 4 complete in HTML++ (host-verified 2026-12-13); Stage 5 is n
 - [x] Keep HTML annotation provider high priority and Markdown fallback lower priority.
 - [x] Run HTML++ build, browser suite, focused real-Obsidian tests, and artifact verification.
 - [x] Run impact-required consumer checks.
-- [ ] USER: suggested manual test on your HTML++ setup after the automated gate (`PLAN.md` Stage 4).
+- [x] Committed and pushed: commons `c79ebce` + `e21526b`, HTML++ `efa25dd` on `commons-adoption`; impact required only the HTML++ check.
+- [ ] USER: suggested manual test on your HTML++ setup after the automated gate (`PLAN.md` Stage 4). This now includes Enter (replace tab), Mod+Enter (new tab), and clicking the header expand button while pinned.
 
 ## Stage 5 — Steady Links Markdown provider
 
