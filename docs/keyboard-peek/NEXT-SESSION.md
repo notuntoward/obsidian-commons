@@ -1,27 +1,27 @@
-# Next Session: Stage 3 — Preview sessions, hover-popover adapter, and scroll routing
+# Next Session: Stage 4 — HTML++ provider migration
 
 ## Read first
 
 1. `AGENTS.md`
 2. `docs/HANDOFF.md`
 3. `docs/CHECKLIST.md`
-4. `docs/PLAN.md` — Stage 3 and shared architecture invariants
-5. `docs/keyboard-peek/PLAN.md` — Stage 3 only
+4. `docs/PLAN.md`, Stage 4 and shared architecture invariants
+5. `docs/keyboard-peek/PLAN.md`, Stage 4 only
 6. `docs/keyboard-peek/CHECKLIST.md`
-7. `docs/keyboard-peek/HANDOFF.md`
-8. `src/keyboard-peek/index.ts` (Stage 2) — the public contract you build on: `KeyboardPeekProvider`, `KeyboardPeekTarget`, `KeyboardPeekSession`, `registerKeyboardPeekProvider`, `KeyboardPeekContext`
-9. `commons/windows` (`src/windows/`) and `commons/keyboard` (`src/keyboard/`) — reuse their patterns for the session's window/timer handling and for any hotkey-policy wiring
+7. `docs/keyboard-peek/HANDOFF.md`, especially "Stage 3" and "Not verified"
+8. `src/keyboard-peek/` (Stages 2 and 3): `registerKeyboardPeekProvider`, `createHoverPopoverSession`, `findScrollSurface`, `scrollActionFor`
+9. HTML++ sources for its local peek engine (`src/view/keyboard-preview.ts`) and its `hover-link` renderer. Read them only in the HTML++ checkout, as an impact-listed consumer.
 
 ## Current state
 
-- Stage 2 complete: `commons/keyboard-peek` registers providers against the app-anchored registry (`Symbol.for('notuntoward.commons.keyboardPeek.v1')`). The controller owns the Mod hold/delay state machine, per-window listeners, arbitration (priority, registration order tie-break), revalidation at trigger time, and teardown. Pinning is only a `session.pin()` call from the controller; the session implementation does not exist yet.
-- Start in the original commons checkout, on `commons-adoption`; recheck all checkout roots, branches, and dirty states before edits.
-- HTML++'s local peek engine remains untouched until Stage 4.
+- Stages 1 to 3 are complete in commons. Check `git status` and `git log` first, because Stage 3 may still be uncommitted.
+- Commons provides the engine, the generic hover-popover session adapter, and scroll routing. All of it is verified with jsdom only.
+- HTML++ still runs its local peek engine. Stage 4 replaces it.
 
 ## First action
 
-Re-read the Stage 3 exit criteria in `docs/keyboard-peek/PLAN.md`. Run `node scripts/inventory.mjs impact` before source edits, and write failing tests first for the session lifecycle and the hover-popover adapter (scroll-surface discovery, focus/pin/dismiss, native and Emacs key mapping, ownership checks, no-surface fallbacks, caret-preserving focus restoration, conflicting-hotkey suppression).
+Re-read the Stage 4 exit criteria in `docs/keyboard-peek/PLAN.md`. Run `node scripts/inventory.mjs impact` in commons and in the HTML++ checkout before any source edits. Verify each open item in the Stage 3 "Not verified" list against a disposable Obsidian profile with synthetic data, and write failing HTML++ tests before changing source.
 
 ## Exact starting prompt
 
-Implement Stage 3 of `docs/keyboard-peek/PLAN.md` only. Work directly in the original commons checkout on `commons-adoption`; do not create a worktree, commit, push, tag, or change dependency pins. Implement the generic `PreviewSession` and the hover-popover adapter: same-origin sandboxed HTML iframe and generic scrollable Markdown surface, without relying on consumer CSS classes; optional consumer-supplied surface locator. Pinning must focus the scroll surface, keep the popover open, and restore focus to the originating editor on dismissal. Route native and Emacs-style scroll keys through the owner window and the iframe window as appropriate. Do not implement PDF-specific surfaces (Stage 6 gates those). Add focused DOM/session tests and a guardrail test that commons references no HTML++/Steady Links selectors or imports. Verify normal pointer-driven hover previews are not pinned or dismissed by the keyboard session. Run commons `npm run check` and the impact-selected consumer checks; leave the real-iframe host behavior to Stage 4's real-Obsidian tests rather than treating jsdom as proof. Leave Stage 4 untouched.
+Implement Stage 4 of `docs/keyboard-peek/PLAN.md` only. Replace HTML++'s local keyboard state machine, pin state, and scroll routing with the commons engine and session. Register a high-priority provider for HTML annotation links that reuses HTML++'s existing `hover-link` preview renderer, and keep a lower-priority Markdown-link fallback for standalone compatibility. Use a disposable Obsidian profile and synthetic data only. Verify with HTML++ `npm run build`, `npm run test:browser`, and the focused `playwright.obsidian.config.ts` tests; verify the built root `main.js` fingerprint; run the checks selected by `node scripts/inventory.mjs impact`. Change Stage 3 commons behavior only if a real-Obsidian observation contradicts it, and record any change. Report each "Not verified" item in the Stage 3 handoff as verified or still open. Leave Stage 5 untouched.

@@ -8,6 +8,12 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Keyboard Peek-Then-Pin (Stage 3 complete in commons)
+
+- Commons `commons/keyboard-peek` now has the generic `PreviewSession` and hover-popover adapter (`createHoverPopoverSession`), same-origin iframe and generic scrollable Markdown surfaces, native and Emacs-style scroll keys, and exact hotkey suppression on the shared policy. Commons check (714 tests) passes. `impact` selected no consumer checks because only `src/keyboard-peek/` changed. No commit/push/tag; commons stays `file:`-linked.
+- Real-Obsidian behavior (iframe focus, stored key names, Mod+Enter ordering, popover keep-open) is unverified and is Stage 4's job; see [`keyboard-peek/HANDOFF.md`](keyboard-peek/HANDOFF.md).
+- Stage 4 (HTML++ provider migration) is next; see [`keyboard-peek/NEXT-SESSION.md`](keyboard-peek/NEXT-SESSION.md).
+
 ## Keyboard Peek-Then-Pin (Stage 2 complete)
 
 - Commons gained `commons/keyboard-peek` (app-anchored provider registry and `registerKeyboardPeekProvider`, shared across bundled copies); it owns the Mod hold/delay state machine, per-window listeners, revalidation, priority arbitration and teardown. Stage 1's `commons/keyboard` policy remains in use by HTML++. Commons check (664 tests) and all 12 impact-required consumer checks pass. No commit/push/tag; commons stays `file:`-linked.

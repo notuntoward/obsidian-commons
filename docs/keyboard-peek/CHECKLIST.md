@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin Checklist
 
-Plan status: Stage 2 complete; Stage 3 is next. Complete one stage per session. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
+Plan status: Stage 3 complete in commons (host verification pending in Stage 4); Stage 4 is next. Complete one stage per session. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
 
 ## Planning
 
@@ -25,10 +25,10 @@ Plan status: Stage 2 complete; Stage 3 is next. Complete one stage per session. 
 
 ## Stage 3 — Preview sessions and scroll adapter
 
-- [ ] Add generic `PreviewSession` and hover-popover pin/focus/dismiss adapter.
-- [ ] Add generic iframe and Markdown scroll surfaces; route native and Emacs-style keys.
-- [ ] Add focused DOM/session tests and plugin-class guardrail.
-- [ ] Run commons check; defer host iframe proof to Stage 4 integration tests.
+- [x] Add generic `PreviewSession` and hover-popover pin/focus/dismiss adapter.
+- [x] Add generic iframe and Markdown scroll surfaces; route native and Emacs-style keys.
+- [x] Add focused DOM/session tests and plugin-class guardrail.
+- [x] Run commons check; defer host iframe proof to Stage 4 integration tests.
 
 ## Stage 4 — HTML++ provider migration
 

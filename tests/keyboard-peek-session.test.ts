@@ -1,0 +1,508 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { App } from 'obsidian';
+import { createFakeWorkspace, type FakeWorkspace } from '../src/testing';
+import {
+    DEFAULT_KEYBOARD_PEEK_DELAY_MS,
+    createHoverPopoverSession,
+    findScrollSurface,
+    registerKeyboardPeekProvider,
+    scrollActionFor,
+    type HoverPopoverHandle,
+    type KeyboardPeekProvider,
+    type PreviewSession,
+} from '../src/keyboard-peek';
+
+type BakedBinding = { id: string; hotkey: unknown };
+type Mods = { ctrl?: boolean; alt?: boolean; shift?: boolean; meta?: boolean };
+
+function makeManager(initial: BakedBinding[]) {
+    const source = [...initial];
+    const manager = {
+        baked: true,
+        bakedIds: [] as string[],
+        bakedHotkeys: [] as unknown[],
+        bake() {
+            this.bakedIds = source.map((b) => b.id);
+            this.bakedHotkeys = source.map((b) => b.hotkey);
+            this.baked = true;
+        },
+    };
+    manager.bake();
+    return manager;
+}
+
+function press(target: EventTarget, key: string, mods: Mods = {}, code = ''): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', {
+        key,
+        code,
+        ctrlKey: !!mods.ctrl,
+        altKey: !!mods.alt,
+        shiftKey: !!mods.shift,
+        metaKey: !!mods.meta,
+        bubbles: true,
+        cancelable: true,
+    });
+    target.dispatchEvent(event);
+    return event;
+}
+
+function scrollable(doc: Document, scrollHeight: number, clientHeight: number): HTMLElement {
+    const el = doc.createElement('div');
+    el.style.overflowY = 'auto';
+    let top = 0;
+    Object.defineProperty(el, 'scrollHeight', { value: scrollHeight, configurable: true });
+    Object.defineProperty(el, 'clientHeight', { value: clientHeight, configurable: true });
+    Object.defineProperty(el, 'scrollTop', {
+        configurable: true,
+        get: () => top,
+        set: (v: number) => {
+            top = v;
+        },
+    });
+    return el;
+}
+
+function makePopover(content: HTMLElement) {
+    const root = document.createElement('div');
+    root.appendChild(content);
+    document.body.appendChild(root);
+    const hide = vi.fn(() => root.remove());
+    const handle: HoverPopoverHandle = {
+        getElement: () => (root.isConnected ? root : null),
+        hide,
+    };
+    return { root, hide, handle };
+}
+
+const asApp = (fw: FakeWorkspace) => fw.app as unknown as App;
+
+describe('scroll key mapping', () => {
+    it.each([
+        ['ArrowUp', 'line-up'],
+        ['ArrowDown', 'line-down'],
+        ['PageUp', 'page-up'],
+        ['PageDown', 'page-down'],
+        ['Home', 'top'],
+        ['End', 'bottom'],
+    ])('maps native key %s to %s', (key, action) => {
+        expect(scrollActionFor({ key, code: '', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false })).toBe(action);
+    });
+
+    it.each([
+        ['n', 'KeyN', { ctrl: true }, 'line-down'],
+        ['p', 'KeyP', { ctrl: true }, 'line-up'],
+        ['v', 'KeyV', { ctrl: true }, 'page-down'],
+        ['v', 'KeyV', { alt: true }, 'page-up'],
+        ['√', 'KeyV', { alt: true }, 'page-up'],
+        ['<', 'Comma', { alt: true, shift: true }, 'top'],
+        [',', 'Comma', { alt: true, shift: true }, 'top'],
+        ['>', 'Period', { alt: true, shift: true }, 'bottom'],
+    ] as Array<[string, string, Mods, string]>)('maps Emacs-style chord %s/%s to %s', (key, code, mods, action) => {
+        expect(scrollActionFor({
+            key, code, ctrlKey: !!mods.ctrl, altKey: !!mods.alt, shiftKey: !!mods.shift, metaKey: false,
+        })).toBe(action);
+    });
+
+    it('maps Escape and Ctrl+G to dismiss', () => {
+        expect(scrollActionFor({ key: 'Escape', code: 'Escape', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false })).toBe('dismiss');
+        expect(scrollActionFor({ key: 'g', code: 'KeyG', ctrlKey: true, altKey: false, shiftKey: false, metaKey: false })).toBe('dismiss');
+    });
+
+    it.each([
+        { key: 'n', code: 'KeyN', ctrlKey: true, altKey: true, shiftKey: false, metaKey: false },
+        { key: 'N', code: 'KeyN', ctrlKey: true, altKey: false, shiftKey: true, metaKey: false },
+        { key: 'n', code: 'KeyN', ctrlKey: true, altKey: false, shiftKey: false, metaKey: true },
+        { key: 'n', code: 'KeyN', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false },
+        { key: 'PageDown', code: '', ctrlKey: false, altKey: false, shiftKey: true, metaKey: false },
+        { key: 'ArrowDown', code: '', ctrlKey: false, altKey: true, shiftKey: false, metaKey: false },
+        { key: 'Enter', code: 'Enter', ctrlKey: true, altKey: false, shiftKey: false, metaKey: false },
+    ])('does not claim unrelated or extra-modifier chords: %j', (event) => {
+        expect(scrollActionFor(event)).toBeNull();
+    });
+});
+
+describe('scroll surface discovery', () => {
+    let popover: ReturnType<typeof makePopover>;
+
+    afterEach(() => {
+        popover?.root.remove();
+    });
+
+    it('prefers a same-origin iframe inside the popover', () => {
+        const wrap = document.createElement('div');
+        const iframe = document.createElement('iframe');
+        wrap.appendChild(iframe);
+        popover = makePopover(wrap);
+        const surface = findScrollSurface(popover.root);
+        expect(surface?.element).toBe(iframe);
+        expect(surface?.realm).toBe(iframe.contentWindow);
+    });
+
+    it('finds a scrollable element by computed overflow, not by class name', () => {
+        const el = scrollable(document, 2000, 300);
+        el.className = 'unrelated-name';
+        popover = makePopover(el);
+        const surface = findScrollSurface(popover.root);
+        expect(surface?.element).toBe(el);
+    });
+
+    it('ignores elements that cannot scroll', () => {
+        const el = scrollable(document, 300, 300);
+        popover = makePopover(el);
+        expect(findScrollSurface(popover.root)).toBeNull();
+    });
+
+    it('uses a consumer locator only when its result is inside the popover', () => {
+        const inside = scrollable(document, 2000, 300);
+        popover = makePopover(inside);
+        expect(findScrollSurface(popover.root, () => inside)?.element).toBe(inside);
+    });
+
+    it('rejects a consumer locator result outside the popover without falling back', () => {
+        const outside = scrollable(document, 2000, 300);
+        const inside = scrollable(document, 2000, 300);
+        popover = makePopover(inside);
+        expect(findScrollSurface(popover.root, () => outside)).toBeNull();
+    });
+
+    it('falls back to generic discovery when the locator returns nothing, and survives a throwing locator', () => {
+        const inside = scrollable(document, 2000, 300);
+        popover = makePopover(inside);
+        expect(findScrollSurface(popover.root, () => null)?.element).toBe(inside);
+        expect(findScrollSurface(popover.root, () => { throw new Error('boom'); })).toBeNull();
+    });
+
+    it('returns null for a missing popover', () => {
+        expect(findScrollSurface(null)).toBeNull();
+    });
+});
+
+describe('hover-popover preview session', () => {
+    let fw: FakeWorkspace;
+    let app: App;
+    let popover: ReturnType<typeof makePopover>;
+    let origin: HTMLTextAreaElement;
+    let session: PreviewSession | undefined;
+
+    function scrollableBody(): HTMLElement {
+        return scrollable(document, 4000, 400);
+    }
+
+    function open(handle: HoverPopoverHandle = popover.handle, extra: Partial<Parameters<typeof createHoverPopoverSession>[0]> = {}): PreviewSession {
+        session = createHoverPopoverSession({ app, owner: window, popover: handle, ...extra });
+        return session;
+    }
+
+    beforeEach(() => {
+        fw = createFakeWorkspace();
+        app = asApp(fw);
+        origin = document.createElement('textarea');
+        origin.value = 'hello world';
+        document.body.appendChild(origin);
+        origin.focus();
+        origin.setSelectionRange(3, 7);
+        popover = makePopover(scrollableBody());
+    });
+
+    afterEach(() => {
+        session?.close();
+        session = undefined;
+        popover.root.remove();
+        origin.remove();
+        vi.restoreAllMocks();
+    });
+
+    it('pinning focuses the scroll surface and keeps the popover open', () => {
+        const s = open();
+        expect(s.pin()).toBe(true);
+        expect(s.pinned).toBe(true);
+        expect(document.activeElement).toBe(popover.root.querySelector('div'));
+        expect(popover.hide).not.toHaveBeenCalled();
+    });
+
+    it('returns false and stays unpinned when there is no scroll surface', () => {
+        popover.root.innerHTML = '';
+        const s = open();
+        expect(s.pin()).toBe(false);
+        expect(s.pinned).toBe(false);
+        expect(popover.hide).not.toHaveBeenCalled();
+    });
+
+    it('returns false when the popover is no longer on screen', () => {
+        popover.root.remove();
+        expect(open().pin()).toBe(false);
+    });
+
+    it('Escape dismisses, restores focus to the origin, keeps the caret, and removes temporary focusability', () => {
+        const surface = popover.root.querySelector('div') as HTMLElement;
+        const s = open();
+        s.pin();
+        press(surface, 'Escape', {}, 'Escape');
+        expect(s.closed).toBe(true);
+        expect(popover.hide).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(origin);
+        expect(origin.selectionStart).toBe(3);
+        expect(origin.selectionEnd).toBe(7);
+        expect(surface.hasAttribute('tabindex')).toBe(false);
+    });
+
+    it('Ctrl+G dismisses the pinned preview', () => {
+        const surface = popover.root.querySelector('div') as HTMLElement;
+        const s = open();
+        s.pin();
+        press(surface, 'g', { ctrl: true }, 'KeyG');
+        expect(s.closed).toBe(true);
+        expect(document.activeElement).toBe(origin);
+    });
+
+    it('close is idempotent and hides once', () => {
+        const s = open();
+        s.pin();
+        s.close();
+        s.close();
+        expect(popover.hide).toHaveBeenCalledTimes(1);
+    });
+
+    it('closing an unpinned session hides the popover without moving focus', () => {
+        const s = open();
+        s.close();
+        expect(popover.hide).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(origin);
+    });
+
+    it('focus leaving the surface closes the pinned session without stealing focus back', () => {
+        const surface = popover.root.querySelector('div') as HTMLElement;
+        const other = document.createElement('input');
+        document.body.appendChild(other);
+        const s = open();
+        s.pin();
+        other.focus();
+        expect(s.closed).toBe(true);
+        expect(document.activeElement).toBe(other);
+        expect(surface.hasAttribute('tabindex')).toBe(false);
+        other.remove();
+    });
+
+    it('window blur closes the pinned session', () => {
+        const s = open();
+        s.pin();
+        window.dispatchEvent(new Event('blur'));
+        expect(s.closed).toBe(true);
+        expect(popover.hide).toHaveBeenCalledTimes(1);
+    });
+
+    it('PageDown, End, and Ctrl+N scroll the surface by the expected amounts and do not reach other listeners', () => {
+        const surface = popover.root.querySelector('div') as HTMLElement;
+        const bubble = vi.fn();
+        document.addEventListener('keydown', bubble);
+        const s = open();
+        s.pin();
+
+        press(surface, 'PageDown', {}, 'PageDown');
+        expect(surface.scrollTop).toBe(Math.floor(400 * 0.9));
+
+        press(surface, 'End', {}, 'End');
+        expect(surface.scrollTop).toBe(4000 - 400);
+
+        press(surface, 'p', { ctrl: true }, 'KeyP');
+        expect(surface.scrollTop).toBe(4000 - 400 - 40);
+
+        expect(bubble).not.toHaveBeenCalled();
+        document.removeEventListener('keydown', bubble);
+    });
+
+    it('ignores keys that originate outside the surface and leaves them to Obsidian', () => {
+        const surface = popover.root.querySelector('div') as HTMLElement;
+        const s = open();
+        s.pin();
+        surface.scrollTop = 0;
+        const event = press(origin, 'PageDown', {}, 'PageDown');
+        expect(event.defaultPrevented).toBe(false);
+        expect(surface.scrollTop).toBe(0);
+        expect(s.pinned).toBe(true);
+    });
+
+    it('closes instead of scrolling when the surface has been removed', () => {
+        const surface = popover.root.querySelector('div') as HTMLElement;
+        const s = open();
+        s.pin();
+        popover.root.remove();
+        press(document.body, 'PageDown', {}, 'PageDown');
+        expect(s.closed).toBe(true);
+        expect(document.activeElement).toBe(origin);
+        expect(popover.hide).toHaveBeenCalledTimes(1);
+    });
+
+    it('scrolls a same-origin iframe through its own window and ignores owner-window keys', () => {
+        popover.root.remove();
+        const wrap = document.createElement('div');
+        const iframe = document.createElement('iframe');
+        wrap.appendChild(iframe);
+        popover = makePopover(wrap);
+        const idoc = iframe.contentDocument!;
+        idoc.body.innerHTML = '<p>content</p>';
+        const root = idoc.documentElement;
+        let top = 0;
+        Object.defineProperty(root, 'scrollHeight', { value: 5000, configurable: true });
+        Object.defineProperty(root, 'scrollTop', {
+            configurable: true,
+            get: () => top,
+            set: (v: number) => {
+                top = v;
+            },
+        });
+        const s = open();
+        expect(s.pin()).toBe(true);
+        press(idoc.body, 'PageDown', {}, 'PageDown');
+        expect(top).toBeGreaterThan(0);
+        const before = top;
+        press(origin, 'PageDown', {}, 'PageDown');
+        expect(top).toBe(before);
+        expect(s.pinned).toBe(true);
+    });
+
+    it('pointer hover events never pin, dismiss, or hide an unpinned preview', () => {
+        const surface = popover.root.querySelector('div') as HTMLElement;
+        const s = open();
+        for (const type of ['mouseenter', 'mouseover', 'mousedown', 'mouseup', 'mouseleave']) {
+            surface.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+        }
+        surface.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+        expect(s.pinned).toBe(false);
+        expect(s.closed).toBe(false);
+        expect(popover.hide).not.toHaveBeenCalled();
+    });
+
+    it('uses a consumer restore target through the locator-independent origin argument', () => {
+        const other = document.createElement('input');
+        document.body.appendChild(other);
+        const s = open(popover.handle, { origin: other });
+        s.pin();
+        press(popover.root.querySelector('div') as HTMLElement, 'Escape', {}, 'Escape');
+        expect(document.activeElement).toBe(other);
+        other.remove();
+    });
+
+    it('reports hotkey suppression as unavailable without a recognised manager but still dismisses', () => {
+        const s = open();
+        expect(s.hotkeysSuppressed).toBe(false);
+        s.pin();
+        press(popover.root.querySelector('div') as HTMLElement, 'Escape', {}, 'Escape');
+        expect(s.closed).toBe(true);
+    });
+});
+
+describe('hotkey suppression while a preview is open', () => {
+    let fw: FakeWorkspace;
+    let app: App;
+    let popover: ReturnType<typeof makePopover>;
+    let manager: ReturnType<typeof makeManager>;
+    let session: PreviewSession | undefined;
+
+    const bindings = (): BakedBinding[] => [
+        { id: 'editor:open-link-in-new-leaf', hotkey: { modifiers: ['Mod'], key: 'Enter' } },
+        { id: 'user:ctrl-n', hotkey: { modifiers: ['Ctrl'], key: 'N' } },
+        { id: 'other:mod-enter', hotkey: { modifiers: ['Mod'], key: 'Enter' } },
+    ];
+
+    beforeEach(() => {
+        fw = createFakeWorkspace();
+        manager = makeManager(bindings());
+        app = Object.assign(asApp(fw), { hotkeyManager: manager }) as unknown as App;
+        popover = makePopover(scrollable(document, 4000, 400));
+    });
+
+    afterEach(() => {
+        session?.close();
+        session = undefined;
+        popover.root.remove();
+    });
+
+    it('suppresses only the conflicting pin command while open, and scroll bindings once pinned', () => {
+        session = createHoverPopoverSession({ app, owner: window, popover: popover.handle });
+        expect(session.hotkeysSuppressed).toBe(true);
+        expect(manager.bakedIds).toEqual(['user:ctrl-n', 'other:mod-enter']);
+
+        session.pin();
+        expect(manager.bakedIds).toEqual(['other:mod-enter']);
+    });
+
+    it('restores the original bindings after dismissal', () => {
+        session = createHoverPopoverSession({ app, owner: window, popover: popover.handle });
+        session.pin();
+        session.close();
+        session = undefined;
+        expect(manager.bakedIds).toEqual(['editor:open-link-in-new-leaf', 'user:ctrl-n', 'other:mod-enter']);
+    });
+});
+
+describe('controller and session lifecycle', () => {
+    let fw: FakeWorkspace;
+    let app: App;
+    let popover: ReturnType<typeof makePopover>;
+    let origin: HTMLTextAreaElement;
+    let disposers: Array<{ unregister(): void }>;
+
+    function provider(): KeyboardPeekProvider<{ path: string }> {
+        return {
+            findTarget: () => ({ key: 'link', data: { path: 'a.md' } }),
+            open: (_target, context) => createHoverPopoverSession({ app, owner: context.window, popover: popover.handle }),
+        };
+    }
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        fw = createFakeWorkspace();
+        app = asApp(fw);
+        disposers = [];
+        origin = document.createElement('textarea');
+        document.body.appendChild(origin);
+        origin.focus();
+        popover = makePopover(scrollable(document, 4000, 400));
+    });
+
+    afterEach(() => {
+        while (disposers.length) disposers.pop()?.unregister();
+        popover.root.remove();
+        origin.remove();
+        vi.useRealTimers();
+    });
+
+    function holdMod(): void {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true, bubbles: true }));
+        vi.advanceTimersByTime(DEFAULT_KEYBOARD_PEEK_DELAY_MS + 1);
+    }
+
+    function releaseMod(): void {
+        document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', bubbles: true }));
+    }
+
+    it('Mod hold opens, Mod+Enter pins, release keeps it, Escape dismisses, and a new hold opens again', () => {
+        disposers.push(registerKeyboardPeekProvider(app, provider()));
+        holdMod();
+        expect(popover.hide).not.toHaveBeenCalled();
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+        releaseMod();
+        expect(popover.hide).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(popover.root.querySelector('div'));
+
+        press(document.activeElement!, 'Escape', {}, 'Escape');
+        expect(popover.hide).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(origin);
+
+        const reopenPopover = popover;
+        holdMod();
+        expect(reopenPopover.hide).toHaveBeenCalledTimes(1);
+        releaseMod();
+        expect(reopenPopover.hide).toHaveBeenCalledTimes(2);
+    });
+
+    it('releasing Mod before pinning closes and hides the unpinned preview', () => {
+        disposers.push(registerKeyboardPeekProvider(app, provider()));
+        holdMod();
+        releaseMod();
+        expect(popover.hide).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(origin);
+    });
+});
