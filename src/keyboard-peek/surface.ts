@@ -127,7 +127,7 @@ function isScrollable(win: Window, el: Element): boolean {
     return overflow === 'auto' || overflow === 'scroll';
 }
 
-function genericSurface(popover: HTMLElement): PreviewSurface {
+function discoverGenericSurface(popover: HTMLElement): PreviewSurface | null {
     for (const frame of popover.querySelectorAll('iframe')) {
         const surface = iframeSurface(frame);
         if (surface) return surface;
@@ -137,9 +137,21 @@ function genericSurface(popover: HTMLElement): PreviewSurface {
     for (const el of candidates) {
         if (isScrollable(realm, el)) return elementSurface(el);
     }
+    return null;
+}
+
+function genericSurface(popover: HTMLElement): PreviewSurface {
+    const found = discoverGenericSurface(popover);
+    if (found) return found;
     // Short previews cannot scroll, but pinning must still engage: focus the
     // popover itself so scroll keys are consumed and Escape dismisses.
-    return elementSurface(popover);
+    const fallback = elementSurface(popover);
+    return {
+        ...fallback,
+        scroll(action) {
+            (discoverGenericSurface(popover) ?? fallback).scroll(action);
+        },
+    };
 }
 
 /**

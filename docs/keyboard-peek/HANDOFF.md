@@ -1,5 +1,42 @@
 # Keyboard Peek-Then-Pin Handoff
 
+## Current state — Stage 7 implementation verified in a disposable profile; manual check pending
+
+2026-12-13: Steady Links claims local PDF links for keyboard-triggered native previews, forwarding the decoded resolved link path and complete fragment with the same source path. PDF++ existing-tab redirect is not claimed; mouse behavior is unchanged. If PDF++ state is unavailable, an already-open target is also declined; unknown-size or at-most-300-byte PDFs are declined to avoid PDF++ URL-dummy previews. Markdown destinations containing unescaped `(` are declined for PDF previews because the existing parser truncates them. Pinned PDF previews use the existing navigation and PDF scroller; the initial popover poll is cancelled on close, and PDF new-tab navigation does not reuse an existing leaf. Commons rediscovers a late-arriving scroll surface after an early pin.
+
+Disposable Obsidian 1.15.1 with PDF++ 0.40.31 and synthetic PDFs: keyboard-linked selection matched mouse-hover paint in the screenshot region, early pin and PageUp worked, and pinned Enter opened the selected text. An existing PDF++ tab remained inactive in redirect mode; a percent-encoded filename collision targeted the decoded file. Rectangle preview displayed its cropped image and could be pinned and dismissed. A synthetic highlight annotation was rendered on page 2 with yellow pixels; unique annotation focus/scroll was not established. Some fixture attempts timed out before editor initialization; later runs passed. No real vault was used.
+
+Validation: commons `npm run check` (734 tests); Steady Links `npm run build` (1302 tests, both lints, typecheck and bundle) and browser suite (15); HTML++ impact check/build (300 tests) and browser suite (206). Verified artifacts: `C:\Users\scott\repos\obsidian-steady-links\main.js` and `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`. Temporary Obsidian test fixtures were removed. No commit, push or tag had been made at the time of validation; check Git for current publication status.
+
+Limitations: manual verification in the user's Obsidian and a real pop-out remain pending. PDF++ 0.40.31 can alter encoded fragment values when stripping `height=`; this also affects native mouse previews. The size guard cannot guarantee no network request if a background sync replaces a PDF with a URL dummy between the check and PDF++'s asynchronous load. A late-arriving iframe remains bound to the original owner-window key listener after focus enters its document; the PDF viewer tested here is same-document, not an iframe.
+
+## Stage 6 complete; user decided Stage 7 scope (popover modes only)
+
+Stage 6 (2026-12-13): evidence gathered in a disposable, hidden-desktop Obsidian profile (temp `--user-data-dir`, temp vault, Playwright over loopback CDP; harness pattern from the HTML++ repo; probe script deleted afterwards, no repo changes). Synthetic 3-page PDF (`SYNTHETIC PAGE 1..3`, `pypdf`-verified), vault notes `Note.md` with `[[sample.pdf#page=2]]`, `[md pdf link](sample.pdf#page=2)`, `[[sample.pdf]]`, plus a `Second.md` control. Obsidian 1.15.1 (user's `obsidian-1.15.1.asar`). PDF++ **0.40.31** (official GitHub release assets `main.js`/`manifest.json`/`styles.css`, minAppVersion 1.5.8). Page Preview core plugin enabled. No commons, plugin, or vault source was touched; no commits.
+
+**Results (hover = mouse hover; source mode requires Ctrl, see below):**
+
+| Setup | Reading mode hover | Live Preview (source) hover |
+|---|---|---|
+| Stock Obsidian 1.15.1, no PDF++ | popover with embedded PDF; `#page=2` honored | plain hover: nothing; Ctrl+hover: same popover |
+| PDF++ 0.40.31, defaults (`hoverPDFLinkToOpen: false`) | popover, same viewer, page 2 | Ctrl+hover: popover; plain hover: nothing |
+| PDF++ with `hoverPDFLinkToOpen: true`, PDF **not** open elsewhere | popover (unchanged) | popover on Ctrl+hover (unchanged) |
+| PDF++ with `hoverPDFLinkToOpen: true`, PDF **already open in a tab** | hover activates the open PDF tab; **no popover** | Ctrl+hover activates the open PDF tab; **no popover** |
+
+PDF popover anatomy (both stock and PDF++, identical viewer): `.popover.hover-popover` → canvases + `.pdf-viewer-container` scroller (`overflow-y:auto`, `scrollHeight≈1730` vs `clientHeight≈398`, starts at `scrollTop=574` i.e. page 2, `scrollTop` is writable), `.pdf-page-input` shows `2`, three `.textLayer` divs with `tabindex="0"`, no iframe, no embed/webview. `.pdf-viewer-container` has no `tabindex` but is focusable via script (`activeElement` becomes it); `PageDown`/`ArrowDown` scroll it once focused (574→901→941 in both reading-mode stock test and source+Ctrl PDF++ test after Ctrl release). Markdown `[md link](file.pdf#page=2)` behaves identically to `[[...]]` wikilinks. Note link hover (control) shows a normal note popover; plain hover in source mode shows nothing even for notes (editor hover popovers need the modifier here).
+
+Key caveats and quirks observed:
+
+- In Live Preview, hover popovers (any link) only appear with **Ctrl held** (this Obsidian build); reading mode needs no modifier. Keyboard peek is Ctrl/Mod-based anyway, so the popover path is directly exercisable.
+- `hoverPDFLinkToOpen` ("Open PDF link instead of showing popover preview when target PDF is already opened", default false) is the "existing-tab-vs-popover" option. With it on and the target PDF already open, hovering the link switches to that tab and **no peek surface exists**; nothing is left for a pinned peek to scroll. It is *not* a context for navigation to override.
+- Popovers survive modifier release; `#page=N` is honored in every popover case; scrolling/paging inside the popover works after the container has focus. The scroller has no `tabindex` of its own — a keyboard-peek implementation must focus it (or a `textLayer`) explicitly.
+- Hidden-desktop + Playwright quirks: editor leaf can end up `display:none`/`0×0` after certain synthetic hover sequences (debugger-confirmed empty view); JS-resolved coordinates and `:visible` filtering were used to work around it. `iterateAllLeaves` did not list the PDF leaf while hidden; `getLeavesOfType("pdf")` did. These are test-harness artifacts, not app behavior.
+- Evidence is from a disposable profile with a synthetic PDF; no real vault data was used. No settings were changed beyond the PDF++ toggle above; stock runs used zero community plugins.
+
+**User verification (2026-12-13):** the user reports that in their setup PDF popovers appear only via Ctrl+mouse-hover from a note — there is no keyboard-only method, which is the exact gap Stage 7 fills. "Markdown -> PDF works; PDF -> note doesn't": (a) hovering a PDF link in a note opens the PDF popover, but (b) hovering a link inside the open PDF viewer (PDF -> note) shows no popover. Both confirmed; they are separate directions, and only Markdown -> PDF is in scope. The user also asked whether PDF is easier than HTML++ because Obsidian ships a PDF popover; answer and decision recorded in the Stage 7 user step. Test-harness note: in the disposable profile the stock/PDF++ viewer mounts Canvas + `.textLayer` (PDF.js renderer) and no iframe; the same viewer yields a `.pdf-viewer-container` scroller, so the surface is renderer-independent for peek purposes, but confirm in the user's vault before implementing (see Stage 7 `USER` line).
+
+**Go/no-go recommendation for Stage 7 (user decides):** POPOVER modes are candidates — stock popover and PDF++ default/popover mode behave identically and expose a focusable, keyboard-scrollable surface (stock reading mode, and Live Preview with Mod-hover, with or without PDF++). The PDF++ `hoverPDFLinkToOpen: true` case is **unsupported** when the target PDF is already open (hover = tab activation, no popover) and stays unsupported; it only produces a popover when the PDF is not yet open, which is the same as the default mode, so nothing extra is gained. Concretely: implement Stage 7 only against the popover surface (`.pdf-viewer-container` / generic scrollable fallback), do not special-case or suppress the tab-activation path.
+
 ## Current state — Stage 5 complete in Steady Links (disposable-Obsidian verified)
 
 Stage 5 (2026-12-13): Steady Links registers a Markdown-link peek provider. No commons source changes; commons is consumed as-is.
@@ -103,4 +140,4 @@ Stage 5 (2026-12-13): Steady Links registers a Markdown-link peek provider. No c
 
 ## Next stage
 
-Stage 6 is next: PDF/PDF++ capability evidence gate. Use `NEXT-SESSION.md` for the exact prompt.
+Stage 7 is implemented and disposable-profile verified; its real-app check remains open. Stage 8 is next: Watchword timestamp preview. Use `NEXT-SESSION.md` for the exact prompt.

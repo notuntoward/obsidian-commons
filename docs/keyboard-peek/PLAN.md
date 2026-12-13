@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin: Multi-Plugin Plan
 
-Status: Stage 5 (Steady Links Markdown provider) complete and verified in a disposable Obsidian profile 2026-12-13; on by default via the new `keyboardPeek` setting (user decision). Stage 6 is next.
+Status: Stage 7 native PDF previews are implemented; real-app verification remains pending. Stage 8 is next. Stage 10 evaluates and develops a unified HTML-style PDF preview after the existing stages.
 
 This initiative is separate from the main commons-adoption phases. It adds a reusable keyboard peek/pin/scroll service to commons, with independent providers in HTML++, Steady Links, and Watchword. One stage is completed per session.
 
@@ -19,7 +19,7 @@ This initiative is separate from the main commons-adoption phases. It adds a reu
 3. Releasing `Mod` closes an unpinned peek. `Mod+Enter` pins it and moves focus to its scroll surface. Pinning is restricted to an active keyboard peek.
 4. A pinned preview survives modifier release. Arrows, Page Up/Down, Home/End, Ctrl+N/P, Ctrl+V, Alt+V, and Alt+Shift+comma/period scroll the focused preview. Escape or Ctrl+G dismisses it and restores focus to the original editor without moving its caret.
 5. Pin and scroll shortcuts must not also run Obsidian commands or move the editor cursor. Suppress only the exact conflicting command/binding while needed; preserve unrelated user hotkeys and restore the original list when the session ends.
-6. Ordinary mouse hover, link clicks, editing, and non-preview hotkeys retain their existing behavior. `keepLinksSteady` controls link editing behavior only; it must not be silently toggled or used to disable keyboard preview.
+6. Ordinary mouse hover, link clicks, editing, and non-preview hotkeys retain their existing behavior through Stage 9. Stage 10 separately evaluates the explicitly proposed PDF-hover change. `keepLinksSteady` controls link editing behavior only; it must not be silently toggled or used to disable keyboard preview.
 
 ## Architecture invariants
 
@@ -151,7 +151,7 @@ For each stock Obsidian and PDF++ mode tested, determine the actual scroll surfa
 
 **End-of-stage user step:**
 
-- **Decision (go/no-go gate):** after the evidence record is written, the user confirms which PDF modes Stage 7 may implement. Recommended: only modes with a focusable popover surface. Modes that open an existing tab stay unsupported.
+- **Decision (DECIDED 2026-12-13): popover modes only.** Stage 7 may implement only the focusable popover surface: stock Obsidian popover and PDF++ popover/default, Markdown -> PDF direction. PDF++ `hoverPDFLinkToOpen` with the target PDF already open activates the tab and stays unsupported (no popover surface; do not hijack). PDF -> note (links inside the open PDF viewer) is out of scope. Recommended: only modes with a focusable popover surface. Modes that open an existing tab stay unsupported.
 - **Approval, only if blocked:** if PDF++ cannot be installed into the disposable profile from this environment, the user either supplies a copy of the same version or approves the download source. Nothing else in this stage needs approval.
 - **Suggested test:** in each PDF++ mode you use, hover a `[[file.pdf#page=N]]` link to a PDF you are willing to open for the test (no personal content is needed), then report whether the hover shows a popover or opens or activates a tab. This confirms the disposable-profile record against your own setup.
 
@@ -195,7 +195,7 @@ Run the focused combination matrix: each consumer alone, each pair, all three to
 - Run the commons and consumer production builds required by changed inputs, verify each runtime artifact, and run `release-check` before any source release.
 - Do not tag, flip `file:` dependencies, publish, or push as part of these stages unless the commons release gate is resolved and the user separately authorizes that publication.
 
-**User decision reminder (required at Stage 9 completion, before closing the initiative)**
+**User decision reminder (required at Stage 9 completion)**
 
 - Decide whether to suppress or filter third-party iframe/GTM/`about:srcdoc` console noise in HTML++ snapshot previews. Options recorded 2026-12-13: (a) leave content as is and rely on devtools filters (recommended); (b) strip `<script>` elements in the preview only; (c) strip `<iframe>` elements in the preview only (changes layout, because blocked frames reserve space); (d) strip at capture time (not recommended; alters saved HTML).
 - Before deciding, verify on a disposable profile that CSS animations in snapshots, HTML++ `element.animate` flashes (`html-view.ts`), and the find outline (`find-markers.ts`) still run, and that embedded-iframe layout is unchanged.
@@ -204,3 +204,17 @@ Run the focused combination matrix: each consumer alone, each pair, all three to
 
 - **Decision:** whether to release. Tagging, flipping `file:` dependencies, or publishing needs separate user authorization under the root release gate. This plan does not authorize any of them.
 - **Suggested test:** run the cross-plugin matrix once on your own vault setup, with all three providers enabled, one pop-out window, Emacs keys on, and both Source and Live Preview. Report any duplicate preview, any shortcut that stays broken after dismissal, or any preview still open after a reload.
+
+## Stage 10 — Unified HTML-style PDF previews
+
+After Stages 8 and 9 are complete, evaluate and develop option 3: an HTML-style PDF preview shared by mouse hover and keyboard activation. First inspect the existing HTML preview and native/PDF++ hover integration, then prototype the unified surface in a disposable profile with synthetic PDFs. Compare it with the native preview before deciding whether to replace the existing mouse-hover experience; do not silently change the default or PDF++ settings.
+
+Preserve linked page, text selection, annotation and rectangle behavior where supported, including the visible highlight; retain PDF navigation, scrolling, keyboard pin/dismiss/open controls, focus restoration, pop-out behavior, and ordinary link clicks. Account for PDF++ existing-tab mode, plugin absence, settings and version compatibility, unsupported targets, and safe fallback without duplicate previews, unintended tab activation, network requests or vault writes. Reuse existing HTML-preview and commons infrastructure where appropriate rather than copying it.
+
+**Tests and exit criteria**
+
+- Compare actual painted highlight regions and page/scroll state for mouse and keyboard previews using synthetic selection, annotation and rectangle links; verify preservation of existing native/PDF++ behavior and explicitly record unsupported cases.
+- Exercise stock Obsidian and PDF++ configurations, existing-tab mode, both triggers, main and pop-out windows, pin/dismiss/open, and coexistence with other providers in disposable profiles. Verify cleanup and side-effect boundaries.
+- Run the affected projects' configured checks, browser suites and impact-required consumer checks; build and verify affected runtime artifacts.
+
+**End-of-stage user step:** review the prototype against the existing PDF++ hover preview and decide whether the unified style should replace it. Keep the current native mouse and keyboard previews as the default until that decision; manually check the final appearance and interactions in the user's own setup.

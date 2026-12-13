@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin Checklist
 
-Plan status: Stage 5 complete in Steady Links (disposable-Obsidian verified 2026-12-13); Stage 6 is next. Complete one stage per session. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
+Plan status: Stage 7 implementation and disposable-profile checks completed 2026-12-13; the real-app manual check remains open. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
 
 ## Planning
 
@@ -49,17 +49,17 @@ Plan status: Stage 5 complete in Steady Links (disposable-Obsidian verified 2026
 
 ## Stage 6 — PDF/PDF++ evidence gate
 
-- [ ] Use disposable Obsidian profile and synthetic multi-page PDF.
-- [ ] Record versions/settings, hover popup vs existing-tab result, focus target, and scroll surface for stock Obsidian and available PDF++ modes.
-- [ ] Record go/no-go evidence and supported modes in the handoff; no code changes in this stage.
-- [ ] USER: confirm the go/no-go modes; supply PDF++ only if installation is blocked; run the PDF popover-versus-tab check (`PLAN.md` Stage 6).
+- [x] Use disposable Obsidian profile and synthetic multi-page PDF.
+- [x] Record versions/settings, hover popup vs existing-tab result, focus target, and scroll surface for stock Obsidian and available PDF++ modes.
+- [x] Record go/no-go evidence and supported modes in the handoff; no code changes in this stage.
+- [x] USER: DECIDED 2026-12-13 — popover modes only (stock popover, PDF++ popover/default; Markdown -> PDF direction). PDF++ open-in-existing-tab with the PDF already open is unsupported and must not be hijacked; PDF -> note (links inside the open PDF viewer) is out of scope. PDF++ was installed from the official GitHub release (0.40.31), so no copy was needed. User verification: Ctrl+hover in a note opens the PDF popover; no keyboard-only method exists today; PDF -> note hover shows no popover (confirmed, out of scope).
 
 ## Stage 7 — Conditional PDF/PDF++ provider
 
-- [ ] Implement only modes supported by Stage 6 evidence; otherwise record not applicable with rationale.
-- [ ] Add page-resolution, scroll, focus, dismissal, no-extra-tab, and provider-arbitration regressions.
-- [ ] Run Steady Links, commons, and impact-required consumer checks.
-- [ ] USER: confirm the supported-mode list if partial, then run the library test; or record "None: not applicable" (`PLAN.md` Stage 7).
+- [x] Implement supported native popover modes; decline PDF++ existing-tab redirect and ambiguous unsafe cases.
+- [x] Add focused provider and late-surface regressions; verify selection, early pin, scrolling, opening, existing-tab safety and rectangle preview in disposable Obsidian. Annotation rendering was observed, but unique focus/scroll remains unverified.
+- [x] Run Steady Links, commons, and impact-required HTML++ checks; verify both consumer artifacts.
+- [ ] USER: manual verification in the real Obsidian setup, including a real pop-out; renderer and actual loaded artifacts remain unverified.
 
 ## Stage 8 — Watchword timestamp provider
 
@@ -75,5 +75,12 @@ Plan status: Stage 5 complete in Steady Links (disposable-Obsidian verified 2026
 - [ ] Test unload/re-enable order, hotkey restoration, native behavior outside preview, and zero duplicate sessions.
 - [ ] Run impact-required consumer checks and required artifact verification.
 - [ ] Run release-check if release is planned; do not tag or flip dependencies without the release gate and separate authorization.
-- [ ] **USER DECISION REMINDER:** decide the snapshot-preview console-noise policy (iframe/script/`about:srcdoc` messages). Options and verification steps are in `PLAN.md` under Stage 9. Do not close the initiative without this decision recorded here.
+- [ ] **USER DECISION REMINDER:** decide the snapshot-preview console-noise policy (iframe/script/`about:srcdoc` messages). Options and verification steps are in `PLAN.md` under Stage 9. Record the decision before completing Stage 9.
 - [ ] USER: release decision (separate authorization only) and the cross-plugin matrix on your own vault (`PLAN.md` Stage 9).
+
+## Stage 10 — Unified HTML-style PDF previews
+
+- [ ] After Stages 8 and 9, evaluate native/PDF++ hover and prototype a shared HTML-style PDF preview for mouse and keyboard.
+- [ ] Preserve supported page, selection, annotation and rectangle highlights, navigation, focus and existing PDF++ behavior; document unsupported modes and safe fallbacks.
+- [ ] Verify real painted highlights and interaction parity in disposable profiles, including stock/PDF++, existing-tab mode and pop-outs; run affected checks, browser suites and artifact verification.
+- [ ] USER: compare the prototype with native PDF++ hover and decide whether to replace the current default; manually verify the chosen experience in the real app.

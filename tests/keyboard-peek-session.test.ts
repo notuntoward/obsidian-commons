@@ -279,6 +279,133 @@ describe('hover-popover preview session', () => {
         expect(popover.hide).toHaveBeenCalledTimes(1);
     });
 
+    it('late scroller receives PageUp without moving focus', () => {
+        popover.root.replaceChildren();
+        const s = open();
+        expect(s.pin()).toBe(true);
+        expect(document.activeElement).toBe(popover.root);
+        const late = scrollable(document, 2400, 400);
+        late.scrollTop = 590;
+        popover.root.appendChild(late);
+
+        const page = press(popover.root, 'PageUp', {}, 'PageUp');
+        expect(late.scrollTop).toBe(230);
+        expect(page.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(popover.root);
+        expect(s.pinned).toBe(true);
+        late.scrollTop = 1000;
+        press(popover.root, 'PageUp', {}, 'PageUp');
+        expect(late.scrollTop).toBe(640);
+
+        const button = document.createElement('button');
+        popover.root.appendChild(button);
+        button.focus();
+        expect(press(button, 'Tab', {}, 'Tab').defaultPrevented).toBe(false);
+        expect(document.activeElement).toBe(button);
+        expect(s.closed).toBe(false);
+        press(button, 'Escape', {}, 'Escape');
+        expect(s.closed).toBe(true);
+        expect(document.activeElement).toBe(origin);
+        expect(origin.selectionStart).toBe(3);
+        expect(origin.selectionEnd).toBe(7);
+        expect(popover.root.hasAttribute('tabindex')).toBe(false);
+    });
+
+    it('late-growing scroller receives PageUp', () => {
+        const late = scrollable(document, 400, 400);
+        popover.root.replaceChildren(late);
+        const s = open();
+        expect(s.pin()).toBe(true);
+        expect(document.activeElement).toBe(popover.root);
+        Object.defineProperty(late, 'scrollHeight', { value: 2400, configurable: true });
+        late.scrollTop = 590;
+
+        press(popover.root, 'PageUp', {}, 'PageUp');
+        expect(late.scrollTop).toBe(230);
+        expect(document.activeElement).toBe(popover.root);
+        expect(s.pinned).toBe(true);
+    });
+
+    it('replacement late scroller receives PageUp and focus can leave', () => {
+        popover.root.replaceChildren();
+        const s = open();
+        expect(s.pin()).toBe(true);
+        const first = scrollable(document, 2400, 400);
+        first.scrollTop = 590;
+        popover.root.appendChild(first);
+        press(popover.root, 'PageUp', {}, 'PageUp');
+        first.remove();
+        const replacement = scrollable(document, 2400, 400);
+        replacement.scrollTop = 900;
+        popover.root.appendChild(replacement);
+
+        press(popover.root, 'PageUp', {}, 'PageUp');
+        expect(replacement.scrollTop).toBe(540);
+        expect(first.scrollTop).toBe(230);
+        expect(document.activeElement).toBe(popover.root);
+        const other = document.createElement('input');
+        document.body.appendChild(other);
+        other.focus();
+        expect(s.closed).toBe(true);
+        expect(document.activeElement).toBe(other);
+        other.remove();
+    });
+
+    it('late iframe receives PageUp while root retains focus', () => {
+        popover.root.replaceChildren();
+        const s = open();
+        expect(s.pin()).toBe(true);
+        const iframe = document.createElement('iframe');
+        popover.root.appendChild(iframe);
+        const idoc = iframe.contentDocument!;
+        const iwin = iframe.contentWindow!;
+        const root = idoc.documentElement;
+        let top = 590;
+        Object.defineProperty(iwin, 'innerHeight', { value: 400, configurable: true });
+        Object.defineProperty(root, 'scrollHeight', { value: 2400, configurable: true });
+        Object.defineProperty(root, 'scrollTop', {
+            configurable: true,
+            get: () => top,
+            set: (value: number) => { top = value; },
+        });
+
+        press(popover.root, 'PageUp', {}, 'PageUp');
+        expect(top).toBe(230);
+        expect(document.activeElement).toBe(popover.root);
+        expect(s.pinned).toBe(true);
+    });
+
+    it('late scroller in another window receives PageUp', () => {
+        const frame = document.createElement('iframe');
+        document.body.appendChild(frame);
+        const doc = frame.contentDocument!;
+        const win = frame.contentWindow!;
+        const otherOrigin = doc.createElement('textarea');
+        const root = doc.createElement('div');
+        doc.body.append(otherOrigin, root);
+        otherOrigin.focus();
+        const handle: HoverPopoverHandle = {
+            getElement: () => (root.isConnected ? root : null),
+            hide: () => root.remove(),
+        };
+        try {
+            const s = open(handle, { owner: win, origin: otherOrigin });
+            expect(s.pin()).toBe(true);
+            const late = scrollable(doc, 2400, 400);
+            late.scrollTop = 590;
+            root.appendChild(late);
+            press(root, 'PageUp', {}, 'PageUp');
+            expect(late.scrollTop).toBe(230);
+            expect(doc.activeElement).toBe(root);
+            press(root, 'Escape', {}, 'Escape');
+            expect(s.closed).toBe(true);
+            expect(doc.activeElement).toBe(otherOrigin);
+        } finally {
+            session?.close();
+            frame.remove();
+        }
+    });
+
     it('closes and hides when the origin view stops being the active tab', () => {
         const leaf = document.createElement('div');
         leaf.className = 'workspace-leaf mod-active';
