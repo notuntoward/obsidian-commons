@@ -92,11 +92,11 @@ Do not implement PDF-specific surfaces here; Stage 6 must first establish whethe
 
 **End-of-stage user step:**
 
-- **Decision (open; default applied):** what happens when focus leaves a pinned preview.
+- **Decision (decided: A, approved by the user 2026-12-13):** what happens when focus leaves a pinned preview.
   - **A (built; the default):** the preview closes, its suppressed bindings return, and focus stays where the user put it. A pinned preview never outlives its focus, so no shortcut stays hidden while the screen shows nothing pinned.
   - **B (not built):** the preview stays pinned while focus is in the note. Bindings on the scroll keys stay hidden until Escape or Ctrl+G, and the preview has no focus. Choosing B also requires a visible unfocused state, so it needs a design choice first.
 
-  Stage 4 proceeds with A unless the user chooses B. This item stays open on the `USER` line until answered.
+  Decided: Stage 4 proceeds with A. Option B is not planned unless the user reopens it.
 - **Suggested test:** none. No consumer uses the session until Stage 4, so there is nothing in a real vault to check yet.
 
 ## Stage 4 — HTML++ provider migration

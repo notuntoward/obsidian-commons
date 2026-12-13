@@ -45,7 +45,7 @@
 ## Open user decision (carry to final stage)
 
 - Snapshot-preview console noise (blocked GTM iframe, sandboxed `about:srcdoc` script blocks) is expected and harmless. The user will decide the policy when the last stage completes. Options and the animation/layout checks needed first are in `PLAN.md` Stage 9 and `CHECKLIST.md`.
-- Focus loss while a preview is pinned (Stage 3, open, default applied): option A is built (the preview closes, suppressed bindings return, focus stays where the user put it); option B (stay pinned while focus is in the note) is not built. Stage 4 uses A unless the user chooses B. Recorded on the Stage 3 `USER` line in `CHECKLIST.md`.
+- Focus loss while a preview is pinned (Stage 3): decided option A, approved by the user on 2026-12-13. A is built: the preview closes, suppressed bindings return, and focus stays where the user put it. Option B is not built and is not planned unless the user reopens it. Recorded on the Stage 3 `USER` line in `CHECKLIST.md`.
 
 ## Next stage
 

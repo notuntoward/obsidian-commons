@@ -29,7 +29,7 @@ Plan status: Stage 3 complete in commons (host verification pending in Stage 4);
 - [x] Add generic iframe and Markdown scroll surfaces; route native and Emacs-style keys.
 - [x] Add focused DOM/session tests and plugin-class guardrail.
 - [x] Run commons check; defer host iframe proof to Stage 4 integration tests.
-- [ ] USER: decide focus-loss behavior for pinned previews (A built and default; B open). See `PLAN.md` Stage 3.
+- [x] USER: focus-loss behavior for pinned previews decided: option A (approved by the user 2026-12-13). See `PLAN.md` Stage 3.
 
 ## Stage 4 — HTML++ provider migration
 

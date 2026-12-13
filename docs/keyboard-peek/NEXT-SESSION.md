@@ -23,7 +23,7 @@
 - Stages 1 to 3 are complete in commons and pushed to `origin/commons-adoption`. Stage 3 is `bf98f8e`.
 - Commons provides the engine, the hover-popover session adapter, and scroll routing. All of it is verified with jsdom only.
 - HTML++ still runs its local peek engine. Stage 4 replaces it.
-- Open USER decision (Stage 3): what happens when focus leaves a pinned preview. A is built and is the default; Stage 4 proceeds with A unless the user chooses B. See `PLAN.md` Stage 3.
+- Decided (Stage 3): focus loss closes a pinned preview (option A), approved by the user on 2026-12-13. See `PLAN.md` Stage 3.
 
 ## First action
 
