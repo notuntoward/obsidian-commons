@@ -30,6 +30,8 @@ export type * from './types';
 export * from './keys';
 export * from './surface';
 export * from './session';
+export * from './header';
+export * from './native-hover';
 
 
 export const DEFAULT_KEYBOARD_PEEK_DELAY_MS = 400;

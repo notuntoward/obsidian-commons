@@ -896,6 +896,8 @@ export class MockAbstractInputSuggest<T> {
 export class MockFuzzySuggestModal<T> extends MockSuggestModal<T> {}
 
 // Export aliases so that `import { Plugin, Modal, ... } from 'obsidian'` works.
+export class MarkdownView {}
+
 export const Platform = {
     isDesktop: true,
     isMobile: false,

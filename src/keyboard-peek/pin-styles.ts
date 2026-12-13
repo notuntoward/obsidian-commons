@@ -8,11 +8,11 @@ export function installPeekPinStyles(doc: Document): void {
     const style = doc.createElement('style');
     style.setAttribute(STYLE_ATTRIBUTE, '');
     style.textContent = `
-.hover-popover.commons-peek-pinned {
-  border-color: var(--background-modifier-border-focus);
+.commons-peek-pinned {
+  border-color: var(--background-modifier-border-focus) !important;
   box-shadow:
     0 0 0 2px var(--background-modifier-border-focus),
-    var(--shadow-s);
+    var(--shadow-s) !important;
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
@@ -44,10 +44,29 @@ export function installPeekPinStyles(doc: Document): void {
 }
 
 .commons-peek-hint-inline {
-  margin-right: 6px;
+  margin-left: auto;
 }
 
-.hover-popover.commons-peek-pinned > .commons-peek-hint {
+.commons-peek-header {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2, 8px);
+  flex: none;
+  padding: var(--size-4-1, 4px) var(--size-4-2, 8px);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.commons-peek-header-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-ui-small, 12px);
+  color: var(--text-muted);
+}
+
+.commons-peek-pinned > .commons-peek-hint {
   position: absolute;
   top: 6px;
   right: 8px;
