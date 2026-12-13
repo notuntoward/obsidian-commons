@@ -127,7 +127,7 @@ function isScrollable(win: Window, el: Element): boolean {
     return overflow === 'auto' || overflow === 'scroll';
 }
 
-function genericSurface(popover: HTMLElement): PreviewSurface | null {
+function genericSurface(popover: HTMLElement): PreviewSurface {
     for (const frame of popover.querySelectorAll('iframe')) {
         const surface = iframeSurface(frame);
         if (surface) return surface;
@@ -137,15 +137,18 @@ function genericSurface(popover: HTMLElement): PreviewSurface | null {
     for (const el of candidates) {
         if (isScrollable(realm, el)) return elementSurface(el);
     }
-    return null;
+    // Short previews cannot scroll, but pinning must still engage: focus the
+    // popover itself so scroll keys are consumed and Escape dismisses.
+    return elementSurface(popover);
 }
 
 /**
  * Finds the scroll surface for a popover without relying on consumer CSS
  * classes. A consumer locator is tried first. Its result must sit inside the
  * popover (ownership), and when it returns nothing, generic discovery runs.
- * Same-origin iframes are preferred over scrollable elements. Returns null when
- * no usable surface exists or when the locator throws.
+ * Same-origin iframes are preferred over scrollable elements; when nothing can
+ * scroll, the popover itself becomes the surface so pinning still works.
+ * Returns null only when there is no popover or the locator throws.
  */
 export function findScrollSurface(
     popover: HTMLElement | null | undefined,

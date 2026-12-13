@@ -1,34 +1,34 @@
-# Next Session: Stage 4 — HTML++ provider migration
+# Next Session: Stage 5 — Steady Links Markdown provider
 
 ## Where to start
 
-- Stage 4 changes HTML++, which is a sibling checkout: `C:\Users\scott\repos\obsidian-html-plus-plus` (inventory path `../obsidian-html-plus-plus`, branch `commons-adoption`). Read and edit its files through the shell, not the workspace file tools, per the global sibling-repository rule.
-- Commons changes for Stage 4 are not expected. If the HTML++ work exposes a commons gap, stop and report it before changing commons.
-- Start with `git status` and `git log --oneline -3` in both checkouts. Commons is on `commons-adoption`. Stage 1 is `0ca8f13`, Stage 2 is `a6f647c`, Stage 3 is `bf98f8e`, and a docs-only plan commit follows Stage 3.
+- Stage 5 changes Steady Links, a sibling checkout: `C:\Users\scott\repos\obsidian-steady-links` (inventory path `../obsidian-steady-links`, branch `commons-adoption` — verify with `git branch --show-current`). Read and edit its files through the shell, not the workspace file tools, per the global sibling-repository rule.
+- Commons changes for Stage 5 are not expected. If the Steady Links work exposes a commons gap, stop and report it before changing commons.
+- HTML++ Stage 4 work is complete but **uncommitted** in `C:\Users\scott\repos\obsidian-html-plus-plus` (src/main.ts, src/view/keyboard-preview.ts, tsconfig.json, tests/obsidian-app/keyboard-preview-pin.spec.ts). Do not commit or alter it unless the user asks; Stage 5 does not depend on it, but the Markdown provider arbitration test (HTML++ fallback vs Steady Links) does exercise it, so leave the checkout alone.
+- Start with `git status` and `git log --oneline -3` in both checkouts. Commons and HTML++ are on `commons-adoption`.
 
 ## Read first
 
-1. `AGENTS.md` (commons) and the HTML++ `AGENTS.md` in its checkout
+1. `AGENTS.md` (commons) and the Steady Links `AGENTS.md` in its checkout
 2. `docs/HANDOFF.md`
 3. `docs/CHECKLIST.md`
-4. `docs/PLAN.md`, Stage 4 and shared architecture invariants
-5. `docs/keyboard-peek/PLAN.md`, Stage 4 only, and its "End-of-stage user step" rule in "Tracking and end-of-stage rules"
+4. `docs/PLAN.md`, Stage 5 and the shared architecture invariants
+5. `docs/keyboard-peek/PLAN.md`, Stage 5 only, and the "Tracking and end-of-stage rules" section
 6. `docs/keyboard-peek/CHECKLIST.md`
-7. `docs/keyboard-peek/HANDOFF.md`, especially "Stage 3" and "Not verified"
-8. `src/keyboard-peek/` (commons, Stages 2 and 3): `registerKeyboardPeekProvider`, `createHoverPopoverSession`, `findScrollSurface`, `scrollActionFor`
-9. HTML++ `src/view/keyboard-preview.ts` (local peek engine) and its `hover-link` renderer
+7. `docs/keyboard-peek/HANDOFF.md`, especially the Stage 4 entry
+8. HTML++ `src/view/keyboard-preview.ts` (HTML++'s Markdown fallback provider, priority 10) as the reference consumer of `commons/keyboard-peek`
+9. Steady Links link handling (link detection, `keepLinksSteady`, Source and Live Preview handling); find its link-opening entry points first
 
 ## Current state
 
-- Stages 1 to 3 are complete in commons and pushed to `origin/commons-adoption`. Stage 3 is `bf98f8e`.
-- Commons provides the engine, the hover-popover session adapter, and scroll routing. All of it is verified with jsdom only.
-- HTML++ still runs its local peek engine. Stage 4 replaces it.
-- Decided (Stage 3): focus loss closes a pinned preview (option A), approved by the user on 2026-12-13. See `PLAN.md` Stage 3.
+- Stage 4 (HTML++ provider migration) is complete and host-verified on 2026-12-13. HTML++ registers a `-10` HTML-annotation provider and a `10` Markdown fallback; both open peeks through `commons/keyboard-peek` sessions over the existing `hover-link` renderer.
+- HTML++'s Markdown fallback must remain usable when Steady Links is not installed. When Steady Links is loaded, its provider must claim Markdown links first (give it priority below 10, e.g. 0).
+- Stage 4 uncommitted in HTML++; do not commit unless the user asks.
 
 ## First action
 
-Re-read the Stage 4 exit criteria in `docs/keyboard-peek/PLAN.md`. Run `node scripts/inventory.mjs impact` in commons and in HTML++ before any source edit. Verify each open item in the Stage 3 "Not verified" list against a disposable Obsidian profile with synthetic data, and write failing HTML++ tests before changing source.
+Re-read the Stage 5 exit criteria in `docs/keyboard-peek/PLAN.md`. Run `node ../obsidian-commons/scripts/inventory.mjs impact` in the Steady Links checkout before any source edit. Write failing unit tests for cursor/link detection before changing source, then implement the provider.
 
 ## Exact starting prompt
 
-Implement Stage 4 of `docs/keyboard-peek/PLAN.md` only, reading `C:\Users\scott\repos\obsidian-commons\docs\keyboard-peek\NEXT-SESSION.md` first. Work in the HTML++ checkout at `C:\Users\scott\repos\obsidian-html-plus-plus` on `commons-adoption`, and use commons only as the consumed library. Replace HTML++'s local keyboard state machine, pin state, and scroll routing with the commons engine and session. Register a high-priority provider for HTML annotation links that reuses HTML++'s existing `hover-link` renderer, and keep a lower-priority Markdown-link fallback for standalone compatibility. Use a disposable Obsidian profile and synthetic data only. Verify with HTML++ `npm run build`, `npm run test:browser`, and the focused `playwright.obsidian.config.ts` tests; verify the built root `main.js` fingerprint; run the checks selected by `node scripts/inventory.mjs impact`. Change commons behavior only if a real-Obsidian observation contradicts Stage 3, and record any change. Do not commit, push, or tag unless I ask. Report each "Not verified" item in the commons Stage 3 handoff as verified or still open. End with the Stage 4 end-of-stage user step from `PLAN.md`: the suggested manual test on my HTML++ setup. Leave Stage 5 untouched.
+Implement Stage 5 of `docs/keyboard-peek/PLAN.md` only, reading `C:\Users\scott\repos\obsidian-commons\docs\keyboard-peek\NEXT-SESSION.md` first. Work in the Steady Links checkout at `C:\Users\scott\repos\obsidian-steady-links` on `commons-adoption`, and use commons only as the consumed library. Register an independent Markdown-link provider (wikilinks and Markdown file links, including heading and block subpaths, Source and Live Preview) with priority below HTML++'s Markdown fallback (priority 10) so Steady Links owns Markdown links when both plugins are installed. Keep the provider independent of `keepLinksSteady`; that setting must not be changed and must not gate previews. Exclude embeds and external URLs. Do not claim PDF support. Write failing unit tests first (link detection, alias/heading/block forms, exclusion rules), then implement. Verify with Steady Links' configured check/unit/browser suites, run `node ../obsidian-commons/scripts/inventory.mjs impact` and its required checks, and verify any runtime bundle per the Steady Links AGENTS.md. Use a disposable Obsidian profile with synthetic notes only; test Steady Links alone with Keep Links Steady on and off in Source and Live Preview, and together with HTML++ to confirm exactly one preview opens per target. Do not change commons. Do not commit, push, or tag unless I ask. Record the Stage 3 focus-loss decision as still in effect (option A). End with the Stage 5 end-of-stage user step from `PLAN.md`: the decision on whether the keyboard preview is on by default, and the suggested manual test on my Steady Links setup. Leave Stage 6 untouched.

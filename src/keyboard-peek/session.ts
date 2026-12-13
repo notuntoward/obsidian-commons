@@ -1,4 +1,4 @@
-import type { App } from 'obsidian';
+import { setIcon, type App, type EventRef } from 'obsidian';
 import {
     isModEnterBinding,
     registerHotkeyPolicy,
@@ -6,6 +6,7 @@ import {
     type HotkeyPolicyRegistration,
 } from '../keyboard';
 import { bindingUsesScrollChord, scrollActionFor } from './keys';
+import { installPeekPinStyles } from './pin-styles';
 import { findScrollSurface, type PreviewSurface, type ScrollSurfaceLocator } from './surface';
 import type { KeyboardPeekSession } from './types';
 
@@ -29,6 +30,19 @@ export interface PreviewSessionOptions {
     surface?: ScrollSurfaceLocator;
     /** Element that regains focus on dismissal. Defaults to the owner's active element when the session is created. */
     origin?: Element | null;
+    /**
+     * Optional consumer hook to host the pin hint inside the popover chrome (for
+     * example, a header bar). Return null to fall back to absolute positioning on
+     * the popover root.
+     */
+    hintHost?: (popover: HTMLElement) => PeekHintHost | null;
+}
+
+export interface PeekHintHost {
+    /** Element the hint is inserted into (e.g. a consumer header bar). */
+    parent: Element;
+    /** When set, the hint is inserted before this child of `parent`; otherwise appended. */
+    before?: Element | null;
 }
 
 /**
@@ -68,17 +82,33 @@ function isFocusable(node: Element | null): node is HTMLElement {
  * while pinned. Each suppression is exact; other bindings are untouched.
  */
 export function createHoverPopoverSession(options: PreviewSessionOptions): PreviewSession {
-    const { app, owner, popover, surface: locator } = options;
+    const { app, owner, popover, surface: locator, hintHost } = options;
     const origin: Element | null = options.origin !== undefined ? options.origin : owner.document.activeElement;
     let closed = false;
     let pinned = false;
     let surface: PreviewSurface | null = null;
     let releases: Array<() => void> = [];
     let undoFocus: (() => void) | null = null;
+    let pinnedRoot: HTMLElement | null = null;
+    let pinHint: HTMLElement | null = null;
 
     const policy: HotkeyPolicyRegistration = registerHotkeyPolicy(app, {
         suppress: (binding: HotkeyBinding) => suppresses(binding),
     });
+
+    // The popover is kept focused while peeking/pinned, which opts it out of
+    // Obsidian's own hide-on-view-switch. Close it ourselves when the origin
+    // view stops being the active tab, so it never floats over other notes.
+    let leafRef: EventRef | null = null;
+    try {
+        leafRef = app.workspace.on('active-leaf-change', () => {
+            if (closed) return;
+            const leaf = origin?.closest('.workspace-leaf');
+            if (!leaf || !leaf.classList.contains('mod-active')) shutdown(false);
+        });
+    } catch (error) {
+        console.error('commons/keyboard-peek: subscribing to active-leaf-change failed', error);
+    }
 
     function suppresses(binding: HotkeyBinding): boolean {
         if (closed) return false;
@@ -108,6 +138,43 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         });
     }
 
+    function showPinHint(popoverEl: HTMLElement): void {
+        installPeekPinStyles(popoverEl.ownerDocument);
+        popoverEl.classList.add('commons-peek-pinned');
+        const doc = popoverEl.ownerDocument;
+        const hint = doc.createElement('span');
+        hint.className = 'commons-peek-hint';
+        hint.setAttribute('aria-hidden', 'true');
+        const icon = doc.createElement('span');
+        icon.className = 'commons-peek-hint-icon';
+        setIcon(icon, 'arrow-up-down');
+        hint.append(icon, doc.createTextNode('Esc'));
+        let host: PeekHintHost | null = null;
+        if (hintHost) {
+            try {
+                host = hintHost(popoverEl);
+            } catch (error) {
+                console.error('commons/keyboard-peek: hint host locator threw', error);
+                host = null;
+            }
+        }
+        if (host && popoverEl.contains(host.parent) && (host.before == null || host.before.parentElement === host.parent)) {
+            hint.classList.add('commons-peek-hint-inline');
+            host.parent.insertBefore(hint, host.before ?? null);
+        } else {
+            popoverEl.appendChild(hint);
+        }
+        pinnedRoot = popoverEl;
+        pinHint = hint;
+    }
+
+    function clearPinHint(): void {
+        pinHint?.remove();
+        pinHint = null;
+        pinnedRoot?.classList.remove('commons-peek-pinned');
+        pinnedRoot = null;
+    }
+
     function handleKey(target: PreviewSurface, event: KeyboardEvent): void {
         if (!pinned || closed) return;
         const action = scrollActionFor(event);
@@ -134,6 +201,15 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         closed = true;
         pinned = false;
         surface = null;
+        clearPinHint();
+        if (leafRef) {
+            try {
+                app.workspace.offref(leafRef);
+            } catch (error) {
+                console.error('commons/keyboard-peek: unsubscribing from active-leaf-change failed', error);
+            }
+            leafRef = null;
+        }
         for (const release of releases.splice(0)) safely('listener release failed', release);
         const undo = undoFocus;
         undoFocus = null;
@@ -146,7 +222,8 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
     function pin(): boolean {
         if (closed) return false;
         if (pinned) return true;
-        const found = findScrollSurface(popover.getElement(), locator);
+        const popoverEl = popover.getElement();
+        const found = findScrollSurface(popoverEl, locator);
         if (!found || !found.isAlive()) return false;
         surface = found;
         bind(found);
@@ -159,6 +236,7 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
             return false;
         }
         pinned = true;
+        if (popoverEl) showPinHint(popoverEl);
         policy.refresh();
         return true;
     }

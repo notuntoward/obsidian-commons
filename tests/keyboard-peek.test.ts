@@ -363,6 +363,23 @@ describe('keyboard-peek', () => {
             expect(p.sessions[0].close).toHaveBeenCalledTimes(1);
         });
 
+        it('swallows Mod+Enter while a session is open so the editor never sees it', () => {
+            const p = makeProvider();
+            track(registerKeyboardPeekProvider(app, p.provider));
+            keydown(document, 'Control');
+            vi.advanceTimersByTime(DEFAULT_KEYBOARD_PEEK_DELAY_MS + 1);
+            const event = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true });
+            document.dispatchEvent(event);
+            expect(p.sessions[0].pin).toHaveBeenCalledTimes(1);
+            expect(event.defaultPrevented).toBe(true);
+        });
+
+        it('leaves Mod+Enter untouched when no session is active', () => {
+            const event = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true });
+            document.dispatchEvent(event);
+            expect(event.defaultPrevented).toBe(false);
+        });
+
         it('pins the session on Mod+Enter and survives Mod release', () => {
             const p = makeProvider();
             track(registerKeyboardPeekProvider(app, p.provider));
@@ -400,11 +417,23 @@ describe('keyboard-peek', () => {
             expect(session?.close).toHaveBeenCalledTimes(1);
         });
 
-        it('treats Mod+Enter during the pending hold as a chord that cancels it', () => {
+        it('opens the peek immediately and swallows Mod+Enter during the pending hold', () => {
             const p = makeProvider();
             track(registerKeyboardPeekProvider(app, p.provider));
             keydown(document, 'Control');
-            keydown(document, 'Enter', { ctrlKey: true });
+            const event = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true });
+            document.dispatchEvent(event);
+            expect(p.open).toHaveBeenCalledTimes(1);
+            expect(event.defaultPrevented).toBe(true);
+            vi.advanceTimersByTime(DEFAULT_KEYBOARD_PEEK_DELAY_MS + 1);
+            expect(p.open).toHaveBeenCalledTimes(1);
+        });
+
+        it('cancels a pending hold when the workspace layout changes', () => {
+            const p = makeProvider();
+            track(registerKeyboardPeekProvider(app, p.provider));
+            keydown(document, 'Control');
+            (app.workspace as unknown as { trigger(name: string): void }).trigger('layout-change');
             vi.advanceTimersByTime(DEFAULT_KEYBOARD_PEEK_DELAY_MS + 1);
             expect(p.open).not.toHaveBeenCalled();
         });

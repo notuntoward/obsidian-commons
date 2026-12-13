@@ -47,6 +47,8 @@ interface PendingCandidate {
     target: KeyboardPeekTarget;
     window: Window;
     cancel: CancelTimer;
+    /** Workspace layout subscription: a leaf opened during the hold cancels the peek. */
+    releaseLayout: () => void;
 }
 
 interface ActiveSession {
@@ -140,11 +142,20 @@ function findCandidate(registry: SharedRegistry, context: KeyboardPeekContext): 
     return null;
 }
 
+function stopPending(registry: SharedRegistry, pending: PendingCandidate): void {
+    if (registry.pending === pending) registry.pending = null;
+    pending.cancel();
+    try {
+        pending.releaseLayout();
+    } catch (error) {
+        console.error('commons/keyboard-peek: releasing layout subscription failed', error);
+    }
+}
+
 function cancelPending(registry: SharedRegistry): void {
     const pending = registry.pending;
     if (!pending) return;
-    registry.pending = null;
-    pending.cancel();
+    stopPending(registry, pending);
 }
 
 function closeActive(registry: SharedRegistry): void {
@@ -162,6 +173,11 @@ function closeActive(registry: SharedRegistry): void {
 function triggerPeek(registry: SharedRegistry, app: App, win: Window, pending: PendingCandidate): void {
     if (registry.pending !== pending) return;
     registry.pending = null;
+    try {
+        pending.releaseLayout();
+    } catch (error) {
+        console.error('commons/keyboard-peek: releasing layout subscription failed', error);
+    }
     const context: KeyboardPeekContext = { app, window: win };
     const candidate = findCandidate(registry, context);
     if (!candidate || candidate.entry.id !== pending.providerId) return;
@@ -209,16 +225,41 @@ function onKeyDown(registry: SharedRegistry, app: App, win: Window, event: Keybo
             target,
             window: win,
             cancel: () => undefined,
+            releaseLayout: () => undefined,
         };
         pending.cancel = setTimeoutIn(win, () => triggerPeek(registry, app, win, pending), candidate.entry.delayMs);
+        try {
+            const ref = app.workspace.on('layout-change', () => {
+                if (registry.pending === pending) cancelPending(registry);
+            });
+            pending.releaseLayout = () => app.workspace.offref(ref);
+        } catch (error) {
+            console.error('commons/keyboard-peek: subscribing to layout-change failed', error);
+        }
         registry.pending = pending;
         return;
     }
-    if (isModEnter(event) && registry.active) {
-        pinActive(registry);
+    if (isModEnter(event) && (registry.active || registry.pending)) {
+        if (registry.active) {
+            pinActive(registry);
+        } else if (registry.pending) {
+            // Fast Mod+Enter before the hold delay: open the peek now instead of
+            // letting the editor or a hotkey act, so the gesture has one outcome.
+            openPendingNow(registry, app, win, registry.pending);
+        }
+        // The peek owns the pin chord: swallow it so the editor never falls
+        // through to its own Ctrl+Enter behavior.
+        event.preventDefault();
+        event.stopImmediatePropagation();
         return;
     }
     cancelPending(registry);
+}
+
+function openPendingNow(registry: SharedRegistry, app: App, win: Window, pending: PendingCandidate): void {
+    if (registry.pending !== pending) return;
+    pending.cancel();
+    triggerPeek(registry, app, win, pending);
 }
 
 function pinActive(registry: SharedRegistry): void {
@@ -245,19 +286,21 @@ function onKeyUp(registry: SharedRegistry, event: KeyboardEvent): void {
 }
 
 function attachWindow(registry: SharedRegistry, app: App, win: Window): () => void {
-    const doc = win.document;
     const keydown = (event: Event) => onKeyDown(registry, app, win, event as KeyboardEvent);
     const keyup = (event: Event) => onKeyUp(registry, event as KeyboardEvent);
     const press = () => cancelPending(registry);
     const blur = () => cancelPending(registry);
-    doc.addEventListener('keydown', keydown);
-    doc.addEventListener('keyup', keyup);
-    doc.addEventListener('mousedown', press);
+    // Capture phase on the document: the pin chord must run before editor and
+    // hotkey handlers, mirroring the consumer-owned listeners this replaced.
+    const doc = win.document;
+    doc.addEventListener('keydown', keydown, true);
+    doc.addEventListener('keyup', keyup, true);
+    doc.addEventListener('mousedown', press, true);
     win.addEventListener('blur', blur);
     return () => {
-        doc.removeEventListener('keydown', keydown);
-        doc.removeEventListener('keyup', keyup);
-        doc.removeEventListener('mousedown', press);
+        doc.removeEventListener('keydown', keydown, true);
+        doc.removeEventListener('keyup', keyup, true);
+        doc.removeEventListener('mousedown', press, true);
         win.removeEventListener('blur', blur);
         if (registry.pending?.window === win) cancelPending(registry);
         if (registry.active?.window === win) closeActive(registry);

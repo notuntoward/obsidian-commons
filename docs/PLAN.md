@@ -162,6 +162,7 @@ tell the user. Never leave the docs describing a workflow nobody follows.
 
 - 2026-11-22: Split Watchword (video/transcript UI) from Saver using the plugin template, with a private repository and `main` baseline plus `commons-adoption`. Preserve serialized panes and note formats, import preferences explicitly, and use public workspace events for cross-bundle transcript overwrite approvals and note-open folding. Shared-format tests now live with commons.
 
+- 2026-12-13: Validation budget for staged keyboard-peek fixes (D15): run commons' own `npm run check` and the affected consumer's own check/tests, but do not run the long inventory-wide consumer sweep. Ask the user to approve the full inventory run before starting it. This keeps iterative real-device fixes fast; the inventory sweep remains the end-of-stage gate.
 - 2026-11-22: D14. Moved Saver's YouTube URL/time helpers, caption download/formatting, stored-transcript parsing, sentence, paragraph, language, timing-storage and alignment helpers to `commons/youtube`, and the literature-note finder (plus `litNotePath`) to `commons/litnote`. The word-timing hash is now a pure-JS SHA-256 (verified against Node `crypto`) so the module passes the community review gate and bundles without Node built-ins. `stopword` is a commons dependency. The guardrail's private `.children` pattern now allows public `TFolder.children` read as `folder.children`.
 - 2026-11-18: Use a generic project/relationship inventory and targeted impact
   reports. Keep `obsidian-commons` as the suite control plane, archive historical

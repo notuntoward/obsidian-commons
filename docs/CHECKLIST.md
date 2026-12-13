@@ -110,7 +110,7 @@ decisions, incomplete work and verification gates.
   honest.
 
 - [ ] **Decide at keyboard-peek completion:** snapshot-preview console-noise policy (see `keyboard-peek/CHECKLIST.md` Stage 9 reminder).
-- [ ] Complete the keyboard peek-then-pin initiative (Stages 1-3 done in commons 2026-12-13; host verification and Stages 4-9 open); stage exit tests and handoffs are tracked in [`keyboard-peek/CHECKLIST.md`](keyboard-peek/CHECKLIST.md).
+- [ ] Complete the keyboard peek-then-pin initiative (Stages 1-4 done 2026-12-13; HTML++ migration done, host-verified; Stages 5-9 open); stage exit tests and handoffs are tracked in [`keyboard-peek/CHECKLIST.md`](keyboard-peek/CHECKLIST.md).
 
 ## Release gate
 

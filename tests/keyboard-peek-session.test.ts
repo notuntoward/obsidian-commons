@@ -146,10 +146,10 @@ describe('scroll surface discovery', () => {
         expect(surface?.element).toBe(el);
     });
 
-    it('ignores elements that cannot scroll', () => {
+    it('falls back to the popover root when nothing can scroll', () => {
         const el = scrollable(document, 300, 300);
         popover = makePopover(el);
-        expect(findScrollSurface(popover.root)).toBeNull();
+        expect(findScrollSurface(popover.root)?.element).toBe(popover.root);
     });
 
     it('uses a consumer locator only when its result is inside the popover', () => {
@@ -212,6 +212,51 @@ describe('hover-popover preview session', () => {
         vi.restoreAllMocks();
     });
 
+    it('pin adds the pinned class and an aria-hidden hint, removal on dismiss', () => {
+        const s = open();
+        expect(popover.root.classList.contains('commons-peek-pinned')).toBe(false);
+        expect(popover.root.querySelector('.commons-peek-hint')).toBeNull();
+        s.pin();
+        expect(popover.root.classList.contains('commons-peek-pinned')).toBe(true);
+        const hint = popover.root.querySelector('.commons-peek-hint');
+        expect(hint).not.toBeNull();
+        expect(hint?.getAttribute('aria-hidden')).toBe('true');
+        expect(hint?.textContent).toBe('Esc');
+        expect(hint?.querySelector('.commons-peek-hint-icon')?.getAttribute('data-icon')).toBe('arrow-up-down');
+        expect(document.querySelector('style[data-commons-peek-pin]')).not.toBeNull();
+        s.close();
+        expect(popover.root.classList.contains('commons-peek-pinned')).toBe(false);
+        expect(popover.root.querySelector('.commons-peek-hint')).toBeNull();
+    });
+
+    it('mounts the hint inside a consumer host before the given child', () => {
+        const header = document.createElement('div');
+        const button = document.createElement('button');
+        header.appendChild(button);
+        popover.root.appendChild(header);
+        const s = open(popover.handle, {
+            hintHost: (pop) => ({ parent: header, before: header.contains(button) ? button : null }),
+        });
+        s.pin();
+        const hint = header.querySelector('.commons-peek-hint');
+        expect(hint?.nextSibling).toBe(button);
+        expect(hint?.parentElement).toBe(header);
+        expect(hint?.classList.contains('commons-peek-hint-inline')).toBe(true);
+        expect(popover.root.classList.contains('commons-peek-pinned')).toBe(true);
+    });
+
+    it('falls back to root placement when the hint host is invalid', () => {
+        const orphan = document.createElement('div');
+        const other = document.createElement('div');
+        const s = open(popover.handle, {
+            hintHost: () => ({ parent: orphan, before: other }),
+        });
+        s.pin();
+        const hint = popover.root.querySelector('.commons-peek-hint');
+        expect(hint?.parentElement).toBe(popover.root);
+        expect(hint?.classList.contains('commons-peek-hint-inline')).toBe(false);
+    });
+
     it('pinning focuses the scroll surface and keeps the popover open', () => {
         const s = open();
         expect(s.pin()).toBe(true);
@@ -220,12 +265,29 @@ describe('hover-popover preview session', () => {
         expect(popover.hide).not.toHaveBeenCalled();
     });
 
-    it('returns false and stays unpinned when there is no scroll surface', () => {
+    it('pins a short preview by focusing the popover root when nothing scrolls', () => {
         popover.root.innerHTML = '';
         const s = open();
-        expect(s.pin()).toBe(false);
-        expect(s.pinned).toBe(false);
-        expect(popover.hide).not.toHaveBeenCalled();
+        expect(s.pin()).toBe(true);
+        expect(s.pinned).toBe(true);
+        expect(document.activeElement).toBe(popover.root);
+        press(popover.root, 'Escape', {}, 'Escape');
+        expect(s.closed).toBe(true);
+        expect(popover.hide).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes and hides when the origin view stops being the active tab', () => {
+        const leaf = document.createElement('div');
+        leaf.className = 'workspace-leaf mod-active';
+        document.body.appendChild(leaf);
+        leaf.appendChild(origin);
+        const s = open();
+        s.pin();
+        leaf.classList.remove('mod-active');
+        (app.workspace as unknown as { trigger(name: string): void }).trigger('active-leaf-change');
+        expect(s.closed).toBe(true);
+        expect(popover.hide).toHaveBeenCalledTimes(1);
+        leaf.remove();
     });
 
     it('returns false when the popover is no longer on screen', () => {

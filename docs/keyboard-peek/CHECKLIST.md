@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin Checklist
 
-Plan status: Stage 3 complete in commons (host verification pending in Stage 4); Stage 4 is next. Complete one stage per session. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
+Plan status: Stage 4 complete in HTML++ (host-verified 2026-12-13); Stage 5 is next. Complete one stage per session. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
 
 ## Planning
 
@@ -33,10 +33,10 @@ Plan status: Stage 3 complete in commons (host verification pending in Stage 4);
 
 ## Stage 4 — HTML++ provider migration
 
-- [ ] Replace local hold/pin/scroll logic with commons provider/session.
-- [ ] Keep HTML annotation provider high priority and Markdown fallback lower priority.
-- [ ] Run HTML++ build, browser suite, focused real-Obsidian tests, and artifact verification.
-- [ ] Run impact-required consumer checks.
+- [x] Replace local hold/pin/scroll logic with commons provider/session.
+- [x] Keep HTML annotation provider high priority and Markdown fallback lower priority.
+- [x] Run HTML++ build, browser suite, focused real-Obsidian tests, and artifact verification.
+- [x] Run impact-required consumer checks.
 - [ ] USER: suggested manual test on your HTML++ setup after the automated gate (`PLAN.md` Stage 4).
 
 ## Stage 5 — Steady Links Markdown provider
