@@ -1,5 +1,7 @@
 # Start a commons-suite session
 
+For the keyboard peek initiative, use [`keyboard-peek/NEXT-SESSION.md`](keyboard-peek/NEXT-SESSION.md) as the stage-specific start prompt.
+
 Start in the original `obsidian-commons` checkout and read:
 
 1. `AGENTS.md`

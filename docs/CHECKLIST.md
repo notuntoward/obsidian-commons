@@ -109,6 +109,9 @@ decisions, incomplete work and verification gates.
 - [ ] Add a real-Obsidian pop-out smoke test so the fake workspace remains
   honest.
 
+- [ ] **Decide at keyboard-peek completion:** snapshot-preview console-noise policy (see `keyboard-peek/CHECKLIST.md` Stage 9 reminder).
+- [ ] Complete the keyboard peek-then-pin initiative (Stage 1 done 2026-12-12); stage exit tests and handoffs are tracked in [`keyboard-peek/CHECKLIST.md`](keyboard-peek/CHECKLIST.md).
+
 ## Release gate
 
 - [ ] Decide whether `obsidian-commons` becomes public or consumer CI gets

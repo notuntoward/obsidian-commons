@@ -30,6 +30,7 @@ developers' work are out of scope.
 | D12 | `obsidian-commons` is the suite control plane as well as the Obsidian library; project/relationship inventory is generic rather than consumer-specific | one current repository already contains the cross-plugin map, without adding another home repo or mixing Zotero/Chrome runtime code into commons |
 | D13 | Bot-PR and Obsidian community-rule maintenance is a manual, dry-run-safe inventory operation composed from independent `bot-prs`, `community-review` and `maintain` commands | GitHub detection is free and deterministic; local LLM repair is invoked only for selected failures, with no hosted-agent cost or recursive CI |
 | D14 | Saver's YouTube links/captions, stored-transcript format and literature-note finder move to `commons/youtube` and `commons/litnote` before Saver splits into Dialog Saver, Zotero Literature Notes and Watchword | the future plugins read and write the same notes; one copy keeps formats and hashes identical. Only code used by at least two of them, with no plugin settings or UI state, moves |
+| D15 | Shared keyboard peek/pin/scroll mechanics are a separate multi-consumer initiative in `docs/keyboard-peek/`; commons owns provider arbitration and generic sessions, while consumers own target detection and rendering | HTML++, Steady Links, and Watchword can use the same bundled service without cross-plugin imports; PDF/PDF++ support is gated on observed behavior |
 
 ## How a work session goes (any AI, any IDE)
 

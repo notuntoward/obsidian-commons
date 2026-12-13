@@ -8,6 +8,11 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Keyboard Peek-Then-Pin (Stage 1 complete)
+
+- Commons gained `commons/keyboard` (app-anchored hotkey policy, shared across bundled copies); HTML++ now uses it for zoom priority and `editor:open-link-in-new-leaf` Mod+Enter suppression while a peek is open. Commons check (625 tests), HTML++ focused Obsidian pin tests and all 12 impact-required consumer checks pass. No commit/push/tag; commons stays `file:`-linked.
+- Stage 2 (commons keyboard-peek engine and provider arbitration) is next; see [`keyboard-peek/NEXT-SESSION.md`](keyboard-peek/NEXT-SESSION.md) and [`keyboard-peek/HANDOFF.md`](keyboard-peek/HANDOFF.md).
+
 ## Focus-ring clearance
 
 - The modal guide calls for space around the enlarged button and native ring,

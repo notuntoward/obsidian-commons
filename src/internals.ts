@@ -629,3 +629,78 @@ export function getFileExplorerPlugin(app: App): FileExplorerPluginInternal | un
         return undefined;
     }
 }
+
+// ---------------------------------------------------------------------------
+// Hotkey manager (undocumented; verified against installed Obsidian 1.14)
+// ---------------------------------------------------------------------------
+
+export interface InternalHotkeyManager {
+    baked?: boolean;
+    bakedHotkeys: unknown[];
+    bakedIds: string[];
+    bake: (this: InternalHotkeyManager) => void;
+}
+
+/**
+ * Access Obsidian's internal hotkey manager, or null when the installed shape
+ * is not recognised. `bakedIds`/`bakedHotkeys` are parallel arrays describing
+ * the currently baked command bindings; `modifiers` inside a hotkey may be an
+ * array of strings (`['Mod', 'Shift']`) or a comma-separated string depending
+ * on the Obsidian version, so callers must normalize before comparing.
+ */
+export function getInternalHotkeyManager(app: App): InternalHotkeyManager | null {
+    try {
+        const manager = (app as App & { hotkeyManager?: unknown }).hotkeyManager;
+        if (typeof manager !== 'object' || manager === null) return null;
+        const candidate = manager as Partial<InternalHotkeyManager> & object;
+        if (!Array.isArray(candidate.bakedHotkeys)) return null;
+        if (!Array.isArray(candidate.bakedIds)) return null;
+        if (typeof candidate.bake !== 'function') return null;
+        if (candidate.baked !== undefined && typeof candidate.baked !== 'boolean') return null;
+        return candidate as InternalHotkeyManager;
+    } catch {
+        return null;
+    }
+}
+
+/** Read the current baked (command id, hotkey) pairs. Throws only on unexpected internal failure. */
+export function readBakedBindings(manager: InternalHotkeyManager): Array<{ id: string; hotkey: unknown }> {
+    const bindings: Array<{ id: string; hotkey: unknown }> = [];
+    const count = Math.min(manager.bakedIds.length, manager.bakedHotkeys.length);
+    for (let index = 0; index < count; index++) {
+        const id = manager.bakedIds[index];
+        if (typeof id !== 'string') continue;
+        bindings.push({ id, hotkey: manager.bakedHotkeys[index] });
+    }
+    return bindings;
+}
+
+/** Overwrite the baked arrays. Callers must pass pairs in one consistent order. */
+export function writeBakedBindings(manager: InternalHotkeyManager, bindings: Array<{ id: string; hotkey: unknown }>): void {
+    manager.bakedIds = bindings.map((binding) => binding.id);
+    manager.bakedHotkeys = bindings.map((binding) => binding.hotkey);
+}
+
+/** Force Obsidian to rebuild the baked arrays from the user's settings, then run the (possibly wrapped) bake. */
+export function rebakeHotkeys(manager: InternalHotkeyManager): void {
+    try {
+        if ('baked' in manager) manager.baked = false;
+    } catch (error) {
+        console.error('commons/keyboard: could not reset the baked flag', error);
+    }
+    try {
+        manager.bake();
+    } catch (error) {
+        console.error('commons/keyboard: could not rebake hotkeys', error);
+    }
+}
+
+/** Current bake implementation on the manager. */
+export function getHotkeyBake(manager: InternalHotkeyManager): InternalHotkeyManager['bake'] {
+    return manager.bake;
+}
+
+/** Replace the bake implementation (used to install and restore the commons wrapper). */
+export function setHotkeyBake(manager: InternalHotkeyManager, bake: InternalHotkeyManager['bake']): void {
+    manager.bake = bake;
+}

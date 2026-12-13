@@ -9,6 +9,7 @@
 	"exports": {
 		"./workspace": "./src/workspace/index.ts",
 		"./windows": "./src/windows/index.ts",
+		"./keyboard": "./src/keyboard/index.ts",
 		"./modal": "./src/modal/index.ts",
 		"./color": "./src/color/index.ts",
 		"./properties": "./src/properties/index.ts",
@@ -36,6 +37,9 @@
 			],
 			"windows": [
 				"src/windows/index.ts"
+			],
+			"keyboard": [
+				"src/keyboard/index.ts"
 			],
 			"modal": [
 				"src/modal/index.ts"
