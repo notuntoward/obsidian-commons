@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin: Multi-Plugin Plan
 
-Status: Stage 1 (shared hotkey policy and HTML++ adoption) complete 2026-12-12; Stage 2 is next.
+Status: Stage 2 (commons keyboard-peek engine and provider arbitration) complete 2026-12-13; Stage 3 is next.
 
 This initiative is separate from the main commons-adoption phases. It adds a reusable keyboard peek/pin/scroll service to commons, with independent providers in HTML++, Steady Links, and Watchword. One stage is completed per session.
 

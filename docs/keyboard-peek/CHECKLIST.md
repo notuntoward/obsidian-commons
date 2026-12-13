@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin Checklist
 
-Plan status: Stage 1 complete; Stage 2 is next. Complete one stage per session. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
+Plan status: Stage 2 complete; Stage 3 is next. Complete one stage per session. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
 
 ## Planning
 
@@ -18,10 +18,10 @@ Plan status: Stage 1 complete; Stage 2 is next. Complete one stage per session. 
 
 ## Stage 2 — Keyboard-peek engine and provider arbitration
 
-- [ ] Add app-anchored provider registry and public provider/target contract.
-- [ ] Add `Mod` hold state machine, per-window listeners, revalidation, priorities, and teardown.
-- [ ] Test cancellation, stale targets, priorities, multiple commons copies, pop-outs, and unload.
-- [ ] Run commons check and impact-required consumer checks.
+- [x] Add app-anchored provider registry and public provider/target contract.
+- [x] Add `Mod` hold state machine, per-window listeners, revalidation, priorities, and teardown.
+- [x] Test cancellation, stale targets, priorities, multiple commons copies, pop-outs, and unload.
+- [x] Run commons check and impact-required consumer checks.
 
 ## Stage 3 — Preview sessions and scroll adapter
 
