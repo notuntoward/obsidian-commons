@@ -24,11 +24,10 @@ Use original checkouts in `C:\Users\scott\repos`. Authorization to commit and pu
 
 ## Known gaps and cautions carried forward
 
-- Watchword's own `README.md` does not yet document the new Mod-hold peeks for timestamps and screenshots. Offer that update; do not make it without a request.
-- `findFromDOM` remains in Watchword's note-insertion, transcript-protection and timeline code, and in HTML++'s mouse-hover path (`hover-preview.ts`). These are not peek anchors. A shared `editorViewOf(element)` helper in commons would cover them; it is a separate change.
 - The commons lockfile was updated with `npm install`, not `npm ci`, per commons `AGENTS.md`. Do not run `npm ci` locally on Windows (EPERM risk with esbuild).
 - The disposable specs hard-code sibling checkout paths (`C:/Users/scott/repos/...`), like the existing Steady Links and Emacs paths. They are local-only by design.
 - Reading-view peeks are unsupported by every provider. Bare timestamps are covered by the timestamp provider in Source and Live Preview only.
+- `editorViewOf` resolves a view for a detached editor, like `findFromDOM` did. Consumers that need a live editor must keep checking `view.dom.isConnected`.
 
 ## Stage 10 (after Stage 9)
 

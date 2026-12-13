@@ -13,6 +13,7 @@
 		"./keyboard-peek": "./src/keyboard-peek/index.ts",
 		"./modal": "./src/modal/index.ts",
 		"./color": "./src/color/index.ts",
+		"./editor": "./src/editor/index.ts",
 		"./properties": "./src/properties/index.ts",
 		"./properties/values": "./src/properties/values.ts",
 		"./properties/merge": "./src/properties/merge.ts",

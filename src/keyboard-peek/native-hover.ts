@@ -5,7 +5,8 @@
 // target detection, the link text to preview, and any open action.
 
 import { Platform, type App, type HoverPopover, type MarkdownView } from 'obsidian';
-import { EditorView } from '@codemirror/view';
+import type { EditorView } from '@codemirror/view';
+import { editorViewOf } from '../editor';
 import { setTimeoutIn, type CancelTimer } from '../windows/windows';
 import { createHoverPopoverSession, type HoverPopoverHandle, type PreviewSession, type PreviewSessionOptions } from './session';
 import type { ScrollSurfaceLocator } from './surface';
@@ -30,8 +31,7 @@ export function activeSourceView(context: KeyboardPeekContext, markdownView: typ
 
 /** The CodeMirror view behind a Markdown view's editor, or null when none is mounted. */
 export function sourceEditorView(view: MarkdownView): EditorView | null {
-    const content = view.contentEl.querySelector<HTMLElement>('.cm-content');
-    return content ? EditorView.findFromDOM(content) : null;
+    return editorViewOf(view.contentEl.querySelector<HTMLElement>('.cm-content'));
 }
 
 /**

@@ -1,6 +1,14 @@
 # Keyboard Peek-Then-Pin Handoff
 
-## Current state — Stage 8 complete; DRY consolidation and screenshot-peek layout fix (2026-12-13, fourth pass)
+## Current state — Stage 8 complete; all editor lookups and the Watchword README (2026-12-13, fifth pass)
+
+- `commons/editor` (`src/editor/index.ts`, export subpath `./editor`) adds `editorViewOf(element)`, the single place that calls `EditorView.findFromDOM`. `sourceEditorView` in keyboard-peek now uses it. Watchword's note insertion, timestamp click path, insertion marker and transcript protection, and HTML++'s mouse-hover reference flash, all call `editorViewOf`; no consumer source calls `findFromDOM`. Hard rule 12 in `AGENTS.md` covers every editor lookup, not only peek anchors.
+- Behavior note: `editorViewOf` keeps `findFromDOM` semantics, including resolving a view whose editor was removed from the document; callers that need a live editor keep checking `view.dom.isConnected`.
+- HTML++ `tests/view/hover-preview.test.ts` now mocks `commons/editor` instead of spying on its own `EditorView` copy; assertions are unchanged.
+- Watchword `README.md` documents the Mod-hold previews for timestamps, bare timestamp URLs and screenshots, pinning, scrolling keys, and Enter opening through the click path.
+- Validation: commons `npm run check` 761 tests; Watchword check, 755 unit tests, bundle fingerprinted, browser 20/20; Steady Links build 1302 tests, browser 15/15; HTML++ build 300 tests, browser 206/206; disposable `watchword-peeks.spec.ts` and `keyboard-preview-pin.spec.ts` 17/17.
+
+## Current state — Stage 8 earlier pass (superseded): DRY consolidation and screenshot-peek layout fix (2026-12-13, fourth pass)
 
 - Link and embed syntax moved to commons (`src/links/syntax.ts`: `findLinks`, `findMarkdownLinks`, `findWikiLinks`, `detectLinkAtCursor`, `detectMarkdownLinkAtCursor`, `detectWikiLinkAtCursor`, `parseLinkDestination`). Steady Links dropped its detector and helpers; Watchword's embed detection uses it. Steady's suite (1302) is unchanged in assertions; only import paths and one test stub changed.
 - CodeMirror: commons declares `@codemirror/view` as a peer (`^6.43.13`) with `@codemirror/state` and `@codemirror/view` as dev dependencies (6.7.6 / 6.43.13, matching consumers). `sourceEditorView(view)` and `cursorAnchorElement(view)` take only the Markdown view; the consumer-side `EditorView.findFromDOM` wrappers are gone from HTML++, Steady Links and Watchword's peeks. Consumers' esbuild configs already keep `@codemirror/view` external, so Obsidian supplies one instance.

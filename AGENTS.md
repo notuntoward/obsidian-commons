@@ -173,11 +173,13 @@ valid `main.js`, but its source dependency is not clean-clone reproducible.
     `src/links/syntax.ts`. Consumers call `findLinks`, `detectLinkAtCursor`,
     `detectMarkdownLinkAtCursor`, `detectWikiLinkAtCursor` and
     `parseLinkDestination`. A consumer that defines its own link regex or
-    destination helper is drift; move it here first.
-12. Editor DOM access for previews goes through `sourceEditorView` and
-    `cursorAnchorElement` in `src/keyboard-peek/native-hover.ts`. Consumers must not
-    call `EditorView.findFromDOM` for peek anchors. `@codemirror/view` is a commons
-    peer dependency and must stay external in every consumer bundle.
+    destination helper is drift; move it here first. Register link format changes
+    in `src/links/formats.json` and follow `docs/LINK-FORMATS.md`.
+12. Editor DOM access goes through commons: `editorViewOf` in `src/editor/index.ts`
+    (`commons/editor`) for any CodeMirror view lookup, and `sourceEditorView` and
+    `cursorAnchorElement` in `src/keyboard-peek/native-hover.ts` for peek anchors.
+    Consumers must not call `EditorView.findFromDOM` themselves. `@codemirror/view` is
+    a commons peer dependency and must stay external in every consumer bundle.
 
 ## Changing the library (the loop)
 
