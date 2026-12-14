@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin: Multi-Plugin Plan
 
-Status: Stages 1-9 are complete in code and disposable-profile verification (Stage 9 on 2026-12-14, including the snapshot-noise decision and the PDF++ matrix). Release items remain open. Stage 10 evaluates and develops a unified HTML-style PDF preview and starts in the next session.
+Status: Stages 1-9 are complete in code and disposable-profile verification (Stage 9 on 2026-12-14, including the snapshot-noise decision and the PDF++ matrix). Release items remain open. Stage 10 (PDF++ and HTML++ Preview Zoom) starts next session from the user's detailed implementation prompt; Stage 11 evaluates a unified HTML-style PDF preview.
 
 This initiative is separate from the main commons-adoption phases. It adds a reusable keyboard peek/pin/scroll service to commons, with independent providers in HTML++, Steady Links, and Watchword. One stage is completed per session.
 
@@ -19,7 +19,7 @@ This initiative is separate from the main commons-adoption phases. It adds a reu
 3. Releasing `Mod` closes an unpinned peek. `Mod+Enter` pins it and moves focus to its scroll surface. Pinning is restricted to an active keyboard peek.
 4. A pinned preview survives modifier release. Arrows, Page Up/Down, Home/End, Ctrl+N/P, Ctrl+V, Alt+V, and Alt+Shift+comma/period scroll the focused preview. Escape or Ctrl+G dismisses it and restores focus to the original editor without moving its caret.
 5. Pin and scroll shortcuts must not also run Obsidian commands or move the editor cursor. Suppress only the exact conflicting command/binding while needed; preserve unrelated user hotkeys and restore the original list when the session ends.
-6. Ordinary mouse hover, link clicks, editing, and non-preview hotkeys retain their existing behavior through Stage 9. Stage 10 separately evaluates the explicitly proposed PDF-hover change. `keepLinksSteady` controls link editing behavior only; it must not be silently toggled or used to disable keyboard preview.
+6. Ordinary mouse hover, link clicks, editing, and non-preview hotkeys retain their existing behavior through Stage 9. Stage 10 adds PDF++ and HTML++ Preview Zoom as specified by the user's detailed kickoff prompt. Stage 11 separately evaluates the unified PDF-hover change. `keepLinksSteady` controls link editing behavior only; it must not be silently toggled or used to disable keyboard preview.
 
 ## Architecture invariants
 
@@ -206,13 +206,24 @@ Run the focused combination matrix: each consumer alone, each pair, all three to
 - **Decision:** whether to release. Tagging, flipping `file:` dependencies, or publishing needs separate user authorization under the root release gate. This plan does not authorize any of them.
 - **Suggested test:** run the cross-plugin matrix once on your own vault setup, with all three providers enabled, one pop-out window, Emacs keys on, and both Source and Live Preview. Report any duplicate preview, any shortcut that stays broken after dismissal, or any preview still open after a reload.
 
-## Stage 10 — Unified HTML-style PDF previews
+## Stage 10 — PDF++ and HTML++ Preview Zoom
 
-After Stages 8 and 9 are complete, evaluate and develop option 3: an HTML-style PDF preview shared by mouse hover and keyboard activation. **Read [the Stage 10 starting points and Stage 7 evidence](HANDOFF.md#stage-10--implementation-starting-points) before investigating or designing the implementation.** First inspect the existing HTML preview and native/PDF++ hover integration, then prototype the unified surface in a disposable profile with synthetic PDFs. Compare it with the native preview before deciding whether to replace the existing mouse-hover experience; do not silently change the default or PDF++ settings.
+Add PDF++ and HTML++ Preview Zoom according to the user's detailed implementation prompt in the next-session kickoff. That prompt defines the exact interactions, implementation constraints, scope, and acceptance criteria; this stage outline deliberately does not pre-decide them. Do not start implementation until the prompt is available, and keep this stage separate from Stage 11's unified HTML-style PDF preview unless the user explicitly includes that work.
 
-Variable zoom around a highlight: evaluate zooming the PDF view around the linked highlight (selection, annotation or rectangle target) with adjustable zoom levels. Study the zoom and focus techniques in the `obsidian-incremental-search` plugin and the zoom handling in HTML++'s preview, then choose the approach that keeps the highlight visible at each zoom level without changing PDF++ zoom settings or the saved view state.
+**Tests and exit criteria**
 
-Preserve linked page, text selection, annotation and rectangle behavior where supported, including the visible highlight; retain PDF navigation, scrolling, keyboard pin/dismiss/open controls, focus restoration, pop-out behavior, and ordinary link clicks. Account for PDF++ existing-tab mode, plugin absence, settings and version compatibility, unsupported targets, and safe fallback without duplicate previews, unintended tab activation, network requests or vault writes. Reuse existing HTML-preview and commons infrastructure where appropriate rather than copying it.
+- At kickoff, record the prompt's concrete behavior and acceptance requirements here before changing code. Do not infer missing details from the former Stage 10 draft.
+- Implement only the Preview Zoom behavior specified for PDF++ and HTML++ by the user prompt.
+- Use synthetic content and disposable profiles for app-level verification; run the checks and artifact verification required by the prompt and the impact report.
+- Preserve existing preview behavior except where the prompt explicitly changes it.
+
+**End-of-stage user step:** follow the decision or manual verification specified by the detailed implementation prompt. If it calls for none, record None.
+
+## Stage 11 — Unified HTML-style PDF previews
+
+After Stages 9 and 10 are complete, evaluate and develop option 3: an HTML-style PDF preview shared by mouse hover and keyboard activation. **Read [the Stage 11 starting points and Stage 7 evidence](HANDOFF.md#stage-11--implementation-starting-points) before investigating or designing the implementation.** First inspect the existing HTML preview and native/PDF++ hover integration, then prototype the unified surface in a disposable profile with synthetic PDFs. Compare it with the native preview before deciding whether to replace the existing mouse-hover experience; do not silently change the default or PDF++ settings.
+
+Preserve linked page, text selection, annotation and rectangle behavior where supported, including the visible highlight; retain PDF navigation, scrolling, keyboard pin/dismiss/open controls, focus restoration, pop-out behavior, and ordinary link clicks. If Stage 10 implements Preview Zoom, retain its required behavior through the unified-preview evaluation; do not silently change zoom defaults or settings. Account for PDF++ existing-tab mode, plugin absence, settings and version compatibility, unsupported targets, and safe fallback without duplicate previews, unintended tab activation, network requests or vault writes. Reuse existing HTML-preview and commons infrastructure where appropriate rather than copying it.
 
 **Tests and exit criteria**
 

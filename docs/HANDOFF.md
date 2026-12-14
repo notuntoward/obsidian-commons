@@ -8,14 +8,12 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
-## Keyboard Peek-Then-Pin (Stage 9 complete 2026-12-14, including PDF++ and the snapshot-noise decision)
+## Keyboard Peek-Then-Pin (Stage 9 complete; Stage 10 Preview Zoom next)
 
 - Snapshot previews: user decided to clear console noise without changing the captured file structure. HTML++ previews now drop scripts and frame sources in the preview copy only; the saved file and readable view are unchanged. A synthetic page logs 0 blocked-content messages (was 8), CSS animations and iframe layout are unchanged.
 - PDF++ 0.40.31 now runs in the disposable harness from pinned official assets. Page links preview/pin/dismiss in both `hoverPDFLinkToOpen` modes and with the PDF open elsewhere; rectangle links are proven to show the target page crop and stay native (embeds emit no `hover-link`).
-- Disposable suite: 35 passed / 1 skipped (the readable view's blocked-frame test is a documented `fixme`). HTML++ lint and 301 unit tests pass. Release items, `release-check`, tags and `file:` flips remain open. Stage 10 (unified PDF previews) is next. See `keyboard-peek/HANDOFF.md`.
-
-- The cross-plugin matrix runs in HTML++'s disposable harness (`tests/obsidian-app/keyboard-peek-matrix.spec.ts`, uncommitted): each consumer alone, each pair, all three with Emacs, Source and Live Preview, a pop-out, pin/dismiss leak checks, and unload/reload order. The three peek specs passed 29/29 on rebuilt Steady Links, Watchword and HTML++ bundles, each fingerprinted. No consumer imports another, and impact required no consumer checks.
-- Not done: the snapshot console-noise verification the user must see before deciding (default (a) applies), PDF modes in the matrix, release-check, and any commit or push. Stage 10 (unified PDF previews) starts next session. See `keyboard-peek/HANDOFF.md` and `keyboard-peek/NEXT-SESSION.md`.
+- Disposable suite: 35 passed / 1 skipped (the readable view's blocked-frame test is a documented `fixme`). HTML++ lint and 301 unit tests pass. Release items, `release-check`, tags and `file:` flips remain open. Stage 10 (PDF++ and HTML++ Preview Zoom) starts next from the user's detailed kickoff prompt; Stage 11 is unified HTML-style PDF preview. See `keyboard-peek/HANDOFF.md` and `keyboard-peek/NEXT-SESSION.md`.
+- Stage 9's cross-plugin matrix covers provider combinations, Source/Live Preview, a pop-out, unload/reload and native hotkeys; 12/12 passed. Both Stage 9 commits are pushed on `commons-adoption`: HTML++ `3fc17c9`, commons `feb058c`.
 
 ## Shared link path rewriting and format stewardship
 

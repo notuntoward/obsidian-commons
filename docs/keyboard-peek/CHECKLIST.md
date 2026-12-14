@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin Checklist
 
-Plan status: Stage 8 complete (manual check confirmed 2026-12-13). Stage 9 complete 2026-12-14: snapshot-noise decision implemented, PDF++ matrix added (5/5), full disposable suite 35 passed / 1 skipped. Release items remain open. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
+Plan status: Stages 8 and 9 complete (Stage 9 on 2026-12-14: snapshot-noise decision implemented, PDF++ matrix 5/5, full disposable suite 35 passed / 1 skipped). Release items remain open. Stage 10 (PDF++ and HTML++ Preview Zoom) starts from the user's detailed prompt next session; Stage 11 is unified HTML-style PDF previews. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
 
 ## Planning
 
@@ -81,10 +81,16 @@ Plan status: Stage 8 complete (manual check confirmed 2026-12-13). Stage 9 compl
 - [x] **USER DECISION (2026-12-14):** snapshot-preview console-noise policy — clear the console noise without changing the captured file structure. Implemented as preview-only option (b): scripts and frame sources are dropped from the preview copy; the saved file, the readable view and iframe layout are untouched. Specs: `snapshot-preview-noise.spec.ts`, `sandbox.test.ts`.
 - [ ] USER: release decision (separate authorization only) and the cross-plugin matrix on your own vault (`PLAN.md` Stage 9).
 
-## Stage 10 — Unified HTML-style PDF previews
+## Stage 10 — PDF++ and HTML++ Preview Zoom
 
-- [ ] Evaluate variable zoom of the PDF view around the linked highlight, using the incremental-search zoom/focus techniques or HTML++'s preview zoom; keep the highlight visible per zoom level without changing PDF++ settings or saved view state.
-- [ ] After Stages 8 and 9, evaluate native/PDF++ hover and prototype a shared HTML-style PDF preview for mouse and keyboard.
-- [ ] Preserve supported page, selection, annotation and rectangle highlights, navigation, focus and existing PDF++ behavior; document unsupported modes and safe fallbacks.
-- [ ] Verify real painted highlights and interaction parity in disposable profiles, including stock/PDF++, existing-tab mode and pop-outs; run affected checks, browser suites and artifact verification.
+- [ ] At kickoff, capture the user's detailed implementation prompt and record its exact behavior, scope, constraints, and acceptance checks before editing.
+- [ ] Implement the prompt's Preview Zoom behavior for both PDF++ and HTML++ previews; do not infer extra requirements from the former Stage 10 draft.
+- [ ] Verify the specified behavior in synthetic/disposable setups; run prompt- and impact-required checks and verify affected runtime artifacts.
+- [ ] USER: follow the action in the kickoff prompt; record None if it requires no further user step.
+
+## Stage 11 — Unified HTML-style PDF previews
+
+- [ ] Evaluate native/PDF++ hover and prototype a shared HTML-style PDF preview for mouse and keyboard in disposable profiles with synthetic PDFs.
+- [ ] Preserve supported page, selection, annotation and rectangle highlights, navigation, focus and existing PDF++ behavior; retain Stage 10 Preview Zoom behavior if required by its implementation prompt; document unsupported modes and safe fallbacks.
+- [ ] Verify actual painted highlights and interaction parity in disposable profiles, including stock/PDF++, existing-tab mode and pop-outs; run affected checks, browser suites and artifact verification.
 - [ ] USER: compare the prototype with native PDF++ hover and decide whether to replace the current default; manually verify the chosen experience in the real app.

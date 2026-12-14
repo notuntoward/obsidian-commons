@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin Handoff
 
-## Current state — Stage 9 PDF++ matrix added (2026-12-14)
+## Current state — Stage 9 complete; Stage 10 PDF++ and HTML++ Preview Zoom next
 
 - PDF++ is now in the disposable harness. `launchObsidian({ pdfPlus: { release, hoverPDFLinkToOpen } })` copies the official release assets (`manifest.json`, `main.js`, `styles.css`) for the pinned version 0.40.31 into a temp folder, verifies the manifest version, and links them into the throwaway vault; `run.releases.pdfPlusRelease.version` records what loaded. No real vault or profile is used.
 - `tests/obsidian-app/pdf-plus-matrix.spec.ts` (5 tests, all passing) uses synthetic PDFs from `tests/obsidian-app/fixtures/build-synthetic-pdf.ts` (a real text layer plus a tinted page body, no committed binaries):
@@ -10,26 +10,15 @@
   - Rectangle link (`#page=2&rect=...`): PDF++ renders its cropped embed in reading view and the crop is proven to be the synthetic page 2 region by pixel colour. The embed is fully native.
 - Limits recorded honestly: rectangle links are not keyboard-claimable because neither stock Obsidian nor PDF++ emits `hover-link` for an embed, so there is no native preview to shadow (comparison run against stock without PDF++). Reading-view PDF links are native-only, as before. `pdf-cropped-embed.ts` draws annotations into a separate layer, so a crop shows the page body but not yellow Square annotations.
 - Suite result on the current bundles: 35 passed, 1 skipped across snapshot noise, PDF++ matrix, keyboard-peek matrix, keyboard preview pin and Watchword peek specs. HTML++ lint and the 301-test unit suite pass.
-- See the Stage 9 entry below for the snapshot-noise change.
+- Cross-provider matrix: `keyboard-peek-matrix.spec.ts` covers seven consumer combinations, Source and Live Preview, a pinned pop-out, unload/reload order, hotkey restoration, and native behavior; it passed 12/12. The three preview specs passed 29/29 on rebuilt consumer bundles. No consumer imports another.
 
-## Current state — Stage 9 snapshot-noise decision implemented; PDF++ matrix added (2026-12-14)
+## Stage 9 follow-up: snapshot-noise decision and PDF++ matrix (2026-12-14)
 
-- User decision: clear snapshot-preview console noise without changing the captured file structure. HTML++ `createSandboxedDocumentHtml` gained an opt-in `{ snapshotPreview: true }` mode that drops `<script>` elements and iframe `src`/`srcdoc` from the preview copy only (including inside `<template>`s). The saved file, the readable HTML view's `createSandboxedDocumentHtml` call and all other markup are unchanged. Measured: the stock fixture drops from 2 blocked-script messages to 0, and a synthetic noscript-GTM/YouTube/noisy-script page from 8 messages to 0. CSS animations keep running (the running `@keyframes` animation is observable), iframe layout boxes are unchanged, and stock/noisy screenshots differ only inside the pulsing info-button animation. The text index already skips `script`/`style`, so subpath resolution is unaffected.
-- The pre-fix regression was verified as a sanctioned expected failure: with the preview flag disabled in the bundle, the same spec reported 5 noise entries instead of 0 (expected failure, not an unexpected pass).
-- Pre-existing finding, not introduced here: the readable HTML view also rejects the same remote frames under CSP; because it loads scripts as intended, it always produced CSP framing messages on pages with remote iframes. Its disposable test is `test.fixme` with a comment until someone decides whether that view should also clear noise.
-- HTML++ changes (uncommitted): `src/view/sandbox.ts`, `src/view/hover-preview.ts`, `tests/view/sandbox.test.ts` (new case), `tests/obsidian-app/snapshot-preview-noise.spec.ts` (new). `main.js` rebuilt and verified to contain `snapshotPreview:!0`.
-- Next: PDF++ matrix coverage (Stage 9 addition).
-- See `NEXT-SESSION.md` for the PDF++ harness approach.
-
-## Current state — Stage 9 complete in code and disposable profiles; user decisions open (2026-12-13)
-
-- New HTML++ spec `tests/obsidian-app/keyboard-peek-matrix.spec.ts` (uncommitted, in the HTML++ checkout) runs 12 disposable real-Obsidian tests. Seven combinations (each consumer alone, each pair, all three with Emacs) assert the registered provider priorities, the claimed kind and priority for each link type (annotation, wikilink, timestamp, bare timestamp, screenshot), no duplicate peek, and a clean state after release. Further tests cover Source and Live Preview, a pinned pop-out, pin/scroll/dismiss leak checks (session, pending, hotkey-policy count, Mod+Enter restored), unload/reload order (Steady Links unloaded while pinned, then Watchword, then HTML++; re-enabled in reverse), and native Emacs Ctrl+N and Ctrl+Enter outside a preview.
-- Finding: a Mod+Enter pressed while a claimable link is under the caret, inside the hold delay, is the peek gesture and pins (Round 4 contract). The native-open check therefore uses an unresolved link. Measured with no consumers and with all three loaded, stock Ctrl+Enter there inserts a newline and opens no tab; the test asserts that baseline.
-- Artifacts: commons changed additively after the Stage 8 builds (`c51d5bc` adds `replaceLinkPath`, which no consumer imports). Rebuilt with `node esbuild.config.mjs production` in Steady Links, Watchword and HTML++. Each `main.js` contains `notuntoward.commons.keyboardPeek.v1` and `notuntoward.commons.hotkeyPolicy.v1`; `replaceLinkPath` is tree-shaken out.
-- Static checks: no consumer source imports another consumer. `inventory.mjs impact` reports no changed files and no required consumer checks. HTML++ `npm run lint` and `npm run typecheck` pass; the eslint scope excludes `tests/obsidian-app`, as it does for the existing specs.
-- Disposable results on the rebuilt bundles: `keyboard-peek-matrix.spec.ts` 12/12, `keyboard-preview-pin.spec.ts` 14/14, `watchword-peeks.spec.ts` 3/3 (29 passed, 4.1 min). The new spec's first run was 11/12; the failure was a wrong test assumption, corrected as described above.
-- Not done in Stage 9: the snapshot console-noise verification (CSS animations, `element.animate` flashes, find outline, embedded-iframe layout). The decision belongs to the user and its options are unimplemented, so default (a) stands until the user decides. `release-check`, tags, `file:` flips and pushes were not run; no release is authorized. Nothing was committed because commit authorization was not given for this stage.
-- Limits: one pop-out window; Source and Live Preview only; no PDF++ in the harness (PDF evidence stays with Stages 6-7); leaks are checked through the shared registries rather than by inspecting listeners directly. No real vault was used.
+- User decision: clear snapshot-preview console noise without changing the captured file structure. HTML++ `createSandboxedDocumentHtml` gained an opt-in `{ snapshotPreview: true }` mode that drops `<script>` elements and iframe `src`/`srcdoc` from the preview copy only (including inside `<template>`s). The saved file, the readable HTML view's `createSandboxedDocumentHtml` call and all other markup are unchanged. Measured: the stock fixture drops from 2 blocked-script messages to 0, and a synthetic noscript-GTM/YouTube/noisy-script page from 8 messages to 0. CSS animations keep running, iframe layout boxes are unchanged, and stock/noisy screenshots differ only inside the pulsing info-button animation.
+- The pre-fix regression was verified as an expected failure: with the preview flag disabled, the spec reported noise instead of zero.
+- The readable HTML view still reports CSP framing messages for remote frames; it keeps scripts enabled by design. Its noisy-fixture test is a documented `fixme` until a separate decision includes that view.
+- HTML++ implementation, sandbox test, snapshot-noise spec, and Stage 9 documentation were committed and pushed (`3fc17c9`, `feb058c`). The rebuilt `main.js` contains `snapshotPreview:!0`.
+- Stage 9 PDF++ matrix and full-suite results are in the current state entry above. Next is Stage 10 (PDF++ and HTML++ Preview Zoom); its exact implementation details will come from the user's kickoff prompt. See `NEXT-SESSION.md`.
 
 ## Current state — Stage 8 complete; all editor lookups and the Watchword README (2026-12-13, fifth pass)
 
@@ -87,7 +76,7 @@ Validation: commons `npm run check` (734 tests); Steady Links `npm run build` (1
 
 Limitations: manual verification in the user's Obsidian and a real pop-out remain pending. PDF++ 0.40.31 can alter encoded fragment values when stripping `height=`; this also affects native mouse previews. The size guard cannot guarantee no network request if a background sync replaces a PDF with a URL dummy between the check and PDF++'s asynchronous load. A late-arriving iframe remains bound to the original owner-window key listener after focus enters its document; the PDF viewer tested here is same-document, not an iframe.
 
-## Stage 10 — implementation starting points
+## Stage 11 — implementation starting points
 
 Read the Stage 7 results and limitations below before designing option 3. The following are starting hypotheses, not decisions or verified implementations:
 
@@ -221,11 +210,12 @@ Stage 5 (2026-12-13): Steady Links registers a Markdown-link peek provider. No c
 - Installed-Obsidian evidence: baked hotkeys store `modifiers` as a comma-joined **string** (e.g. `"Ctrl"`), not an array; `Mod` is normalised to Ctrl/Meta at bake time; `setHotkeys` does not rebake synchronously — call `bake()` (or rely on Obsidian's own rebake) to see the change. `bake()` must be forced (`baked = false`) to rebuild.
 - Not done: no commit/push/tag; commons remains `file:`-linked in consumers; HTML++ zoom priority still only affects dispatch order of baked bindings, not the dispatcher itself.
 
-## Open user decision (carry to final stage)
+## Open Stage 9 release item and carried-forward decisions
 
-- Snapshot-preview console noise (blocked GTM iframe, sandboxed `about:srcdoc` script blocks) is expected and harmless. The user will decide the policy when the last stage completes. Options and the animation/layout checks needed first are in `PLAN.md` Stage 9 and `CHECKLIST.md`.
-- Focus loss while a preview is pinned (Stage 3): decided option A, approved by the user on 2026-12-13. A is built: the preview closes, suppressed bindings return, and focus stays where the user put it. Option B is not built and is not planned unless the user reopens it. Recorded on the Stage 3 `USER` line in `CHECKLIST.md`.
+- Stage 9 snapshot-preview console-noise decision is resolved and implemented (see `PLAN.md` and `CHECKLIST.md`).
+- Stage 9 release decision remains open; tagging, flipping `file:` dependencies, or publishing requires separate authorization under the root release gate.
+- Focus loss while a preview is pinned (Stage 3): decided option A, approved by the user on 2026-12-13. A is built: the preview closes, suppressed bindings return, and focus stays where the user put it. Option B is not built and is not planned unless the user reopens it.
 
 ## Next stage
 
-Stage 8 is implemented and disposable-profile verified, and its real-app check was confirmed by the user on 2026-12-13. Stage 9 (cross-plugin matrix and release readiness) is complete in code and disposable profiles. Its snapshot console-noise decision and release items are open with the user. Stage 10 starts next session; use `NEXT-SESSION.md` for the exact prompt.
+Stage 9 is complete in code and disposable-profile verification. Stage 10 is PDF++ and HTML++ Preview Zoom; the user will provide the detailed implementation in the next-session kickoff prompt. Stage 11 remains the unified HTML-style PDF preview evaluation. See `NEXT-SESSION.md`.

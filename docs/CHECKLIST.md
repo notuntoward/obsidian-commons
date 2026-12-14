@@ -113,7 +113,7 @@ decisions, incomplete work and verification gates.
   honest.
 
 - [x] **DECIDED 2026-12-14:** snapshot-preview console-noise policy: clear console noise without changing the captured file structure (preview-only option b). See `keyboard-peek/CHECKLIST.md` Stage 9.
-- [ ] Complete the keyboard peek-then-pin initiative: Stages 1-9 done in code and disposable profiles (Stage 9 complete 2026-12-14, including PDF++ 0.40.31 matrix); Stage 10 (unified PDF previews) is next. Stage tracking is in [`keyboard-peek/CHECKLIST.md`](keyboard-peek/CHECKLIST.md).
+- [ ] Complete the keyboard peek-then-pin initiative: Stages 1-9 done in code and disposable profiles (Stage 9 complete 2026-12-14, including PDF++ 0.40.31 matrix); Stage 10 (PDF++ and HTML++ Preview Zoom) starts from the user's detailed next-session implementation prompt; Stage 11 is unified PDF previews. Stage tracking is in [`keyboard-peek/CHECKLIST.md`](keyboard-peek/CHECKLIST.md).
 
 ## Release gate
 
