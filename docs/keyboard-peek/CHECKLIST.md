@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin Checklist
 
-Plan status: Stage 8 implementation and disposable-profile checks completed 2026-12-13; the real-app manual check remains open. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
+Plan status: Stage 8 complete (manual check confirmed 2026-12-13). Stage 9 complete 2026-12-14: snapshot-noise decision implemented, PDF++ matrix added (5/5), full disposable suite 35 passed / 1 skipped. Release items remain open. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
 
 ## Planning
 
@@ -73,11 +73,12 @@ Plan status: Stage 8 implementation and disposable-profile checks completed 2026
 
 ## Stage 9 — Cross-plugin matrix and release readiness
 
-- [ ] Test each provider alone, all pairs, all providers, Emacs, pop-outs, and supported PDF modes.
-- [ ] Test unload/re-enable order, hotkey restoration, native behavior outside preview, and zero duplicate sessions.
-- [ ] Run impact-required consumer checks and required artifact verification.
-- [ ] Run release-check if release is planned; do not tag or flip dependencies without the release gate and separate authorization.
-- [ ] **USER DECISION REMINDER:** decide the snapshot-preview console-noise policy (iframe/script/`about:srcdoc` messages). Options and verification steps are in `PLAN.md` under Stage 9. Record the decision before completing Stage 9.
+- [x] Test each provider alone, all pairs, all providers, Emacs, and pop-outs (`keyboard-peek-matrix.spec.ts`, 12/12 disposable, Source and Live Preview).
+- [x] Supported PDF modes in the matrix: PDF++ 0.40.31 runs in the disposable harness (`pdf-plus-matrix.spec.ts`, 5/5). Page links preview/pin/dismiss in both `hoverPDFLinkToOpen` modes and with the PDF open elsewhere (redirect mode stays unclaimed by design); a rectangle link's cropped embed is proven to be the target page region. Limitation: rectangle embeds emit no `hover-link` (stock and PDF++), so they are native-only and not keyboard-claimable. User required this addition 2026-12-14.
+- [x] Test unload/re-enable order, hotkey restoration, native behavior outside preview, and zero duplicate sessions (same spec; registries emptied at the last unload and re-armed on re-enable).
+- [x] Run impact-required consumer checks and required artifact verification. Impact required none; the three runtime bundles were rebuilt and fingerprinted, and the peek specs passed 29/29 on them.
+- [ ] Run release-check if release is planned: not run; no release is planned or authorized. Do not tag or flip dependencies without the release gate and separate authorization.
+- [x] **USER DECISION (2026-12-14):** snapshot-preview console-noise policy — clear the console noise without changing the captured file structure. Implemented as preview-only option (b): scripts and frame sources are dropped from the preview copy; the saved file, the readable view and iframe layout are untouched. Specs: `snapshot-preview-noise.spec.ts`, `sandbox.test.ts`.
 - [ ] USER: release decision (separate authorization only) and the cross-plugin matrix on your own vault (`PLAN.md` Stage 9).
 
 ## Stage 10 — Unified HTML-style PDF previews

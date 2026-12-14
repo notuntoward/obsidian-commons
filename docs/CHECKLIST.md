@@ -112,8 +112,8 @@ decisions, incomplete work and verification gates.
 - [ ] Add a real-Obsidian pop-out smoke test so the fake workspace remains
   honest.
 
-- [ ] **Decide at keyboard-peek completion:** snapshot-preview console-noise policy (see `keyboard-peek/CHECKLIST.md` Stage 9 reminder).
-- [ ] Complete the keyboard peek-then-pin initiative (Stages 1-6 done; Stage 7 implemented and disposable-profile verified; Stage 8 implemented and disposable-profile verified with the Enter-opens decision made, real-app check pending for both; Stages 9-10 open); stage exit tests and handoffs are tracked in [`keyboard-peek/CHECKLIST.md`](keyboard-peek/CHECKLIST.md).
+- [x] **DECIDED 2026-12-14:** snapshot-preview console-noise policy: clear console noise without changing the captured file structure (preview-only option b). See `keyboard-peek/CHECKLIST.md` Stage 9.
+- [ ] Complete the keyboard peek-then-pin initiative: Stages 1-9 done in code and disposable profiles (Stage 9 complete 2026-12-14, including PDF++ 0.40.31 matrix); Stage 10 (unified PDF previews) is next. Stage tracking is in [`keyboard-peek/CHECKLIST.md`](keyboard-peek/CHECKLIST.md).
 
 ## Release gate
 

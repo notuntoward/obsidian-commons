@@ -1,5 +1,36 @@
 # Keyboard Peek-Then-Pin Handoff
 
+## Current state — Stage 9 PDF++ matrix added (2026-12-14)
+
+- PDF++ is now in the disposable harness. `launchObsidian({ pdfPlus: { release, hoverPDFLinkToOpen } })` copies the official release assets (`manifest.json`, `main.js`, `styles.css`) for the pinned version 0.40.31 into a temp folder, verifies the manifest version, and links them into the throwaway vault; `run.releases.pdfPlusRelease.version` records what loaded. No real vault or profile is used.
+- `tests/obsidian-app/pdf-plus-matrix.spec.ts` (5 tests, all passing) uses synthetic PDFs from `tests/obsidian-app/fixtures/build-synthetic-pdf.ts` (a real text layer plus a tinted page body, no committed binaries):
+  - No open PDF tab, `hoverPDFLinkToOpen` false and true: a `[[sample.pdf#page=2]]` wikilink and a `[md](sample.pdf#page=2)` link each produce a popover embedding the native PDF viewer; pin takes focus, PageDown scrolls, Ctrl+G dismisses, and no PDF tab opens or is left behind. With `hoverPDFLinkToOpen: true`, the keyboard peek still shows the viewer rather than activating a tab.
+  - PDF open elsewhere, `false`: the peek still previews through the viewer.
+  - PDF open elsewhere, `true` (documented unsupported redirect mode): no preview is claimed, the note keeps focus, and the PDF tab count is unchanged; PDF++'s own hover behaviour is untouched.
+  - Rectangle link (`#page=2&rect=...`): PDF++ renders its cropped embed in reading view and the crop is proven to be the synthetic page 2 region by pixel colour. The embed is fully native.
+- Limits recorded honestly: rectangle links are not keyboard-claimable because neither stock Obsidian nor PDF++ emits `hover-link` for an embed, so there is no native preview to shadow (comparison run against stock without PDF++). Reading-view PDF links are native-only, as before. `pdf-cropped-embed.ts` draws annotations into a separate layer, so a crop shows the page body but not yellow Square annotations.
+- Suite result on the current bundles: 35 passed, 1 skipped across snapshot noise, PDF++ matrix, keyboard-peek matrix, keyboard preview pin and Watchword peek specs. HTML++ lint and the 301-test unit suite pass.
+- See the Stage 9 entry below for the snapshot-noise change.
+
+## Current state — Stage 9 snapshot-noise decision implemented; PDF++ matrix added (2026-12-14)
+
+- User decision: clear snapshot-preview console noise without changing the captured file structure. HTML++ `createSandboxedDocumentHtml` gained an opt-in `{ snapshotPreview: true }` mode that drops `<script>` elements and iframe `src`/`srcdoc` from the preview copy only (including inside `<template>`s). The saved file, the readable HTML view's `createSandboxedDocumentHtml` call and all other markup are unchanged. Measured: the stock fixture drops from 2 blocked-script messages to 0, and a synthetic noscript-GTM/YouTube/noisy-script page from 8 messages to 0. CSS animations keep running (the running `@keyframes` animation is observable), iframe layout boxes are unchanged, and stock/noisy screenshots differ only inside the pulsing info-button animation. The text index already skips `script`/`style`, so subpath resolution is unaffected.
+- The pre-fix regression was verified as a sanctioned expected failure: with the preview flag disabled in the bundle, the same spec reported 5 noise entries instead of 0 (expected failure, not an unexpected pass).
+- Pre-existing finding, not introduced here: the readable HTML view also rejects the same remote frames under CSP; because it loads scripts as intended, it always produced CSP framing messages on pages with remote iframes. Its disposable test is `test.fixme` with a comment until someone decides whether that view should also clear noise.
+- HTML++ changes (uncommitted): `src/view/sandbox.ts`, `src/view/hover-preview.ts`, `tests/view/sandbox.test.ts` (new case), `tests/obsidian-app/snapshot-preview-noise.spec.ts` (new). `main.js` rebuilt and verified to contain `snapshotPreview:!0`.
+- Next: PDF++ matrix coverage (Stage 9 addition).
+- See `NEXT-SESSION.md` for the PDF++ harness approach.
+
+## Current state — Stage 9 complete in code and disposable profiles; user decisions open (2026-12-13)
+
+- New HTML++ spec `tests/obsidian-app/keyboard-peek-matrix.spec.ts` (uncommitted, in the HTML++ checkout) runs 12 disposable real-Obsidian tests. Seven combinations (each consumer alone, each pair, all three with Emacs) assert the registered provider priorities, the claimed kind and priority for each link type (annotation, wikilink, timestamp, bare timestamp, screenshot), no duplicate peek, and a clean state after release. Further tests cover Source and Live Preview, a pinned pop-out, pin/scroll/dismiss leak checks (session, pending, hotkey-policy count, Mod+Enter restored), unload/reload order (Steady Links unloaded while pinned, then Watchword, then HTML++; re-enabled in reverse), and native Emacs Ctrl+N and Ctrl+Enter outside a preview.
+- Finding: a Mod+Enter pressed while a claimable link is under the caret, inside the hold delay, is the peek gesture and pins (Round 4 contract). The native-open check therefore uses an unresolved link. Measured with no consumers and with all three loaded, stock Ctrl+Enter there inserts a newline and opens no tab; the test asserts that baseline.
+- Artifacts: commons changed additively after the Stage 8 builds (`c51d5bc` adds `replaceLinkPath`, which no consumer imports). Rebuilt with `node esbuild.config.mjs production` in Steady Links, Watchword and HTML++. Each `main.js` contains `notuntoward.commons.keyboardPeek.v1` and `notuntoward.commons.hotkeyPolicy.v1`; `replaceLinkPath` is tree-shaken out.
+- Static checks: no consumer source imports another consumer. `inventory.mjs impact` reports no changed files and no required consumer checks. HTML++ `npm run lint` and `npm run typecheck` pass; the eslint scope excludes `tests/obsidian-app`, as it does for the existing specs.
+- Disposable results on the rebuilt bundles: `keyboard-peek-matrix.spec.ts` 12/12, `keyboard-preview-pin.spec.ts` 14/14, `watchword-peeks.spec.ts` 3/3 (29 passed, 4.1 min). The new spec's first run was 11/12; the failure was a wrong test assumption, corrected as described above.
+- Not done in Stage 9: the snapshot console-noise verification (CSS animations, `element.animate` flashes, find outline, embedded-iframe layout). The decision belongs to the user and its options are unimplemented, so default (a) stands until the user decides. `release-check`, tags, `file:` flips and pushes were not run; no release is authorized. Nothing was committed because commit authorization was not given for this stage.
+- Limits: one pop-out window; Source and Live Preview only; no PDF++ in the harness (PDF evidence stays with Stages 6-7); leaks are checked through the shared registries rather than by inspecting listeners directly. No real vault was used.
+
 ## Current state — Stage 8 complete; all editor lookups and the Watchword README (2026-12-13, fifth pass)
 
 - `commons/editor` (`src/editor/index.ts`, export subpath `./editor`) adds `editorViewOf(element)`, the single place that calls `EditorView.findFromDOM`. `sourceEditorView` in keyboard-peek now uses it. Watchword's note insertion, timestamp click path, insertion marker and transcript protection, and HTML++'s mouse-hover reference flash, all call `editorViewOf`; no consumer source calls `findFromDOM`. Hard rule 12 in `AGENTS.md` covers every editor lookup, not only peek anchors.
@@ -197,4 +228,4 @@ Stage 5 (2026-12-13): Steady Links registers a Markdown-link peek provider. No c
 
 ## Next stage
 
-Stage 8 is implemented and disposable-profile verified; the open-at-timestamp decision is resolved (Enter opens via the click path). The real-app manual check remains open (see the Stage 8 entry above and CHECKLIST). Stage 9 (cross-plugin matrix and release readiness) is next after the user closes that item; do not start it automatically. Use `NEXT-SESSION.md` for the exact prompt.
+Stage 8 is implemented and disposable-profile verified, and its real-app check was confirmed by the user on 2026-12-13. Stage 9 (cross-plugin matrix and release readiness) is complete in code and disposable profiles. Its snapshot console-noise decision and release items are open with the user. Stage 10 starts next session; use `NEXT-SESSION.md` for the exact prompt.

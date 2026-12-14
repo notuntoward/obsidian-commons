@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin: Multi-Plugin Plan
 
-Status: Stage 8 (Watchword timestamp provider) is implemented and disposable-profile verified, including the Enter-opens-via-click-path decision (2026-12-13); the real-app manual check remains open. Stage 9 is next once the user closes that item. Stage 10 evaluates and develops a unified HTML-style PDF preview after the existing stages.
+Status: Stages 1-9 are complete in code and disposable-profile verification (Stage 9 on 2026-12-14, including the snapshot-noise decision and the PDF++ matrix). Release items remain open. Stage 10 evaluates and develops a unified HTML-style PDF preview and starts in the next session.
 
 This initiative is separate from the main commons-adoption phases. It adds a reusable keyboard peek/pin/scroll service to commons, with independent providers in HTML++, Steady Links, and Watchword. One stage is completed per session.
 
@@ -191,14 +191,15 @@ Run the focused combination matrix: each consumer alone, each pair, all three to
 **Tests and exit criteria**
 
 - Disposable real-Obsidian tests verify each standalone and combined configuration; no real vault/profile is used.
+- **User requirement (2026-12-14): the PDF/PDF++ preview must also be checked in this stage.** The disposable harness loads the pinned PDF++ 0.40.31 release (copied from official assets into a temp folder), and `pdf-plus-matrix.spec.ts` covers `[[sample.pdf#page=N]]` and `[...](sample.pdf#page=N)` links in both `hoverPDFLinkToOpen` modes and with the PDF open elsewhere, plus a rectangle link whose cropped embed is proven to be the target page region. Rectangle embeds emit no `hover-link` (stock and PDF++) and stay native-only.
 - Run `node scripts/inventory.mjs impact` and all required consumer checks. Run `node scripts/inventory.mjs check all` only if the full inventory gate is explicitly part of release readiness.
 - Run the commons and consumer production builds required by changed inputs, verify each runtime artifact, and run `release-check` before any source release.
 - Do not tag, flip `file:` dependencies, publish, or push as part of these stages unless the commons release gate is resolved and the user separately authorizes that publication.
 
-**User decision reminder (required at Stage 9 completion)**
+**User decision reminder (required at Stage 9 completion) — DECIDED 2026-12-14**
 
-- Decide whether to suppress or filter third-party iframe/GTM/`about:srcdoc` console noise in HTML++ snapshot previews. Options recorded 2026-12-13: (a) leave content as is and rely on devtools filters (recommended); (b) strip `<script>` elements in the preview only; (c) strip `<iframe>` elements in the preview only (changes layout, because blocked frames reserve space); (d) strip at capture time (not recommended; alters saved HTML).
-- Before deciding, verify on a disposable profile that CSS animations in snapshots, HTML++ `element.animate` flashes (`html-view.ts`), and the find outline (`find-markers.ts`) still run, and that embedded-iframe layout is unchanged.
+- Decide whether to suppress or filter third-party iframe/GTM/`about:srcdoc` console noise in HTML++ snapshot previews. Options recorded 2026-12-13: (a) leave content as is and rely on devtools filters (recommended); (b) strip `<script>` elements in the preview only; (c) strip `<iframe>` elements in the preview only (changes layout, because blocked frames reserve space); (d) strip at capture time (not recommended; alters saved HTML). **User decision: option (b) for the preview only, "clear out the console noise but don't change the captured file structure".** Implemented as a preview-only sanitize step (`createSandboxedDocumentHtml(..., { snapshotPreview: true })`); the saved file, the readable HTML view and captured markup are untouched.
+- Pre-decision verification, run on a disposable profile 2026-12-13/14: previews keep running CSS animations and `element.animate` effects; embedded-iframe layout is unchanged (a blocked frame still reserves its box); the previews log zero blocked-script and zero CSP-framing messages after the change. Underlying `.animate()` calls keep their effect on the surrounding HTML view screen because the readable view still loads scripts; see the limitation below.
 
 **End-of-stage user step (in addition to the reminder above)**
 
