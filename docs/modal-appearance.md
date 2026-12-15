@@ -1,4 +1,4 @@
-# Modal appearance
+## Modal appearance
 
 Use `applyModalAppearance` from `commons/modal` for an opt-in, theme-aware
 dialog frame. Following Steady Links' simple link editor, it prioritizes readable
