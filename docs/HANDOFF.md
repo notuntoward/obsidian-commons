@@ -18,8 +18,8 @@ Detailed history through 2026-11-15 remains in:
   adds the chrome without a bridge.
 - Disposable evidence: `pdf-unified-preview.spec.ts` (7) with `preview-zoom.spec.ts` (5) and
   `pdf-annotation-link.spec.ts` (2), 14/14 green on rebuilt bundles; `node scripts/inventory.mjs
-  check all` is green (14/14). Stage 11 and Stage 10 work is committed and pushed on
-  `commons-adoption`; defaults unchanged except the header open button and the stock-viewer fix.
+  check all` is green (14/14). The user promoted the unified preview to the default on
+  2026-12-15 (`unifiedPdfPreview: false` in data.json is the opt-out).
 - Stage 12 is defined in `docs/keyboard-peek/PLAN.md`: follow every PDF++ link format
   (`page`, `selection`, `annotation`, `rect`, `offset`; `search` if feasible) without PDF++
   installed, via a native target resolver and one shared open path. Plan and checklist:

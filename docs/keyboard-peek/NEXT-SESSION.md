@@ -7,7 +7,7 @@ Stage 10 is complete and Stage 11 is implemented as an unreleased prototype (com
 - Stages 10 and 11 are committed and pushed on `commons-adoption` (commons, Steady Links, HTML++), along with two pre-existing dirty repos from unrelated work (incremental-search, perplexity-saver). Commit hashes are in the push output, not recorded here.
 - `node scripts/inventory.mjs check all` was run and is green (14/14 projects; commons 412 tests).
 - `obsidian-commons` carries a one-character edit in `docs/modal-appearance.md` (`#` -> `##`) that was not part of this work; it was committed as-is with the Stage 11 work.
-- Stage 11 defaults are unchanged apart from two review points: the shared header now shows an icon-only open button on PDF previews (mouse and keyboard), and stock (no PDF++) previews are no longer hidden while waiting for a controller. The `unifiedPdfPreview` prototype flag (default off, not in the settings UI) gates the rectangle-link preview change. The user has not yet compared the prototype against native PDF++ hover.
+- Stage 11 defaults are now in force (user decision 2026-12-15): the unified preview is the default, with `unifiedPdfPreview: false` in data.json as the opt-out. The shared header shows an icon-only open button on PDF previews, and stock (no PDF++) previews are no longer hidden while waiting for a controller. Pop-out coverage and the user's manual check in their own vault remain open.
 
 ## Starting points for Stage 12
 
