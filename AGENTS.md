@@ -18,10 +18,16 @@ file adds only what is specific to working inside this repository.
 - Publication-only: reuse recorded green checks/artifacts for unchanged source,
   dependencies/build inputs and linked commons code; validate unchecked pending
   source once. Report reuse honestly.
-- Source/API changes: targeted tests during iteration, `npm run check` once after
-  the last relevant edit, and each affected consumer's configured check once.
-  Reuse included lint/type/test/build steps; verify the resulting bundle rather
-  than rebundling. Install only for changed dependencies or proven missing tools.
+- Source/API changes: iterate with targeted tests only. Do NOT run the full
+  `npm run check` or any `inventory.mjs check` / consumer sweep until the user has
+  verified the implementation or the bug fixes you produced — not merely because
+  the stage looks complete, and never "just to be safe". The user reviews the fix
+  first, then asks for the full gate; running it before that just wastes a cycle.
+  If you believe commons may be globally broken before the user has verified, say
+  so and why and get the user's go-ahead instead of running it unannounced.
+  `inventory.mjs impact` is cheap — use it freely. Reuse included lint/type/test/build
+  steps; verify the resulting bundle rather than rebundling. Install only for
+  changed dependencies or proven missing tools.
 - Cache exact instructions and verified checkout identity; restore only missing
   or changed sections after compaction. Batch independent reads/probes, but retain
   fresh branch/identity/message checks before commit/push and final remote verification.
@@ -186,8 +192,10 @@ valid `main.js`, but its source dependency is not clean-clone reproducible.
 For source/API changes, not documentation or publication alone:
 
 1. Write or update the test first (it must fail), then the code.
-2. `npm run check` once after the last relevant source edit.
-3. Run `node scripts/inventory.mjs impact` and each required consumer check.
+2. `npm run check` once after the last relevant source edit — at the stage gate, i.e. after the user has verified the change (or asked for it), not mid-iteration.
+3. Run `node scripts/inventory.mjs impact` (cheap, any time). Run each required
+   consumer check only after the user has verified the change, or when they ask —
+   never during iteration, and not merely because the stage looks done.
    Consumers in local mode see the change through their junction; no reinstall.
 4. Update `docs/CHECKLIST.md` and add a `docs/HANDOFF.md` entry (newest first).
 5. Commit following the global commit-message rule (message file, `git commit -F`,
