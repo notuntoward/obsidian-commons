@@ -1,0 +1,258 @@
+/**
+ * Shared focus rendering for link-preview targets (PDF and HTML). One module
+ * owns how a target is measured, outlined and spotlit so the two preview
+ * kinds cannot drift apart. Consumers only provide the target's line boxes
+ * and the page that contains their other highlights.
+ */
+import { centerScrollRect, type ClientRectLike } from '../geometry';
+import { createOutlineOverlay, type OutlineOverlay } from '../search';
+import { joinedOutlinePath, markerBox } from '../search/match-geometry';
+
+export interface PreviewLine {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+    /** Distance from the glyph line to the line box, absorbed by the outline. */
+    lineTop: number;
+    lineBottom: number;
+}
+
+export interface PreviewTarget {
+    /** Visual line fragments in reading order. */
+    lines: readonly PreviewLine[];
+    /** Rendered text size in CSS pixels, or null when the target has no readable text. */
+    fontPx: number | null;
+}
+
+export interface PreviewFitOptions {
+    /** Readable text size from `minReadablePreviewPx`. */
+    minReadablePx: number;
+    /** Visible width of the preview viewport. */
+    viewportWidth: number;
+    viewportHeight?: number;
+    widthRatio?: number;
+    minimumFactor?: number;
+    fitWholeWidth?: boolean;
+    /** Largest factor the text may be enlarged by (ignored for shrinking). */
+    maxGrow?: number;
+}
+
+export const PREVIEW_FIT_WIDTH_RATIO = 0.9;
+export const PREVIEW_MAX_GROW = 3;
+export const PREVIEW_CONTEXT_HIGHLIGHT_STRENGTH = 0.22;
+
+/**
+ * Scale factor that makes a target readable within the preview width. Shrinks
+ * only when the target is too narrow to divide into lines; never grows more
+ * than `maxGrow`, and never beyond the width cap.
+ */
+export function computePreviewScale(target: PreviewTarget, options: PreviewFitOptions): number {
+    const widths = target.lines.map((line) => line.right - line.left).filter((width) => width > 1);
+    const widest = options.fitWholeWidth && target.lines.length
+        ? Math.max(...target.lines.map((line) => line.right)) - Math.min(...target.lines.map((line) => line.left))
+        : widths.length ? Math.max(...widths) : 0;
+    const widthCap = widest > 0 && options.viewportWidth > 0
+        ? (options.viewportWidth * (options.widthRatio ?? PREVIEW_FIT_WIDTH_RATIO)) / widest
+        : Number.POSITIVE_INFINITY;
+    const maxGrow = options.maxGrow ?? PREVIEW_MAX_GROW;
+    const font = target.fontPx;
+    const readable = font && font > 0 ? options.minReadablePx / font : maxGrow;
+    const height = target.lines.length
+        ? Math.max(...target.lines.map((line) => line.bottom)) - Math.min(...target.lines.map((line) => line.top))
+        : 0;
+    const heightCap = height > 0 && options.viewportHeight && options.viewportHeight > 0
+        ? options.viewportHeight * PREVIEW_FIT_WIDTH_RATIO / height : Number.POSITIVE_INFINITY;
+    const desired = Math.min(Math.max(options.minimumFactor ?? 1, Math.min(readable, maxGrow)), widthCap, heightCap);
+    return Number.isFinite(desired) ? desired : 1;
+}
+
+export function createPreviewPathHeader(content: HTMLElement, path: string): { header: HTMLDivElement; label: HTMLSpanElement } {
+    const doc = content.ownerDocument;
+    if (!doc.querySelector('style[data-commons-preview-path]')) {
+        const style = doc.createElement('style');
+        style.setAttribute('data-commons-preview-path', '');
+        style.textContent = `.commons-preview-path {
+            align-items: center; background: var(--background-primary);
+            border-bottom: 1px solid var(--background-modifier-border);
+            color: var(--text-muted); display: flex; font-size: var(--font-ui-small);
+            gap: var(--size-4-2); justify-content: space-between; overflow-wrap: anywhere;
+            padding: var(--size-4-2); position: sticky; top: 0; z-index: 1;
+        }
+        .commons-preview-path > span { min-width: 0; }
+        .commons-preview-path-host:has(> .commons-preview-path) {
+            flex-direction: column; align-items: stretch;
+        }
+        .commons-preview-path-host > .commons-preview-path { flex: none; min-width: 0; }`;
+        (doc.head ?? doc.documentElement).appendChild(style);
+    }
+    const header = doc.createElement('div');
+    header.className = 'commons-preview-path';
+    const label = doc.createElement('span');
+    label.textContent = path;
+    header.append(label);
+    content.classList.add('commons-preview-path-host');
+    content.prepend(header);
+    return { header, label };
+}
+
+export function markPreviewHighlights<T extends Element>(
+    candidates: readonly T[], targetClass: string, isTarget: (candidate: T) => boolean,
+): boolean {
+    let targets = 0;
+    for (const candidate of candidates) {
+        const selected = isTarget(candidate);
+        candidate.classList.toggle(targetClass, selected);
+        if (selected) targets++;
+    }
+    return targets > 0 && targets < candidates.length;
+}
+
+export function previewLineOf(line: Partial<PreviewLine> & { left: number; top: number; right: number; bottom: number }): PreviewLine {
+    return {
+        left: line.left,
+        top: line.top,
+        right: line.right,
+        bottom: line.bottom,
+        lineTop: line.lineTop ?? line.top,
+        lineBottom: line.lineBottom ?? line.bottom,
+    };
+}
+
+export function rectToPreviewLine(rect: ClientRectLike): PreviewLine {
+    return previewLineOf({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
+}
+
+/** One rounded polygon around the whole target, joined line to line like a browser outline. */
+export function previewOutlinePath(lines: readonly PreviewLine[]): string {
+    if (!lines.length) return '';
+    const boxes = lines.map((line) => markerBox({
+        ...line,
+        inkTop: line.top,
+        inkBottom: line.bottom,
+        clip: { left: Number.NEGATIVE_INFINITY, top: Number.NEGATIVE_INFINITY, right: Number.POSITIVE_INFINITY, bottom: Number.POSITIVE_INFINITY },
+    }) ?? line);
+    return joinedOutlinePath(boxes);
+}
+
+/** A single line just below the target: the accent underline drawn by search, previews and PDFs. */
+function round(value: number): string {
+    return String(Math.round(value * 100) / 100);
+}
+
+export function previewUnderlinePath(lines: readonly PreviewLine[]): string {
+    const last = lines[lines.length - 1];
+    if (!last) return '';
+    return `M${round(last.left)} ${round(last.bottom)} L${round(last.right)} ${round(last.bottom)}`;
+}
+
+/** Width of the widest target line, used by consumers to judge a fit. */
+export function widestPreviewLine(lines: readonly PreviewLine[]): number {
+    return lines.reduce((widest, line) => Math.max(widest, line.right - line.left), 0);
+}
+
+
+export interface PreviewFocusOptions {
+    /** Draw the outline polygon around the target. */
+    outline?: boolean;
+    /** Draw the underline below the target. */
+    underline?: boolean;
+    /** CSS zoom currently applied by an ancestor, so the overlay cancels it. */
+    coordinateScale?: number;
+    /**
+     * Element whose viewport position the drawing is anchored to (defaults to
+     * the overlay host). A zoomed document root reports a document-sized rect,
+     * so callers pass a viewport-sized element such as the body.
+     */
+    target?: HTMLElement;
+    /** Client rect of `target` when it must be measured rather than read. */
+    targetRect?: DOMRect;
+    /** Extra client-space shift for hosts whose positioning places overlays low. */
+    offsetY?: number;
+}
+
+export interface PreviewFocus {
+    /** The drawing's SVG element, for diagnostics and placement checks. */
+    readonly element: SVGSVGElement | null;
+    /** Re-render the focus drawing from the latest line measurement. */
+    paint(lines: readonly PreviewLine[], options?: PreviewFocusOptions): void;
+    clear(): void;
+    remove(): void;
+}
+
+/**
+ * Focus drawing for one preview target. Consumers call `paint` again after
+ * scrolling, zooming or re-rendering; the same SVG is reused so the target
+ * never flickers between measurements.
+ */
+export function createPreviewFocus(host: HTMLElement): PreviewFocus {
+    let overlay: OutlineOverlay | null = null;
+    const svg = (): OutlineOverlay => {
+        if (overlay && (overlay.element.parentElement !== host || !overlay.element.isConnected)) {
+            overlay.remove();
+            overlay = null;
+        }
+        overlay ??= createOutlineOverlay(host, { radius: 4 });
+        return overlay;
+    };
+    return {
+        get element() {
+            return overlay?.element ?? null;
+        },
+        paint(lines, options = {}) {
+            if (!lines.length) {
+                overlay?.clear();
+                return;
+            }
+            const factor = options.coordinateScale && options.coordinateScale > 0 ? options.coordinateScale : 1;
+            const shift = options.offsetY ?? 0;
+            const origin = options.targetRect ?? (options.target ?? host).getBoundingClientRect();
+            // The overlay path lives in coordinates relative to the overlay's
+            // origin; converting the measured lines once keeps the drawn
+            // outline glued to the text they were measured from.
+            const local = lines.map((line) => ({
+                ...line,
+                left: line.left - origin.left,
+                top: line.top - origin.top + shift,
+                right: line.right - origin.left,
+                bottom: line.bottom - origin.top + shift,
+                lineTop: line.lineTop - origin.top + shift,
+                lineBottom: line.lineBottom - origin.top + shift,
+            }));
+            const d = [
+                options.underline ? previewUnderlinePath(local) : '',
+                options.outline === false ? '' : previewOutlinePath(local),
+            ].filter(Boolean).join(' ');
+            if (!d) {
+                overlay?.clear();
+                return;
+            }
+            const boxes = [{
+                left: Math.min(...lines.map((line) => line.left)),
+                top: Math.min(...lines.map((line) => line.top)) + shift,
+                right: Math.max(...lines.map((line) => line.right)),
+                bottom: Math.max(...lines.map((line) => line.bottom)) + shift,
+            }];
+            const view = svg();
+            view.paint(boxes, options.target ?? host, 4, factor, options.targetRect, d);
+        },
+        clear() {
+            overlay?.clear();
+        },
+        remove() {
+            overlay?.remove();
+            overlay = null;
+        },
+    };
+}
+
+/** Scroll a preview viewport so the target's first line is centered. */
+export function centerPreviewTarget(scroller: Element, lines: readonly PreviewLine[]): void {
+    const first = lines[0];
+    if (!first) return;
+    try {
+        centerScrollRect(scroller, { left: first.left, top: first.top, right: first.right, bottom: first.bottom });
+    } catch {
+        // The preview may have been dismissed while scrolling.
+    }
+}
