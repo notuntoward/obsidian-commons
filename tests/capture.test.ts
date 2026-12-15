@@ -1,10 +1,10 @@
-// @vitest-environment node
+// @vitest-environment jsdom
 /**
  * Tests for commons/os captureElementImage. Electron is stubbed; a real capture
  * of a cross-origin iframe needs a live Electron process (manual check).
  */
 import { describe, it, expect, vi } from 'vitest';
-import { captureElementImage } from '../src/os';
+import { captureElementImage, setFrameStyles } from '../src/os';
 
 function makeImage(bytes: number[], empty = false) {
     return { isEmpty: () => empty, toPNG: () => Uint8Array.from(bytes) };
@@ -25,6 +25,106 @@ function makeEl(win: unknown, rect = { left: 10.4, top: 20.6, width: 100.2, heig
 }
 
 describe('captureElementImage', () => {
+    it('prepares only the iframe in a second owning document, not the main document', async () => {
+        const doc = document.implementation.createHTMLDocument('pop-out');
+        const executeJavaScript = vi.fn(async () => {});
+        const frame = { name: 'pop-player', url: 'https://www.youtube.com/embed/VID', executeJavaScript };
+        const bw = makeBw();
+        Object.assign(bw.webContents, { mainFrame: { framesInSubtree: [frame] } });
+        const win = { closed: false, document: doc, __electronRemote: { getCurrentWindow: () => bw } };
+        Object.defineProperty(doc, 'defaultView', { value: win });
+        const iframe = doc.createElement('iframe');
+        iframe.name = frame.name;
+        iframe.src = frame.url;
+        const el = doc.createElement('div');
+        vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 100, 50));
+        await setFrameStyles(iframe, 'player-overlays', '.controls { display: none; }');
+        expect(bw.webContents.capturePage).not.toHaveBeenCalled();
+        expect(await captureElementImage(el, undefined, { iframe, css: '.controls { display: none; }' })).not.toBeNull();
+        expect(executeJavaScript).toHaveBeenCalledTimes(3);
+        expect(document.querySelector('iframe')).toBeNull();
+    });
+
+    it('keeps frame styles applied through capture and restores them afterwards in the owning window', async () => {
+        let hidden = false;
+        const executeJavaScript = vi.fn(async (script: string) => {
+            hidden = !script.includes('.remove()');
+        });
+        const frame = { name: 'player-1', url: 'https://www.youtube.com/embed/VID', executeJavaScript };
+        const bw = {
+            isDestroyed: () => false,
+            webContents: {
+                mainFrame: { framesInSubtree: [frame] },
+                capturePage: vi.fn(async () => makeImage([hidden ? 7 : 99])),
+            },
+        };
+        const win = { closed: false, document: { title: '' }, __electronRemote: { getCurrentWindow: () => bw } };
+        const iframe = { name: frame.name, src: frame.url, ownerDocument: { defaultView: win } } as unknown as HTMLIFrameElement;
+        const png = await captureElementImage(makeEl(win), undefined, { iframe, css: '.controls { visibility: hidden !important; }' });
+        expect(Array.from(png ?? [])).toEqual([7]);
+        expect(hidden).toBe(false);
+        expect(executeJavaScript).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(['missing', 'ambiguous', 'wrong-origin', 'different-window', 'preparation-failed'])('refuses an unprepared frame (%s) instead of capturing controls', async (failure) => {
+        const executeJavaScript = vi.fn(async () => {
+            if (failure === 'preparation-failed') throw new Error('frame navigated');
+        });
+        const frame = { name: 'player-1', url: failure === 'wrong-origin' ? 'https://other.example/embed/VID' : 'https://www.youtube.com/embed/VID', executeJavaScript };
+        const bw = makeBw();
+        Object.assign(bw.webContents, { mainFrame: { framesInSubtree: failure === 'missing' ? [] : failure === 'ambiguous' ? [frame, frame] : [frame] } });
+        const win = { closed: false, document: { title: '' }, __electronRemote: { getCurrentWindow: () => bw } };
+        const iframe = { name: frame.name, src: 'https://www.youtube.com/embed/VID', ownerDocument: { defaultView: failure === 'different-window' ? {} : win } } as unknown as HTMLIFrameElement;
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            expect(await captureElementImage(makeEl(win), undefined, { iframe, css: '.controls { display: none; }' })).toBeNull();
+            expect(bw.webContents.capturePage).not.toHaveBeenCalled();
+        } finally {
+            error.mockRestore();
+        }
+    });
+
+    it('removes temporary frame styles even when pixel capture fails', async () => {
+        const executeJavaScript = vi.fn(async () => {});
+        const frame = { name: 'player-1', url: 'https://www.youtube.com/embed/VID', executeJavaScript };
+        const bw = {
+            isDestroyed: () => false,
+            webContents: {
+                mainFrame: { framesInSubtree: [frame] },
+                capturePage: vi.fn(async () => { throw new Error('capture failed'); }),
+            },
+        };
+        const win = { closed: false, document: { title: '' }, __electronRemote: { getCurrentWindow: () => bw } };
+        const iframe = { name: frame.name, src: frame.url, ownerDocument: { defaultView: win } } as unknown as HTMLIFrameElement;
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            expect(await captureElementImage(makeEl(win), undefined, { iframe, css: '.controls { display: none; }' })).toBeNull();
+            expect(executeJavaScript).toHaveBeenLastCalledWith(expect.stringContaining('.remove()'));
+        } finally {
+            error.mockRestore();
+        }
+    });
+
+    it('discards the image and cleans up if the frame navigates during capture', async () => {
+        const executeJavaScript = vi.fn(async () => {});
+        const frame = { name: 'player-1', url: 'https://www.youtube.com/embed/VID', executeJavaScript };
+        const bw = makeBw();
+        Object.assign(bw.webContents, { mainFrame: { framesInSubtree: [frame] } });
+        bw.webContents.capturePage.mockImplementation(async () => {
+            frame.url = 'https://www.youtube.com/embed/OTHER';
+            return makeImage([1]);
+        });
+        const win = { closed: false, document: { title: '' }, __electronRemote: { getCurrentWindow: () => bw } };
+        const iframe = { name: frame.name, src: frame.url, ownerDocument: { defaultView: win } } as unknown as HTMLIFrameElement;
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            expect(await captureElementImage(makeEl(win), undefined, { iframe, css: '.controls { display: none; }' })).toBeNull();
+            expect(executeJavaScript).toHaveBeenLastCalledWith(expect.stringContaining('.remove()'));
+        } finally {
+            error.mockRestore();
+        }
+    });
+
     it('captures the element rect from the BrowserWindow that owns its window', async () => {
         const bw = makeBw();
         const win = { closed: false, document: { title: 'x' }, __electronRemote: { getCurrentWindow: () => bw } };

@@ -44,9 +44,16 @@ interface BrowserWindowLike {
     moveTop?(): void;
     getNativeWindowHandle?(): { length: number; readBigUInt64LE?: (offset: number) => bigint; readUInt32LE?: (offset: number) => number } | undefined;
     webContents?: {
+        mainFrame?: { framesInSubtree: CaptureFrame[] };
         capturePage?(rect: { x: number; y: number; width: number; height: number }): Promise<NativeImageLike>;
         getZoomFactor?(): number;
     };
+}
+
+export interface CaptureFrame {
+    name: string;
+    url: string;
+    executeJavaScript(code: string): Promise<unknown>;
 }
 
 export interface NativeImageLike {
