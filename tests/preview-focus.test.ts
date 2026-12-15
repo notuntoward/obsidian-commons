@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     computePreviewScale,
     createPreviewFocus,
+    createPreviewPathHeader,
     previewLineOf,
     previewOutlinePath,
     type PreviewLine,
@@ -91,5 +92,52 @@ describe('createPreviewFocus', () => {
         // Left edge of the padded path starts at left - PAD_X.
         expect(d).toContain(String(single[0].left - 2.5));
         expect(d).toContain(String(single[0].top - 1.5));
+    });
+});
+
+describe('createPreviewPathHeader', () => {
+    it('shows the path without a button when no open action is given', () => {
+        const content = document.createElement('div');
+        document.body.appendChild(content);
+        const { header, label, button } = createPreviewPathHeader(content, 'sample.pdf');
+        expect(header.classList.contains('commons-preview-path')).toBe(true);
+        expect(label.textContent).toBe('sample.pdf');
+        expect(button).toBeNull();
+        expect(content.firstElementChild).toBe(header);
+        header.remove();
+        content.remove();
+    });
+
+    it('adds a shared open button that opens the target without bubbling', () => {
+        const content = document.createElement('div');
+        document.body.appendChild(content);
+        const opened: string[] = [];
+        let bubbled = 0;
+        content.addEventListener('click', () => { bubbled++; });
+        const { header, button } = createPreviewPathHeader(content, 'sample.pdf', { open: () => { opened.push('opened'); } });
+        expect(button?.classList.contains('commons-preview-open')).toBe(true);
+        expect(button?.getAttribute('aria-label')).toBe('Open link');
+        // Icon only: the header's text stays the path.
+        expect(header.textContent).toBe('sample.pdf');
+        button?.click();
+        expect(opened).toEqual(['opened']);
+        expect(bubbled).toBe(0);
+        content.remove();
+    });
+
+    it('reports a rejected open through onError', async () => {
+        const content = document.createElement('div');
+        document.body.appendChild(content);
+        const errors: unknown[] = [];
+        const { button } = createPreviewPathHeader(content, 'sample.pdf', {
+            open: () => Promise.reject(new Error('nope')),
+            onError: (error) => { errors.push(error); },
+        });
+        button?.click();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(errors).toHaveLength(1);
+        expect(String(errors[0])).toContain('nope');
+        content.remove();
     });
 });

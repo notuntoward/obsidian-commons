@@ -1,5 +1,25 @@
 # Keyboard Peek-Then-Pin Handoff
 
+## 2026-12-15 — Stage 11 prototype: unified PDF preview chrome and rectangle targets
+
+- Producer trace (temporary probe, deleted afterwards): both entry points emit `hover-link` with source `preview`. Keyboard peek: commons `openNativeHoverPreview`, target `span.cm-hmd-internal-link`, `hoverParent` = the source Markdown view. Reading view: Obsidian's page preview, target `a.internal-link`, `hoverParent` = a plain object. A rectangle link's keyboard peek produced PDF++'s cropped image (`div.pdf-cropped-embed` with a data-URL `img`), not a viewer, so no controller could attach; a page link produced `.pdf-embed` with the native viewer plus the shared path header.
+- Commons `commons/pdf`: `parsePdfSubpath` parses `rect=`; `findPdfPreviewTarget` maps a rectangle through the page view's `viewport.convertToViewportRectangle`, scales it to the rendered page element and returns a `kind: 'rect'` target with `pageEl`. The controller prepares, fits (viewer width and height) and outlines that region like an annotation. No viewport mapping, or a throwing mapping, returns null and keeps native behavior.
+- Commons `commons/preview-focus`: `createPreviewPathHeader(content, path, { open, onError })` adds an icon-only `button.commons-preview-open` (`aria-label="Open link"`). The header's text stays the path, so existing chrome assertions are unaffected.
+- Steady Links: the enhancer passes `open`/`onOpenError` (opens the PDF link in a new leaf; `Notice` on failure) for both entry points, and no longer hides the native preview when no PDF++ bridge exists (stock previews were hidden for about 2.4 s waiting for a controller that cannot exist). Prototype flag `unifiedPdfPreview` (optional setting, not shown in the settings UI, default off): a rectangle link is previewed as the native viewer at its page (`pdfHoverLinktext` strips `rect`), and the chrome is added even without a bridge.
+- Disposable evidence, `tests/obsidian-app/pdf-unified-preview.spec.ts` (7 tests, green on the rebuilt bundles; the pre-fix run failed on the missing outline and open button):
+  - rectangle keyboard peek outlines the region within about 4 px of the fixture's page 2 Square annotation, the region is inside the viewer, and pin, zoom, scroll, dismiss and focus return work with no PDF tab opened;
+  - the default rectangle peek is unchanged (PDF++ cropped embed, no commons chrome);
+  - the reading-view annotation hover gets the same chrome as the keyboard peek;
+  - a rectangle embed in reading view emits no `hover-link` and opens no second preview;
+  - PDF++ existing-tab mode is not hijacked;
+  - stock Obsidian (no PDF++) keeps the native preview visible, with chrome only when the flag is on.
+- Re-run with the mandatory specs in the same run: `preview-zoom.spec.ts` (5) and `pdf-annotation-link.spec.ts` (2), 14/14 green.
+- Other checks: commons `tests/pdf-preview.test.ts` + `tests/preview-focus.test.ts` 18 pass (the new cases failed against the pre-fix source), `tsc --noEmit` and eslint on the changed files clean; Steady Links `tsc --noEmit` clean and `tests/keyboardPeek.test.ts` 49 pass (4 new `pdfHoverLinktext` cases). Full `npm run check` and the inventory sweep were not run; they stay deferred until the user verifies.
+- Not covered: pop-out windows; a reading-view mouse preview for rectangle links (embeds emit no `hover-link`, so it stays native); zoom and outline without the PDF++ bridge (stock Obsidian has no viewer bridge).
+- Stage 11 is committed and pushed: commons (`Unify preview chrome around a rectangle target`), Steady Links and HTML++ on `commons-adoption` as of 2026-12-15. The pre-existing `obsidian-incremental-search` and `obsidian-perplexity-saver` changes were committed and pushed in the same pass (`Capture focus-event call stacks in search focus diagnostics`, `Recognize the Perplexity Session actions menu button`). `docs/modal-appearance.md` carried a one-character heading change that was not part of this work and was committed as-is.
+- `node scripts/inventory.mjs check all` was run on explicit user request and passed: all 14 projects green (commons 412 tests; totals per project in the run log).
+- Stage 12 (follow PDF++ link formats without PDF++ installed) is now defined in `PLAN.md` and queued in `CHECKLIST.md` and `NEXT-SESSION.md`; Stage 11 is unreleased and its default behavior is retained except for the two candidate review points (open button on the preview header; stock previews no longer hidden while waiting for a controller).
+
 ## 2026-12-15 — Disposable preview specs re-run; sweep rule documented
 
 - Both disposable HTML++ specs were re-run against the 2026-12-15 outline/pan/zoom changes on the current bundles: `preview-zoom.spec.ts` and `pdf-annotation-link.spec.ts`, 7 passed (about 1.2 min). Two `preview-zoom.spec.ts` assertions kept a stale 2 px tolerance for the outline edge; they now use 4 px, matching the new 2.5 px outline padding plus half the 1.6 px ink stroke. The pdf-annotation-link 3-4 px tolerances from earlier passed unchanged. This supersedes the "not re-run" notes below; those entries are historical.

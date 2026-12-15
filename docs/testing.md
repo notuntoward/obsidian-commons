@@ -93,12 +93,16 @@ Unit tests cannot see the painted result, the real PDF rasterizer, or focus insi
 popover. After any change to the shared preview presentation path — `commons/src/preview-focus/**`,
 `commons/src/search/outline-overlay.ts`, `commons/src/pdf/**`,
 `obsidian-html-plus-plus/src/view/preview-zoom.ts` or `src/view/hover-preview.ts`, or the
-disposable specs themselves — rebuild the consumer under test and re-run both specs in
+disposable specs themselves — rebuild the consumer under test and re-run the preview specs in
 `obsidian-html-plus-plus` before calling the stage done or recording green:
 
 ```
-npx playwright test --config playwright.obsidian.config.ts tests/obsidian-app/preview-zoom.spec.ts tests/obsidian-app/pdf-annotation-link.spec.ts
+npx playwright test --config playwright.obsidian.config.ts tests/obsidian-app/preview-zoom.spec.ts tests/obsidian-app/pdf-annotation-link.spec.ts tests/obsidian-app/pdf-unified-preview.spec.ts
 ```
+
+`pdf-unified-preview.spec.ts` (Stage 11) covers rectangle targets, the shared open button,
+unchanged defaults, PDF++ existing-tab mode and stock Obsidian; run it together with the two
+older specs whenever the shared path changes.
 
 They launch a throwaway Obsidian profile (fresh temporary vault and synthetic PDFs,
 isolated from the user’s vault) and take roughly a minute. Treat the disposable pass as

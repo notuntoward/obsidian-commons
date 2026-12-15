@@ -255,3 +255,43 @@ Preserve linked page, text selection, annotation and rectangle behavior where su
 - Run the affected projects' configured checks, browser suites and impact-required consumer checks; build and verify affected runtime artifacts.
 
 **End-of-stage user step:** review the prototype against the existing PDF++ hover preview and decide whether the unified style should replace it. Keep the current native mouse and keyboard previews as the default until that decision; manually check the final appearance and interactions in the user's own setup.
+
+## Stage 12 — Follow PDF++ link formats without PDF++ installed
+
+Make every PDF++-formatted PDF link usable in stock Obsidian: opening the link navigates to the linked target even when PDF++ is absent. PDF++ remains authoritative when it is installed; nothing here may change behavior with PDF++ present.
+
+**Motivation.** Stage 11 traced how PDF previews open and found that without PDF++ the only subpath Obsidian honors natively is `page`. `annotation=`, `selection=`, `rect=` and `search=` are PDF++ extensions, so today the file opens (usually at the right page when present) but the linked target is ignored — annotations, highlights, rectangles and searches are unreachable as links in stock Obsidian. The Stage 11 prototype proved the shared controller can locate these targets in the DOM; what is missing is a navigation path that does not depend on PDF++.
+
+**Inventory of the PDF++ subpath vocabulary** (from PDF++'s own docs and source, pinned at 0.40.31):
+
+- `page=N` — honored natively today.
+- `selection=<beginIndex>,<beginOffset>,<endIndex>,<endOffset>` — text selection; indices are PDF.js text-content item indexes plus in-item offsets (this is Obsidian's native text layer too, but the index base must be verified in the harness).
+- `annotation=<id>` — PDF annotation object id; rendered as `section[data-annotation-id="<id>"]` in both Obsidian's native view and PDF++.
+- `rect=<x1>,<y1>,<x2>,<y2>` — rectangle in PDF user space (y up, normalized by the producer); companion parameter `color=<name>` styles the crop/highlight and is ignored for navigation.
+- `offset=<left>,<top>,<zoom>` — absolute position used by "copy link to outline item"; PDF.js-style `XYZ` destination.
+- `search=<query>` with `phrase=`, `caseSensitive=`, `matchDiacritics=`, `entireWord=`, `highlightAll=` — a find-in-document request.
+- `width=<px>` — embed-only; irrelevant here.
+- `pageLabel` does not exist; do not invent it. Unknown keys must be ignored without error.
+
+**Scope.**
+
+- In: following these links from source mode and reading view (click), from the keyboard peek (Enter, Mod+Enter, the preview "Open link" button), and through any path that ends in opening a PDF leaf — implemented once (see Approach) so the entry points cannot drift. Link clicks from other plugins that route through Obsidian's link-open flow are in scope only if they land on the same path.
+- In: an optional *visual confirmation* of the landing target (reuse the commons outline, briefly, like the peek preview does). Included only if it works without PDF++; if the native viewer fights it, record that and ship navigation only.
+- Out: PDF embeds (`![[...]]`) rendering, PDF++ feature parity (copy-link commands, palettes, templates, outline integration), PDF→note links, and any change when PDF++ is installed.
+
+**Approach (to confirm with evidence, in this order)**
+
+1. **Probe the stock native PDF view in the disposable harness.** Record: how the link subpath reaches the view (`leaf.view.getState()` / `getEphemeralState()` / `eState` on open), what `page=` does natively, the exact DOM of page containers, annotation sections and text spans, and whether a `file-open`/view-load hook sees the subpath before first paint. Also probe pop-out windows.
+2. **Implement a native target resolver in commons** (`commons/pdf`, no PDF++ references): given the view and the parsed subpath, produce a target descriptor (page number; DOM anchor for `section[data-annotation-id]` or the text-span range or the rect mapped through the page element's own PDF.js viewport if reachable, else a page scroll only). Use the existing `findPdfPreviewTarget` logic where it applies, removing the PDF++ bridge requirement for native DOM anchors. Never throw; unknown shapes yield "open the file, at most jump to the page".
+3. **Apply the resolver once the leaf opens**, via the workspace `file-open`/view lifecycle in a small Steady Links (or commons) module hooked at plugin load. One code path covers clicks, keyboard peek and the open button — do not intercept mouse events or swallow clicks.
+4. **`search=`**: evaluate whether the native find controller can be driven from the view; if not trivially reachable and stable, declare it unsupported with a clear fallback (open at page 1 + no-op) and note it in the docs. Do not build a custom search UI for this stage.
+5. **Coexistence with PDF++**: gate everything on `!win.pdfPlus` (or on the PDF++ bridge being unavailable) so the installed-PDF++ path is byte-for-byte unchanged.
+
+**Tests and exit criteria**
+
+- New disposable spec (stock profile, no PDF++): for each in-scope subpath shape, from source mode and from reading view, and via the keyboard peek open path — assert the PDF leaf opens, the target page is current, the target (annotation/selection/rect/offset) is scrolled into view, and a painted confirmation appears if implemented; assert no console errors. Each test fails before the fix.
+- Unit tests for subpath → native-target mapping (JSDOM with a synthetic viewer DOM), malformed/unknown parameters, and the PDF++-present no-op.
+- `npm run check` in commons and affected consumers, plus `node scripts/inventory.mjs check all` at stage end (shared-surface source change). Bundles rebuilt and artifacts verified.
+- Manual: the user opens representative links in their own vault without PDF++ and reports the first failing case.
+
+**End-of-stage user step:** with PDF++ disabled or uninstalled, try `page`, `selection`, `annotation`, `rect` and `offset` links from a real note (source mode and reading view) and from the keyboard peek, including one pop-out window; report any format that does not land on its target.

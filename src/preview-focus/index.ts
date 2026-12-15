@@ -4,6 +4,7 @@
  * kinds cannot drift apart. Consumers only provide the target's line boxes
  * and the page that contains their other highlights.
  */
+import { setIcon } from 'obsidian';
 import { centerScrollRect, type ClientRectLike } from '../geometry';
 import { createOutlineOverlay, type OutlineOverlay } from '../search';
 import { joinedOutlinePath } from '../search/match-geometry';
@@ -68,7 +69,18 @@ export function computePreviewScale(target: PreviewTarget, options: PreviewFitOp
     return Number.isFinite(desired) ? desired : 1;
 }
 
-export function createPreviewPathHeader(content: HTMLElement, path: string): { header: HTMLDivElement; label: HTMLSpanElement } {
+export interface PreviewPathHeaderOptions {
+    /** Opens the previewed target; adds the shared open button to the header row. */
+    open?: () => void | Promise<void>;
+    /** Called when `open` throws or rejects. */
+    onError?: (error: unknown) => void;
+}
+
+export function createPreviewPathHeader(
+    content: HTMLElement,
+    path: string,
+    options: PreviewPathHeaderOptions = {},
+): { header: HTMLDivElement; label: HTMLSpanElement; button: HTMLButtonElement | null } {
     const doc = content.ownerDocument;
     if (!doc.querySelector('style[data-commons-preview-path]')) {
         const style = doc.createElement('style');
@@ -81,6 +93,7 @@ export function createPreviewPathHeader(content: HTMLElement, path: string): { h
             padding: var(--size-4-2); position: sticky; top: 0; z-index: 1;
         }
         .commons-preview-path > span { min-width: 0; }
+        .commons-preview-open { flex: none; }
         .commons-preview-path-host:has(> .commons-preview-path) {
             flex-direction: column; align-items: stretch;
         }
@@ -92,9 +105,30 @@ export function createPreviewPathHeader(content: HTMLElement, path: string): { h
     const label = doc.createElement('span');
     label.textContent = path;
     header.append(label);
+    let button: HTMLButtonElement | null = null;
+    if (options.open) {
+        const open = options.open;
+        button = doc.createElement('button');
+        button.className = 'clickable-icon commons-preview-open';
+        button.setAttribute('aria-label', 'Open link');
+        button.setAttribute('title', 'Open link');
+        // Icon only: the header's text stays the path, so existing chrome
+        // assertions and screen readers reading the row are unaffected.
+        setIcon(button, 'maximize-2');
+        button.addEventListener('click', (event) => {
+            event.stopPropagation();
+            try {
+                const result = open();
+                if (result) void Promise.resolve(result).catch((error: unknown) => options.onError?.(error));
+            } catch (error) {
+                options.onError?.(error);
+            }
+        });
+        header.append(button);
+    }
     content.classList.add('commons-preview-path-host');
     content.prepend(header);
-    return { header, label };
+    return { header, label, button };
 }
 
 export function markPreviewHighlights<T extends Element>(

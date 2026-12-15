@@ -95,7 +95,16 @@ Plan status: Stages 1-10 complete (Stage 10 confirmed by the user 2026-12-15). S
 
 ## Stage 11 — Unified HTML-style PDF previews
 
-- [ ] Evaluate native/PDF++ hover and prototype a shared HTML-style PDF preview for mouse and keyboard in disposable profiles with synthetic PDFs.
-- [ ] Preserve supported page, selection, annotation and rectangle targets, navigation, focus and ordinary link clicks; the user says PDF++'s broken PDF-to-Markdown preview surface need not be preserved, but other PDF++ features remain in scope. Retain Stage 10 Preview Zoom behavior if required; document unsupported modes and safe fallbacks.
-- [ ] Verify actual painted highlights and interaction parity in disposable profiles, including stock/PDF++, existing-tab mode and pop-outs; run affected checks, browser suites and artifact verification.
+- [ ] Evaluate native/PDF++ hover and prototype a shared HTML-style PDF preview for mouse and keyboard in disposable profiles with synthetic PDFs. Done so far (2026-12-15, uncommitted): producer trace for both entry points; commons rectangle targets and a shared open button; Steady Links prototype flag `unifiedPdfPreview` (default off); disposable spec `pdf-unified-preview.spec.ts` (7 tests) covering rectangle, annotation and page targets, defaults, existing-tab mode and stock Obsidian. Pop-outs and a reading-view mouse preview for rectangle links are not covered.
+- [ ] Preserve supported page, selection, annotation and rectangle targets, navigation, focus and ordinary link clicks; the user says PDF++'s broken PDF-to-Markdown preview surface need not be preserved, but other PDF++ features remain in scope. Retain Stage 10 Preview Zoom behavior if required; document unsupported modes and safe fallbacks. Defaults are unchanged and guarded by disposable tests; Stage 10 zoom/pan/pin specs still pass (14/14 with the new spec).
+- [ ] Verify actual painted highlights and interaction parity in disposable profiles, including stock/PDF++, existing-tab mode and pop-outs; run affected checks, browser suites and artifact verification. Painted region, page/scroll state, pin, zoom, scroll, dismiss and focus return are asserted for the rectangle target; full `npm run check` and the inventory sweep are still deferred, and pop-outs are untested.
 - [ ] USER: compare the prototype with native PDF++ hover and decide whether to replace the current default; manually verify the chosen experience in the real app.
+
+## Stage 12 — Follow PDF++ link formats without PDF++ installed
+
+- [ ] In the disposable stock profile, probe how the native PDF view receives the subpath (open state, ephemeral state, load timing, pop-outs) and record the exact shapes and DOM anchors.
+- [ ] Commons: native target resolver for `page`, `selection`, `annotation`, `rect`, `offset` (and `search` if feasible); ignore `color`/`width`; no PDF++ references; never throws.
+- [ ] Steady Links: apply the resolver on PDF leaf open when PDF++ is absent; single path covering clicks, keyboard peek open, and the preview open button.
+- [ ] Disposable stock-Obsidian spec covering every in-scope subpath shape from source mode, reading view and the peek open action, plus unit tests for the mapping and the PDF++-present no-op.
+- [ ] Decide pop-out behavior and record it; run `npm run check` in commons and consumers, `node scripts/inventory.mjs check all`, rebuild and verify artifacts.
+- [ ] USER: with PDF++ disabled or removed, open representative `page`/`selection`/`annotation`/`rect`/`offset` links from source mode, reading view and the keyboard peek, including one pop-out; report the first failing case.

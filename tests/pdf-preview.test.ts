@@ -89,3 +89,49 @@ describe('PDF preview helpers', () => {
         document.body.style.removeProperty('--font-text-size');
     });
 });
+
+describe('PDF rectangle targets', () => {
+    function rectHandle(viewport?: { width: number; height: number; convertToViewportRectangle?: (rect: number[]) => number[] }): PdfViewerHandle {
+        const page = document.createElement('div');
+        page.className = 'page';
+        page.getBoundingClientRect = () => ({
+            left: 100, top: 50, right: 700, bottom: 950, width: 600, height: 900, x: 100, y: 50, toJSON: () => ({}),
+        }) as DOMRect;
+        return {
+            pdfViewer: { currentPageNumber: 2, getPageView: () => ({ div: page, ...(viewport ? { viewport } : {}) }) },
+            scrollContainer: page,
+        } as unknown as PdfViewerHandle;
+    }
+
+    it('parses a rect subpath and rejects malformed ones', () => {
+        expect(parsePdfSubpath('#page=2&rect=60,180,540,420')).toEqual({ page: 2, rect: [60, 180, 540, 420] });
+        expect(parsePdfSubpath('#rect=1,2,3')).toEqual({});
+    });
+
+    it('maps a rect subpath onto the rendered page region', () => {
+        const handle = rectHandle({ width: 600, height: 900, convertToViewportRectangle: () => [120, 300, 480, 620] });
+        const target = findPdfPreviewTarget(handle, '#page=2&rect=60,180,540,420');
+        expect(target?.kind).toBe('rect');
+        expect(target?.spans).toEqual([]);
+        expect(target?.section).toBeNull();
+        expect(target?.fontPx).toBeNull();
+        expect(target?.pageEl).toBe(handle.scrollContainer);
+        expect(target?.fragments.map(({ left, top, width, height }) => [left, top, width, height])).toEqual([[220, 350, 360, 320]]);
+    });
+
+    it('scales the mapped region to the rendered page size', () => {
+        const handle = rectHandle({ width: 300, height: 450, convertToViewportRectangle: () => [120, 300, 480, 620] });
+        const target = findPdfPreviewTarget(handle, '#page=2&rect=60,180,540,420');
+        expect(target?.fragments.map(({ left, top, width, height }) => [left, top, width, height])).toEqual([[340, 650, 720, 640]]);
+    });
+
+    it('returns null when the page view cannot map the rectangle', () => {
+        expect(findPdfPreviewTarget(rectHandle(), '#page=2&rect=60,180,540,420')).toBeNull();
+        const throwing = rectHandle({
+            width: 600,
+            height: 900,
+            convertToViewportRectangle: () => { throw new Error('no viewport'); },
+        });
+        expect(findPdfPreviewTarget(throwing, '#page=2&rect=60,180,540,420')).toBeNull();
+    });
+});

@@ -8,6 +8,24 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Stage 11 prototype and Stage 12 planned (2026-12-15)
+
+- `commons/pdf` maps PDF++ rectangle subpaths to a page region (outline, fit, center) and
+  `commons/preview-focus` gained a shared icon-only open button in the path header. Steady
+  Links passes the open action for both entry points, no longer hides stock previews when no
+  PDF++ bridge exists, and adds a default-off prototype flag `unifiedPdfPreview` (optional
+  setting, not in the settings UI) that previews rectangle links as the native viewer and
+  adds the chrome without a bridge.
+- Disposable evidence: `pdf-unified-preview.spec.ts` (7) with `preview-zoom.spec.ts` (5) and
+  `pdf-annotation-link.spec.ts` (2), 14/14 green on rebuilt bundles; `node scripts/inventory.mjs
+  check all` is green (14/14). Stage 11 and Stage 10 work is committed and pushed on
+  `commons-adoption`; defaults unchanged except the header open button and the stock-viewer fix.
+- Stage 12 is defined in `docs/keyboard-peek/PLAN.md`: follow every PDF++ link format
+  (`page`, `selection`, `annotation`, `rect`, `offset`; `search` if feasible) without PDF++
+  installed, via a native target resolver and one shared open path. Plan and checklist:
+  `docs/keyboard-peek/{PLAN,CHECKLIST,NEXT-SESSION}.md`. Pop-out coverage, the default-replacement
+  decision and the full release gate remain open; nothing in this entry authorizes a release.
+
 ## Watchword no-flash player overlays (2026-12-14)
 
 - Timestamp seeks recreated YouTube controls after screenshot-only cleanup.

@@ -26,6 +26,8 @@ export interface PdfSubpath {
     page?: number;
     selection?: [number, number, number, number];
     annotation?: string;
+    /** PDF++ rectangle in PDF user space, as PDF++ writes it (`rect=x1,y1,x2,y2`). */
+    rect?: [number, number, number, number];
 }
 
 export function parsePdfSubpath(subpath: string): PdfSubpath {
@@ -48,6 +50,13 @@ export function parsePdfSubpath(subpath: string): PdfSubpath {
     }
     const annotation = params.get('annotation');
     if (annotation) result.annotation = annotation;
+    const rect = params.get('rect');
+    if (rect) {
+        const values = rect.split(',').map((value) => Number(value.trim()));
+        if (values.length === 4 && values.every((value) => Number.isFinite(value))) {
+            result.rect = values as [number, number, number, number];
+        }
+    }
     return result;
 }
 
@@ -56,9 +65,16 @@ interface PdfEventBus {
     off?: (name: string, handler: (event: unknown) => void) => void;
 }
 
+interface PdfViewportLike {
+    width?: number;
+    height?: number;
+    convertToViewportRectangle?: (rect: number[]) => number[];
+}
+
 interface PageViewLike {
     div?: HTMLElement;
     textLayer?: { div?: HTMLElement };
+    viewport?: PdfViewportLike;
 }
 
 interface PdfJsViewerLike {
@@ -126,6 +142,10 @@ export interface PdfPreviewTarget {
     readonly section: Element | null;
     /** Rendered font size in CSS pixels, or null when no readable text exists. */
     readonly fontPx: number | null;
+    /** Which subpath kind produced the target. */
+    readonly kind?: 'annotation' | 'selection' | 'rect';
+    /** The rendered page element, when the target is not a text span or annotation. */
+    readonly pageEl?: HTMLElement | null;
 }
 
 function rectsOf(elements: Iterable<Element>): DOMRect[] {
@@ -173,7 +193,35 @@ function fontPxOf(spans: HTMLElement[]): number | null {
     );
 }
 
-/** Locate the linked selection or annotation in a rendered preview page. */
+/**
+ * Client-space rectangle for a PDF++ `rect=` subpath. PDF++ writes the region
+ * in PDF user space (already normalized), so it is mapped through the page
+ * view's own viewport and then scaled to the rendered page element. Returns
+ * null when the page view cannot map it, so callers keep native behavior.
+ */
+function rectRegion(pageView: PageViewLike, rect: readonly [number, number, number, number]): DOMRect | null {
+    const div = pageView.div;
+    const win = div?.ownerDocument.defaultView;
+    const viewport = pageView.viewport;
+    if (!div || !win || typeof viewport?.convertToViewportRectangle !== 'function') return null;
+    let mapped: unknown;
+    try {
+        mapped = viewport.convertToViewportRectangle([rect[0], rect[1], rect[2], rect[3]]);
+    } catch {
+        return null;
+    }
+    if (!Array.isArray(mapped) || mapped.length < 4 || !mapped.slice(0, 4).every((value) => Number.isFinite(value))) return null;
+    const [x1, y1, x2, y2] = mapped.slice(0, 4) as number[];
+    const pageRect = div.getBoundingClientRect();
+    const scaleX = viewport.width && viewport.width > 0 ? pageRect.width / viewport.width : 1;
+    const scaleY = viewport.height && viewport.height > 0 ? pageRect.height / viewport.height : 1;
+    const width = Math.abs(x2 - x1) * scaleX;
+    const height = Math.abs(y2 - y1) * scaleY;
+    if (!(width > 1) || !(height > 1)) return null;
+    return new win.DOMRect(pageRect.left + Math.min(x1, x2) * scaleX, pageRect.top + Math.min(y1, y2) * scaleY, width, height);
+}
+
+/** Locate the linked selection, annotation or rectangle in a rendered preview page. */
 export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string): PdfPreviewTarget | null {
     const parsed = parsePdfSubpath(subpath);
     const page = parsed.page ?? handle.pdfViewer.currentPageNumber;
@@ -209,6 +257,7 @@ export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string): 
                     painted: spanRects.length ? null : section,
                     section,
                     fontPx: fontPxOf(targetSpans),
+                    kind: 'annotation',
                 };
             }
         }
@@ -220,7 +269,23 @@ export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string): 
         ).filter((span, index, all) => all.indexOf(span) === index);
         const fragments = rectsOf(selected);
         if (fragments.length) {
-            return { page, fragments, spans: selected, painted: null, section: null, fontPx: fontPxOf(selected) };
+            return { page, fragments, spans: selected, painted: null, section: null, fontPx: fontPxOf(selected), kind: 'selection' };
+        }
+    }
+
+    if (parsed.rect) {
+        const region = rectRegion(pageView, parsed.rect);
+        if (region) {
+            return {
+                page,
+                fragments: [region],
+                spans: [],
+                painted: null,
+                section: null,
+                fontPx: null,
+                kind: 'rect',
+                pageEl: pageView.div,
+            };
         }
     }
     return null;
@@ -352,7 +417,7 @@ export function createPdfPreviewController(
             applySpotlight(null);
             return;
         }
-        const page = (target.spans[0]?.closest<HTMLElement>('.page') ?? target.section?.closest<HTMLElement>('.page') ?? (target.painted?.instanceOf(HTMLElement) ? target.painted.closest<HTMLElement>('.page') : null)) ?? null;
+        const page = (target.pageEl ?? target.spans[0]?.closest<HTMLElement>('.page') ?? target.section?.closest<HTMLElement>('.page') ?? (target.painted?.instanceOf(HTMLElement) ? target.painted.closest<HTMLElement>('.page') : null)) ?? null;
         applySpotlight(page);
         const lines = linesOf(target.fragments, target.section ? null : target.spans[0]);
         if (target.spans.length) {
@@ -364,6 +429,14 @@ export function createPdfPreviewController(
         if (target.painted) {
             // Scanned pages have no text layer: outline the painted annotation
             // fragments themselves, keeping the annotation's own colors.
+            if (!page) return;
+            focus ??= createPreviewFocus(page);
+            focus.paint(target.fragments.map((fragment) => previewLineOf(fragment)), { scheme: 'light' });
+            return;
+        }
+        if (target.kind === 'rect') {
+            // A rectangle link targets a page region, not text: outline the
+            // region itself so the preview shows what the link points at.
             if (!page) return;
             focus ??= createPreviewFocus(page);
             focus.paint(target.fragments.map((fragment) => previewLineOf(fragment)), { scheme: 'light' });
@@ -440,7 +513,7 @@ export function createPdfPreviewController(
         const parsed = parsePdfSubpath(subpath);
         const scroller = handle.scrollContainer;
         try {
-            if (!parsed.annotation && !parsed.selection) return;
+            if (!parsed.annotation && !parsed.selection && !parsed.rect) return;
             preparePdfPreview(root);
             let previous = '';
             let stable = 0;
@@ -458,6 +531,7 @@ export function createPdfPreviewController(
             if (!target) return;
             if (options.autoReadable) {
                 const current = scale();
+                const region = target.kind === 'rect';
                 const pageWidth = target.section?.closest('.page')?.getBoundingClientRect().width;
                 const targetRatio = elementsXHeightRatio(target.spans);
                 const perceived = target.fontPx === null ? null
@@ -465,10 +539,12 @@ export function createPdfPreviewController(
                 const factor = computePreviewScale({ lines: linesOf(target.fragments), fontPx: perceived }, {
                     minReadablePx: options.minReadablePx ?? 11,
                     viewportWidth: scroller.clientWidth,
-                    fitWholeWidth: Boolean(target.section),
-                    widthRatio: target.section ? 0.98 : undefined,
+                    fitWholeWidth: Boolean(target.section) || region,
+                    widthRatio: target.section || region ? 0.98 : undefined,
                     ...(target.section && pageWidth ? { minimumFactor: Math.min(1, scroller.clientWidth / pageWidth) } : {}),
-                    ...(target.section && target.fontPx === null ? { viewportHeight: scroller.clientHeight, maxGrow: MAX_SCALE / current } : {}),
+                    ...((target.section && target.fontPx === null) || region
+                        ? { viewportHeight: scroller.clientHeight, maxGrow: MAX_SCALE / current }
+                        : {}),
                 });
                 baseScale = clampScale(current * factor);
                 await applyScale(baseScale, false);
