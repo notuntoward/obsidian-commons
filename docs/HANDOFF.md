@@ -42,12 +42,12 @@ Detailed history through 2026-11-15 remains in:
   `tests/capture.test.ts` and these two documentation entries. Other dirty library
   changes predate this task. No release, tag, commit or push is requested.
 
-## Keyboard Peek-Then-Pin (Stage 10 regression review; unified PDF preview evaluation next)
+## Keyboard Peek-Then-Pin (Stage 10 complete; unified PDF preview evaluation next)
 
-- User reports that PDF++ annotation-link hovers can retain the tiny native view without zoom controls, while HTML++ snapshots can use the wrong zoom, stack per-line rectangles, or clip the leading glyph. Stage 10 is not accepted as complete; see the newest `keyboard-peek/HANDOFF.md` entry for the missed test boundaries and a measured 22 px HTML overlay mismatch.
+- Stage 10 is complete; the user confirmed it on 2026-12-15 after the 2026-12-14 regression fixes and the 2026-12-15 outline, pan and zoom follow-ups. Start Stage 11 from `keyboard-peek/NEXT-SESSION.md`; the detailed record is in `keyboard-peek/HANDOFF.md`.
 - The user says PDF++'s PDF-to-Markdown preview is already broken and need not be preserved. Stage 11 may replace that preview surface with one shared HTML-style preview, but do not remove other PDF++ features or switch the default without the user's decision.
-- The previous 5/5 disposable preview tests, 23/23 affected set, and recorded consumer checks are historical and do not prove these reported paths. Add regressions for the exact annotation hover, multi-line joined outline, first/last glyph alignment, and repeated zoom state.
-- **Do not run `node scripts/inventory.mjs check all` until the user explicitly asks after the queued preview bugs are fixed.** Target only affected checks before that gate. Keep all current dirty worktrees intact; no publication is authorized.
+- Historical: the 2026-12-14 disposable preview tests and recorded consumer checks predate the 2026-12-15 outline, pan and zoom edits, which have not yet been re-run in disposable Obsidian.
+- **Inventory sweep and disposable specs (2026-12-15):** `check all` green on all 14 projects (HTML++ was fixed first by updating two unit tests to the shared path header). The disposable `preview-zoom` and `pdf-annotation-link` specs were also re-run and pass (7 tests); they are now a mandatory stage-exit gate for preview-path changes (see `testing.md`).
 
 ## Shared link path rewriting and format stewardship
 

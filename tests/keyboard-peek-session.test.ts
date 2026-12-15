@@ -710,11 +710,11 @@ describe('hover-popover preview session', () => {
         const s = open();
         s.pin();
         press(surface, 'ArrowRight', {}, 'ArrowRight');
-        expect(left).toBe(300);
+        expect(left).toBe(140);
         press(surface, 'b', { ctrl: true }, 'KeyB');
         expect(left).toBe(100);
         press(surface, 'f', { ctrl: true }, 'KeyF');
-        expect(left).toBe(300);
+        expect(left).toBe(140);
     });
 
     it('pointer hover events never pin, dismiss, or hide an unpinned preview', () => {

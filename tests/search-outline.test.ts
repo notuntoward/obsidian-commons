@@ -6,15 +6,19 @@ function rect(left: number, top: number, right: number, bottom: number): DOMRect
 }
 
 describe('linked-target outline overlay', () => {
-    it('paints merged client-space boxes into the host and clears them', () => {
+    it('paints a halo under the ink with identical geometry and clears both', () => {
         const host = document.createElement('div');
         document.body.appendChild(host);
         host.getBoundingClientRect = () => rect(100, 200, 600, 800);
         const overlay = createOutlineOverlay(host);
         overlay.paint([rect(120, 220, 200, 240)], host);
-        const path = host.querySelector('path');
-        expect(path?.getAttribute('class')).toBe('commons-target-outline');
-        expect(path?.getAttribute('d')).toContain('M');
+        const halo = host.querySelector('.commons-target-outline-halo');
+        const ink = host.querySelector('.commons-target-outline');
+        expect(halo?.getAttribute('d')).toBeTruthy();
+        expect(ink?.getAttribute('d')).toBe(halo?.getAttribute('d'));
+        expect(
+            Array.from(host.querySelectorAll('path')).map((path) => path.classList.contains('commons-target-outline-halo')),
+        ).toEqual([true, false]);
         expect(host.querySelector('svg')?.getAttribute('width')).not.toBeNull();
         overlay.clear();
         expect(host.querySelector('path')).toBeNull();

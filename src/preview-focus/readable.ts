@@ -16,3 +16,5 @@ export function minReadablePreviewPx(doc: Document, source?: Element | null): nu
     if (!Number.isFinite(textSize) || textSize <= 0) textSize = 16;
     return Math.max(11, textSize * 0.75);
 }
+
+export { noteXHeightRatio, elementsXHeightRatio, perceivedFontPx } from './xheight';

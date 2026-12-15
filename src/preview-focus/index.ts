@@ -6,7 +6,8 @@
  */
 import { centerScrollRect, type ClientRectLike } from '../geometry';
 import { createOutlineOverlay, type OutlineOverlay } from '../search';
-import { joinedOutlinePath, markerBox } from '../search/match-geometry';
+import { joinedOutlinePath } from '../search/match-geometry';
+import { outlineSchemeFor, PREVIEW_OUTLINE_HALO, PREVIEW_OUTLINE_INK, type PreviewOutlineScheme } from './backdrop';
 
 export interface PreviewLine {
     left: number;
@@ -123,27 +124,20 @@ export function rectToPreviewLine(rect: ClientRectLike): PreviewLine {
     return previewLineOf({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
 }
 
+/** Breathing room between the target's ink and the outline stroke. */
+export const PREVIEW_OUTLINE_PAD_X = 2.5;
+export const PREVIEW_OUTLINE_PAD_Y = 1.5;
+
 /** One rounded polygon around the whole target, joined line to line like a browser outline. */
 export function previewOutlinePath(lines: readonly PreviewLine[]): string {
     if (!lines.length) return '';
-    const boxes = lines.map((line) => markerBox({
-        ...line,
-        inkTop: line.top,
-        inkBottom: line.bottom,
-        clip: { left: Number.NEGATIVE_INFINITY, top: Number.NEGATIVE_INFINITY, right: Number.POSITIVE_INFINITY, bottom: Number.POSITIVE_INFINITY },
-    }) ?? line);
-    return joinedOutlinePath(boxes);
-}
-
-/** A single line just below the target: the accent underline drawn by search, previews and PDFs. */
-function round(value: number): string {
-    return String(Math.round(value * 100) / 100);
-}
-
-export function previewUnderlinePath(lines: readonly PreviewLine[]): string {
-    const last = lines[lines.length - 1];
-    if (!last) return '';
-    return `M${round(last.left)} ${round(last.bottom)} L${round(last.right)} ${round(last.bottom)}`;
+    const padded = lines.map((line) => ({
+        left: line.left - PREVIEW_OUTLINE_PAD_X,
+        right: line.right + PREVIEW_OUTLINE_PAD_X,
+        top: line.top - PREVIEW_OUTLINE_PAD_Y,
+        bottom: line.bottom + PREVIEW_OUTLINE_PAD_Y,
+    }));
+    return joinedOutlinePath(padded);
 }
 
 /** Width of the widest target line, used by consumers to judge a fit. */
@@ -155,8 +149,12 @@ export function widestPreviewLine(lines: readonly PreviewLine[]): number {
 export interface PreviewFocusOptions {
     /** Draw the outline polygon around the target. */
     outline?: boolean;
-    /** Draw the underline below the target. */
-    underline?: boolean;
+    /**
+     * Light or dark backdrop behind the target. Defaults to probing the
+     * ancestors of `target`/`host` for an opaque background. Pass `'light'`
+     * for PDF pages, which are always light canvases.
+     */
+    scheme?: PreviewOutlineScheme;
     /** CSS zoom currently applied by an ancestor, so the overlay cancels it. */
     coordinateScale?: number;
     /**
@@ -219,10 +217,8 @@ export function createPreviewFocus(host: HTMLElement): PreviewFocus {
                 lineTop: line.lineTop - origin.top + shift,
                 lineBottom: line.lineBottom - origin.top + shift,
             }));
-            const d = [
-                options.underline ? previewUnderlinePath(local) : '',
-                options.outline === false ? '' : previewOutlinePath(local),
-            ].filter(Boolean).join(' ');
+            const scheme = options.scheme ?? outlineSchemeFor(host.ownerDocument, options.target ?? host);
+            const d = options.outline === false ? '' : previewOutlinePath(local);
             if (!d) {
                 overlay?.clear();
                 return;
@@ -234,6 +230,9 @@ export function createPreviewFocus(host: HTMLElement): PreviewFocus {
                 bottom: Math.max(...lines.map((line) => line.bottom)) + shift,
             }];
             const view = svg();
+            const svgElement = view.element as SVGSVGElement & { style: CSSStyleDeclaration };
+            svgElement.style.setProperty('--commons-outline-ink', PREVIEW_OUTLINE_INK[scheme]);
+            svgElement.style.setProperty('--commons-outline-halo', PREVIEW_OUTLINE_HALO[scheme]);
             view.paint(boxes, options.target ?? host, 4, factor, options.targetRect, d);
         },
         clear() {

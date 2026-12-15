@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin Checklist
 
-Plan status: Stages 8 and 9 complete; Stage 10 is under regression review after the user's reports of PDF zoom/control routing and HTML zoom/outline misalignment. Do not call Stage 10 complete until those reported outcomes have passing reproductions. Stage 11 is unified HTML-style PDF previews. The user says the existing PDF++ PDF-to-Markdown preview need not be preserved, but no default switch is authorized yet. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
+Plan status: Stages 1-10 complete (Stage 10 confirmed by the user 2026-12-15). Stage 11 is next: unified HTML-style PDF previews. The user says the existing PDF++ PDF-to-Markdown preview need not be preserved, but no default switch is authorized yet. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
 
 ## Planning
 
@@ -89,9 +89,9 @@ Plan status: Stages 8 and 9 complete; Stage 10 is under regression review after 
 - [x] Implement HTML++ snapshot-preview zoom on the extracted snapshot zoom recipe, with the shared outline overlay and per-preview state.
 - [x] Consolidate incremental-search PDF viewer resolution and centering math into commons and keep its suites green.
 - [x] Verify the original synthetic PDF and HTML previews in the disposable profile; run affected specs, consumer checks, bundles and artifact fingerprints. These earlier checks did not cover all user-reported paths below.
-- [ ] Reproduce and fix the reported PDF++ annotation-hover routing/zoom-controls issue and the HTML++ intermittent zoom, joined-outline and leading-character alignment issues. Add regressions for the exact triggers and assert the painted result.
-- [ ] Defer `node scripts/inventory.mjs check all` until the user explicitly requests it after the queued regressions are fixed.
-- [ ] USER: manually confirm the repaired PDF and HTML previews in your vault before marking Stage 10 complete.
+- [x] Reproduce and fix the reported PDF++ annotation-hover routing/zoom-controls issue and the HTML++ intermittent zoom, joined-outline and leading-character alignment issues. Add regressions for the exact triggers and assert the painted result. (2026-12-14 fixes; 2026-12-15 follow-ups: halo-and-ink outline with a backdrop light/dark probe, underline removed, padded outline, 40 px horizontal pan, x-height perceived-size zoom, 16 ms PDF controller retry.)
+- [x] Run `node scripts/inventory.mjs check all` (requested by the user 2026-12-15): all projects pass. HTML++ initially failed on 2 pre-existing stale unit tests, fixed by updating the tests to the shared path header (no product code change); `inventory.mjs check obsidian-html-plus-plus` then passed (301 tests). The sweep covers the 2026-12-15 commons, Steady Links and HTML++ edits.
+- [x] USER (confirmed 2026-12-15): Stage 10 complete.
 
 ## Stage 11 — Unified HTML-style PDF previews
 

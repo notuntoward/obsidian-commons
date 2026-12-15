@@ -123,7 +123,7 @@ decisions, incomplete work and verification gates.
   honest.
 
 - [x] **DECIDED 2026-12-14:** snapshot-preview console-noise policy: clear console noise without changing the captured file structure (preview-only option b). See `keyboard-peek/CHECKLIST.md` Stage 9.
-- [ ] Complete the keyboard peek-then-pin initiative: Stages 1-9 complete; Stage 10 is under regression review (user-reported PDF++ hover routing/zoom and HTML++ zoom/outline alignment bugs remain open). Stage 11 evaluates a unified HTML-style PDF preview. The user says the broken PDF++ PDF-to-Markdown preview need not be preserved, but no default switch is authorized. Do not run the full inventory check until the user explicitly requests it after the queued fixes. Stage tracking is in [`keyboard-peek/CHECKLIST.md`](keyboard-peek/CHECKLIST.md).
+- [ ] Complete the keyboard peek-then-pin initiative: Stages 1-10 complete (Stage 10 confirmed by the user 2026-12-15); Stage 11 evaluates a unified HTML-style PDF preview and is next. The user says the broken PDF++ PDF-to-Markdown preview need not be preserved, but no default switch is authorized. Do not run the full inventory check until the user explicitly requests it. Stage tracking is in [`keyboard-peek/CHECKLIST.md`](keyboard-peek/CHECKLIST.md).
 
 ## Release gate
 

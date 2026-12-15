@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin: Multi-Plugin Plan
 
-Status: Stages 1-9 are complete in code and disposable-profile verification (Stage 9 on 2026-12-14, including the snapshot-noise decision and the PDF++ matrix). Stage 10 is under regression review after user-reported PDF and HTML preview failures; see the newest `HANDOFF.md` entry. Release items remain open. Stage 11 evaluates a unified HTML-style PDF preview after the reported regressions are resolved.
+Status: Stages 1-9 are complete in code and disposable-profile verification (Stage 9 on 2026-12-14, including the snapshot-noise decision and the PDF++ matrix). Stage 10 is complete (user confirmed 2026-12-15) after the PDF and HTML preview regression fixes recorded in `HANDOFF.md`. Release items remain open. Stage 11 (a unified HTML-style PDF preview) is next; start from `NEXT-SESSION.md`.
 
 This initiative is separate from the main commons-adoption phases. It adds a reusable keyboard peek/pin/scroll service to commons, with independent providers in HTML++, Steady Links, and Watchword. One stage is completed per session.
 
@@ -38,6 +38,8 @@ This initiative is separate from the main commons-adoption phases. It adds a reu
 Detailed work is tracked in this folder. The root `docs/PLAN.md`, `docs/CHECKLIST.md`, `docs/HANDOFF.md`, and `docs/NEXT-SESSION.md` keep short pointers so the standard commons entry point leads to the current stage. Keep handoff entries concise and newest-first, following the root handoff convention; archive detail only if needed.
 
 At each stage end, update this folder's checklist, handoff, and exact next-session prompt; update the short root pointers; record branch/commit identity and test results. Before and after every source/API change, run `node scripts/inventory.mjs impact`; run only the consumer checks it requires. Use disposable Obsidian profiles and synthetic files for app tests, never the user's real vault. A source release, tag, or dependency flip is not authorized by this plan; follow the root release gate and obtain the required user authorization.
+
+Preview changes additionally run the disposable `obsidian-html-plus-plus` preview specs as part of the stage exit criteria; see [`../testing.md`](../testing.md), "Required disposable runs for preview changes".
 
 **End-of-stage user step.** Every stage's final report ends with one of three items, and the item is recorded in that stage's `CHECKLIST.md` under a `USER` line:
 
@@ -240,7 +242,7 @@ Improve PDF and HTML annotation-link previews so the linked target is immediatel
 
 ## Stage 11 — Unified HTML-style PDF previews
 
-After Stage 10's user-reported regressions are resolved, evaluate and develop option 3: an HTML-style PDF preview shared by mouse hover and keyboard activation. **Read [the Stage 11 starting points and Stage 7 evidence](HANDOFF.md#stage-11--implementation-starting-points) and the newest regression handoff before investigating or designing the implementation.** First trace the exact Obsidian/PDF++ hover producers and inspect the existing HTML preview, then prototype the unified surface in a disposable profile with synthetic PDFs. Compare the rendered targets and interaction paths before deciding the default.
+With Stage 10 complete, evaluate and develop option 3: an HTML-style PDF preview shared by mouse hover and keyboard activation. **Read [the Stage 11 starting points and Stage 7 evidence](HANDOFF.md#stage-11--implementation-starting-points) and the newest regression handoff before investigating or designing the implementation.** First trace the exact Obsidian/PDF++ hover producers and inspect the existing HTML preview, then prototype the unified surface in a disposable profile with synthetic PDFs. Compare the rendered targets and interaction paths before deciding the default.
 
 **User clarification (2026-12-14):** the user says PDF++'s PDF-to-Markdown preview is already broken in their setup and does not need to be preserved. Stage 11 may replace that preview path with the unified surface; this does not authorize removing other PDF++ features or silently switching the default. The user also explicitly deferred `node scripts/inventory.mjs check all` until the queued preview regressions are fixed and they ask for it.
 

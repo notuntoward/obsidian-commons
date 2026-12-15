@@ -1,9 +1,11 @@
 import { outlinePolygonsPath, type MatchBox } from './match-geometry';
 
-/** Styles for a linked-preview target: a thin translucent bar, distinct from search-match bands. */
+/** Styles for a linked-preview target: a neutral haloed ink ring, distinct from search-match bands. */
 const STYLE_ATTRIBUTE = 'data-commons-target-outline';
-/** Class applied to the outline path; also used standalone for painted targets. */
+/** Class applied to the ink path; also used standalone for painted targets. */
 export const OUTLINE_CLASS = 'commons-target-outline';
+/** Class applied to the under-stroke halo path. */
+export const OUTLINE_HALO_CLASS = 'commons-target-outline-halo';
 
 export interface OutlineOverlayOptions {
     className?: string;
@@ -30,14 +32,21 @@ export function installOutlineStyles(doc: Document): void {
     const style = doc.createElement('style');
     style.setAttribute(STYLE_ATTRIBUTE, '');
     style.textContent = `
+.${OUTLINE_HALO_CLASS},
 .${OUTLINE_CLASS} {
   fill: none;
-  stroke: var(--interactive-accent, #7c6cf0);
-  stroke-width: 1.5px;
-  stroke-opacity: 0.62;
   stroke-linejoin: round;
+  stroke-linecap: round;
   pointer-events: none;
   vector-effect: non-scaling-stroke;
+}
+.${OUTLINE_HALO_CLASS} {
+  stroke: var(--commons-outline-halo, rgba(255, 255, 255, 0.8));
+  stroke-width: 3.4px;
+}
+.${OUTLINE_CLASS} {
+  stroke: var(--commons-outline-ink, rgba(23, 26, 33, 0.85));
+  stroke-width: 1.6px;
   animation: commons-target-outline-in 140ms ease-out;
 }
 
@@ -59,7 +68,9 @@ export function installOutlineStyles(doc: Document): void {
 /**
  * Creates an SVG overlay inside `host`. Boxes are client-space; the host's own
  * client rect is the origin. Reuse one overlay per target and repaint after
- * scrolling, zooming or re-rendering.
+ * scrolling, zooming or re-rendering. The SVG carries two stacked paths — a
+ * wide translucent halo under a thin ink stroke — so the ring separates from
+ * any highlight colour without covering the text.
  */
 export function createOutlineOverlay(host: HTMLElement, options: OutlineOverlayOptions = {}): OutlineOverlay {
     const doc = host.ownerDocument;
@@ -79,10 +90,13 @@ export function createOutlineOverlay(host: HTMLElement, options: OutlineOverlayO
         }
     };
 
+    let haloPath: SVGPathElement | null = null;
     let path: SVGPathElement | null = null;
 
     function clear(): void {
+        haloPath?.remove();
         path?.remove();
+        haloPath = null;
         path = null;
     }
 
@@ -103,7 +117,10 @@ export function createOutlineOverlay(host: HTMLElement, options: OutlineOverlayO
         let left = !computed || computed === 'static' ? origin.left + (win?.scrollX ?? 0) : 0;
         let top = !computed || computed === 'static' ? origin.top + (win?.scrollY ?? 0) : 0;
         position(`${left}px`, `${top}px`);
-        if (!path) {
+        if (!path || !haloPath) {
+            haloPath = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+            haloPath.setAttribute('class', OUTLINE_HALO_CLASS);
+            svg.appendChild(haloPath);
             path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
             path.setAttribute('class', options.className ?? OUTLINE_CLASS);
             svg.appendChild(path);
@@ -113,8 +130,6 @@ export function createOutlineOverlay(host: HTMLElement, options: OutlineOverlayO
             const inverse = `${100 / (coordinateScale > 0 ? coordinateScale : 1)}%`;
             if (element.setCssProps) element.setCssProps({ zoom: inverse });
             else svg.style.zoom = inverse;
-            // A doc that measured its scroll offset needs these to rear, but the
-            // overlay is bottom-aligned (see below), so no scroll math is added.
         }
         const local = boxes.map((box) => ({
             left: box.left - origin.left,
@@ -126,7 +141,9 @@ export function createOutlineOverlay(host: HTMLElement, options: OutlineOverlayO
         const maxY = Math.max(...local.map((box) => box.bottom));
         svg.setAttribute('width', String(Math.max(1, Math.ceil(maxX + 4))));
         svg.setAttribute('height', String(Math.max(1, Math.ceil(maxY + 4))));
-        path.setAttribute('d', localPath ?? outlinePolygonsPath(local, radius));
+        const d = localPath ?? outlinePolygonsPath(local, radius);
+        haloPath.setAttribute('d', d);
+        path.setAttribute('d', d);
         // CSS zoom (and some host borders) makes an absolutely positioned
         // child drift inside the host; correct the residual in client space.
         const placed = svg.getBoundingClientRect();

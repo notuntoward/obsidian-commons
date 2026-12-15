@@ -87,6 +87,28 @@ When debugging PDF or HTML hover previews, keep these boundaries explicit:
 6. **Share preview behavior; adapt only the surface.** Keep readable-scale calculation, line-fragment geometry, focus outline/spotlight, centering, pin controls, and lifecycle policy in one commons implementation where possible. PDF.js viewer discovery/scale events and HTML iframe range/CSS zoom are surface adapters, not reasons to fork the presentation algorithm. A commons helper is not reused until each consumer actually calls it.
 7. **Verify the bundle used by the harness.** Commons is source-only and each consumer embeds its own copy. After a shared-source change, rebuild the consumer under test, check the command's exit status, fingerprint that consumer's `main.js`, and verify the disposable profile loaded that artifact before interpreting a screenshot. A stale bundle can make a passing test unrelated to the current source.
 
+## Required disposable runs for preview changes
+
+Unit tests cannot see the painted result, the real PDF rasterizer, or focus inside the
+popover. After any change to the shared preview presentation path — `commons/src/preview-focus/**`,
+`commons/src/search/outline-overlay.ts`, `commons/src/pdf/**`,
+`obsidian-html-plus-plus/src/view/preview-zoom.ts` or `src/view/hover-preview.ts`, or the
+disposable specs themselves — rebuild the consumer under test and re-run both specs in
+`obsidian-html-plus-plus` before calling the stage done or recording green:
+
+```
+npx playwright test --config playwright.obsidian.config.ts tests/obsidian-app/preview-zoom.spec.ts tests/obsidian-app/pdf-annotation-link.spec.ts
+```
+
+They launch a throwaway Obsidian profile (fresh temporary vault and synthetic PDFs,
+isolated from the user’s vault) and take roughly a minute. Treat the disposable pass as
+part of the stage’s exit criteria, not as a post-hoc sanity check. Do not widen an
+assertion just to make a regression go green; if a deliberate visual change moves
+geometry (for example a larger outline padding), say so in the stage notes and adjust
+the expectation to the new measured geometry. If a spec is skipped or flaky, say so
+explicitly in the handoff; a note saying "specs were not re-run" is not acceptable at
+stage close.
+
 ## Maintenance and harness discovery
 
 - The canonical suite summary is [suite-impact-stanza.md](templates/suite-impact-stanza.md).

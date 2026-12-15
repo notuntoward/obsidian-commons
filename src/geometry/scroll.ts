@@ -70,10 +70,12 @@ export function centerScrollRect(
     return { dx, dy };
 }
 
-export function panPreviewHorizontally(el: Element, direction: 'left' | 'right', width = el.clientWidth): boolean {
-    const max = Math.max(0, el.scrollWidth - width);
+/** Horizontal pan step; matches the vertical line step so Ctrl+F/B and Ctrl+N/P move the same distance. */
+export const PAN_STEP_PX = 40;
+
+export function panPreviewHorizontally(el: Element, direction: 'left' | 'right', step = PAN_STEP_PX): boolean {
+    const max = Math.max(0, el.scrollWidth - el.clientWidth);
     if (!max) return false;
-    const step = Math.max(40, Math.floor(width * 0.5));
     el.scrollLeft = Math.min(max, Math.max(0, el.scrollLeft + (direction === 'left' ? -step : step)));
     return true;
 }

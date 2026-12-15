@@ -121,7 +121,7 @@ function iframeSurface(frame: HTMLIFrameElement): PreviewSurface | null {
         },
         pan(direction) {
             const scroller = scrollerFor(surface);
-            if (scroller) panPreviewHorizontally(scroller.el, direction, realm.innerWidth);
+            if (scroller) panPreviewHorizontally(scroller.el, direction);
         },
     };
     return surface;

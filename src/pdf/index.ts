@@ -13,6 +13,7 @@ import {
     type PreviewFocus,
     type PreviewLine,
 } from '../preview-focus';
+import { elementsXHeightRatio, perceivedFontPx as adjustPerceivedFontPx } from '../preview-focus/xheight';
 import { installOutlineStyles } from '../search';
 
 const MIN_SCALE = 0.1;
@@ -230,6 +231,8 @@ export interface PdfPreviewControllerOptions {
     autoReadable?: boolean;
     /** Target text size in CSS pixels. */
     minReadablePx?: number;
+    /** x-height ratio of the note text font; enables perceived-size matching with the note. */
+    noteXHeightRatio?: number | null;
     /** Called after the controller first settles, for diagnostics. */
     onReady?: () => void;
 }
@@ -355,7 +358,7 @@ export function createPdfPreviewController(
         if (target.spans.length) {
             if (!page) return;
             focus ??= createPreviewFocus(page);
-            focus.paint(lines, { underline: !target.section });
+            focus.paint(lines, { scheme: 'light' });
             return;
         }
         if (target.painted) {
@@ -363,7 +366,7 @@ export function createPdfPreviewController(
             // fragments themselves, keeping the annotation's own colors.
             if (!page) return;
             focus ??= createPreviewFocus(page);
-            focus.paint(target.fragments.map((fragment) => previewLineOf(fragment)), { underline: false });
+            focus.paint(target.fragments.map((fragment) => previewLineOf(fragment)), { scheme: 'light' });
         }
     }
 
@@ -441,8 +444,8 @@ export function createPdfPreviewController(
             preparePdfPreview(root);
             let previous = '';
             let stable = 0;
-            for (let attempt = 0; attempt < 75; attempt++) {
-                await new Promise<void>((resolve) => win.setTimeout(resolve, 40));
+            for (let attempt = 0; attempt < 120; attempt++) {
+                await new Promise<void>((resolve) => win.setTimeout(resolve, 25));
                 if (destroyed) return;
                 target = findPdfPreviewTarget(handle, subpath);
                 if (!target || !scroller.clientWidth) continue;
@@ -450,13 +453,16 @@ export function createPdfPreviewController(
                     scroller.scrollLeft, target.fontPx, ...target.fragments.flatMap((rect) => [rect.left, rect.top, rect.width, rect.height])].join(',');
                 stable = sample === previous ? stable + 1 : 0;
                 previous = sample;
-                if (stable >= (target.fontPx === null && target.section?.matches('.highlightAnnotation') ? 12 : 3)) break;
+                if (stable >= (target.fontPx === null && target.section?.matches('.highlightAnnotation') ? 10 : 2)) break;
             }
             if (!target) return;
             if (options.autoReadable) {
                 const current = scale();
                 const pageWidth = target.section?.closest('.page')?.getBoundingClientRect().width;
-                const factor = computePreviewScale({ lines: linesOf(target.fragments), fontPx: target.fontPx }, {
+                const targetRatio = elementsXHeightRatio(target.spans);
+                const perceived = target.fontPx === null ? null
+                    : adjustPerceivedFontPx(target.fontPx, targetRatio, options.noteXHeightRatio ?? null);
+                const factor = computePreviewScale({ lines: linesOf(target.fragments), fontPx: perceived }, {
                     minReadablePx: options.minReadablePx ?? 11,
                     viewportWidth: scroller.clientWidth,
                     fitWholeWidth: Boolean(target.section),
