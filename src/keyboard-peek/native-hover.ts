@@ -65,6 +65,10 @@ export interface NativeHoverPreviewOptions {
     targetEl: HTMLElement;
     /** Optional consumer locator for the preview's scroll surface. */
     surface?: ScrollSurfaceLocator;
+    /** Optional consumer zoom/pan controls, resolved against the popover when pinned. */
+    controls?: PreviewSessionOptions['controls'];
+    /** Called after the preview is dismissed and its listeners are released. */
+    onClose?: PreviewSessionOptions['onClose'];
     /** Optional open action for Enter / Mod+Enter. */
     openTarget?: PreviewSessionOptions['openTarget'];
     /** Optional host for the pin hint, for example a header row the consumer inserts in `onPopover`. */
@@ -78,7 +82,7 @@ export interface NativeHoverPreviewOptions {
  * keyboard-peek session. Returns null when the popover cannot be triggered.
  */
 export function openNativeHoverPreview(options: NativeHoverPreviewOptions): PreviewSession {
-    const { app, view, win, linktext, targetEl, surface, openTarget, hintHost, onPopover } = options;
+    const { app, view, win, linktext, targetEl, surface, controls, openTarget, hintHost, onPopover, onClose } = options;
     const mac = Platform.isMacOS;
     const event = new (win as Window & typeof globalThis).MouseEvent('mouseover', { bubbles: true, ctrlKey: !mac, metaKey: mac });
     let popover: KeepAlivePopover | null = null;
@@ -125,5 +129,5 @@ export function openNativeHoverPreview(options: NativeHoverPreviewOptions): Prev
             }
         },
     };
-    return createHoverPopoverSession({ app, owner: win, popover: handle, surface, openTarget, hintHost });
+    return createHoverPopoverSession({ app, owner: win, popover: handle, surface, controls, openTarget, hintHost, onClose });
 }

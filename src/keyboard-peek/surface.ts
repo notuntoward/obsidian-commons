@@ -1,4 +1,5 @@
-import type { ScrollAction } from './keys';
+import { panPreviewHorizontally } from '../geometry';
+import type { PanAction, ScrollAction } from './keys';
 
 /** Pixels per line for line-up and line-down. */
 export const SCROLL_LINE_PX = 40;
@@ -26,6 +27,8 @@ export interface PreviewSurface {
     /** True when the surface currently holds focus. */
     hasFocus(): boolean;
     scroll(action: ScrollAction): void;
+    /** Move sideways by roughly half a viewport; used by the pinned pan chords. */
+    pan?(direction: PanAction): void;
 }
 
 interface Scroller {
@@ -88,6 +91,10 @@ function elementSurface(element: HTMLElement): PreviewSurface {
             const scroller = scrollerFor(surface);
             if (scroller) applyScroll(scroller, action);
         },
+        pan(direction) {
+            const scroller = scrollerFor(surface);
+            if (scroller) panPreviewHorizontally(scroller.el, direction);
+        },
     };
     return surface;
 }
@@ -111,6 +118,10 @@ function iframeSurface(frame: HTMLIFrameElement): PreviewSurface | null {
         scroll(action) {
             const scroller = scrollerFor(surface);
             if (scroller) applyScroll(scroller, action);
+        },
+        pan(direction) {
+            const scroller = scrollerFor(surface);
+            if (scroller) panPreviewHorizontally(scroller.el, direction, realm.innerWidth);
         },
     };
     return surface;

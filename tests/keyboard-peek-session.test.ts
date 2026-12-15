@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { App } from 'obsidian';
+import { Platform, type App } from 'obsidian';
 import { createFakeWorkspace, type FakeWorkspace } from '../src/testing';
 import {
     DEFAULT_KEYBOARD_PEEK_DELAY_MS,
     createHoverPopoverSession,
     findScrollSurface,
     registerKeyboardPeekProvider,
+    panActionFor,
     scrollActionFor,
+    zoomActionFor,
     type HoverPopoverHandle,
     type KeyboardPeekProvider,
     type PreviewSession,
@@ -106,6 +108,45 @@ describe('scroll key mapping', () => {
     it('maps Escape and Ctrl+G to dismiss', () => {
         expect(scrollActionFor({ key: 'Escape', code: 'Escape', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false })).toBe('dismiss');
         expect(scrollActionFor({ key: 'g', code: 'KeyG', ctrlKey: true, altKey: false, shiftKey: false, metaKey: false })).toBe('dismiss');
+    });
+
+    it.each([
+        ['=', '', {}, 'in'],
+        ['+', 'Equal', { shift: true }, 'in'],
+        ['Add', 'NumpadAdd', {}, 'in'],
+        ['-', '', {}, 'out'],
+        ['-', 'NumpadSubtract', {}, 'out'],
+        ['0', 'Digit0', {}, 'reset'],
+        ['=', '', { ctrl: true }, 'in'],
+        ['0', '', { ctrl: true }, 'reset'],
+    ] as Array<[string, string, Mods, string]>)('maps zoom key %s/%s to %s', (key, code, mods, action) => {
+        expect(zoomActionFor({ key, code, ctrlKey: !!mods.ctrl, altKey: !!mods.alt, shiftKey: !!mods.shift, metaKey: !!mods.meta })).toBe(action);
+    });
+
+    it('maps Cmd variants on macOS', () => {
+        const spy = vi.spyOn(Platform, 'isMacOS', 'get').mockReturnValue(true);
+        expect(zoomActionFor({ key: '-', code: '', ctrlKey: false, altKey: false, shiftKey: false, metaKey: true })).toBe('out');
+        expect(zoomActionFor({ key: '=', code: '', ctrlKey: true, altKey: false, shiftKey: false, metaKey: false })).toBeNull();
+        spy.mockRestore();
+    });
+
+    it.each([
+        ['ArrowLeft', 'left'],
+        ['ArrowRight', 'right'],
+        ['b', 'left'],
+        ['f', 'right'],
+    ] as Array<[string, string]>)('maps pan key %s to %s', (key, action) => {
+        const ctrl = key === 'b' || key === 'f';
+        expect(panActionFor({ key, code: ctrl ? `Key${key.toUpperCase()}` : key, ctrlKey: ctrl, altKey: false, shiftKey: false, metaKey: false })).toBe(action);
+    });
+
+    it.each([
+        { key: '=', code: '', ctrlKey: false, altKey: true, shiftKey: false, metaKey: false },
+        { key: '0', code: '', ctrlKey: false, altKey: false, shiftKey: true, metaKey: false },
+        { key: 'b', code: 'KeyB', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false },
+    ])('does not claim unrelated zoom or pan chords: %j', (event) => {
+        expect(zoomActionFor(event)).toBeNull();
+        expect(panActionFor(event)).toBeNull();
     });
 
     it.each([
@@ -212,7 +253,7 @@ describe('hover-popover preview session', () => {
         vi.restoreAllMocks();
     });
 
-    it('pin adds the pinned class and an aria-hidden hint, removal on dismiss', () => {
+    it('pin adds the pinned class and a labelled hint, removal on dismiss', () => {
         const s = open();
         expect(popover.root.classList.contains('commons-peek-pinned')).toBe(false);
         expect(popover.root.querySelector('.commons-peek-hint')).toBeNull();
@@ -220,7 +261,9 @@ describe('hover-popover preview session', () => {
         expect(popover.root.classList.contains('commons-peek-pinned')).toBe(true);
         const hint = popover.root.querySelector('.commons-peek-hint');
         expect(hint).not.toBeNull();
-        expect(hint?.getAttribute('aria-hidden')).toBe('true');
+        expect(hint?.getAttribute('aria-hidden')).toBeNull();
+        expect(hint?.getAttribute('title')).toContain('scroll');
+        expect(hint?.getAttribute('aria-label')).toBe(hint?.getAttribute('title'));
         expect(hint?.textContent).toBe('Esc');
         const icons = hint?.querySelectorAll('.commons-peek-hint-icon') ?? [];
         expect(icons.length).toBe(2);
@@ -612,6 +655,68 @@ describe('hover-popover preview session', () => {
         expect(s.pinned).toBe(true);
     });
 
+    it('zooms from bare and Mod chords only while pinned, and shows a transient percentage', () => {
+        const surface = popover.root.querySelector('div') as HTMLElement;
+        const zoom = vi.fn(() => ({ percent: 145 }));
+        const s = open(popover.handle, { controls: () => ({ zoom }) });
+        expect(press(surface, '=', {}, 'Equal').defaultPrevented).toBe(false);
+        s.pin();
+        const plus = press(surface, '+', { shift: true }, 'Equal');
+        expect(plus.defaultPrevented).toBe(true);
+        expect(zoom).toHaveBeenLastCalledWith('in');
+        press(surface, '0', {}, 'Digit0');
+        expect(zoom).toHaveBeenLastCalledWith('reset');
+        press(surface, '=', { ctrl: true }, 'Equal');
+        expect(zoom).toHaveBeenLastCalledWith('in');
+        expect(popover.root.querySelector('.commons-peek-zoom')?.textContent).toBe('145%');
+        expect(popover.root.querySelector('.commons-peek-hint')?.getAttribute('title')).toContain('zoom');
+    });
+
+    it('zooms with Ctrl+wheel over the pinned surface and leaves unpinned wheel alone', () => {
+        const surface = popover.root.querySelector('div') as HTMLElement;
+        const zoom = vi.fn(() => ({ percent: 120 }));
+        const s = open(popover.handle, { controls: () => ({ zoom }) });
+        const before = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true });
+        surface.dispatchEvent(before);
+        expect(before.defaultPrevented).toBe(false);
+        expect(zoom).not.toHaveBeenCalled();
+        s.pin();
+        const after = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true });
+        surface.dispatchEvent(after);
+        expect(after.defaultPrevented).toBe(true);
+        expect(zoom).toHaveBeenCalledWith('in');
+    });
+
+    it('consumes Ctrl+A without dismissing the pinned preview', () => {
+        const surface = popover.root.querySelector('div') as HTMLElement;
+        const s = open();
+        expect(s.pin()).toBe(true);
+        expect(press(surface, 'a', { ctrl: true }, 'KeyA').defaultPrevented).toBe(true);
+        expect(s.closed).toBe(false);
+    });
+
+    it('pans horizontally with arrows and Ctrl+B/F while pinned', () => {
+        const surface = popover.root.querySelector('div') as HTMLElement;
+        let left = 100;
+        Object.defineProperty(surface, 'scrollWidth', { value: 2000, configurable: true });
+        Object.defineProperty(surface, 'clientWidth', { value: 400, configurable: true });
+        Object.defineProperty(surface, 'scrollLeft', {
+            configurable: true,
+            get: () => left,
+            set: (value: number) => {
+                left = value;
+            },
+        });
+        const s = open();
+        s.pin();
+        press(surface, 'ArrowRight', {}, 'ArrowRight');
+        expect(left).toBe(300);
+        press(surface, 'b', { ctrl: true }, 'KeyB');
+        expect(left).toBe(100);
+        press(surface, 'f', { ctrl: true }, 'KeyF');
+        expect(left).toBe(300);
+    });
+
     it('pointer hover events never pin, dismiss, or hide an unpinned preview', () => {
         const surface = popover.root.querySelector('div') as HTMLElement;
         const s = open();
@@ -653,6 +758,8 @@ describe('hotkey suppression while a preview is open', () => {
     const bindings = (): BakedBinding[] => [
         { id: 'editor:open-link-in-new-leaf', hotkey: { modifiers: ['Mod'], key: 'Enter' } },
         { id: 'user:ctrl-n', hotkey: { modifiers: ['Ctrl'], key: 'N' } },
+        { id: 'user:ctrl-equals', hotkey: { modifiers: ['Ctrl'], key: '=' } },
+        { id: 'user:left', hotkey: { modifiers: [], key: 'ArrowLeft' } },
         { id: 'other:mod-enter', hotkey: { modifiers: ['Mod'], key: 'Enter' } },
     ];
 
@@ -672,7 +779,7 @@ describe('hotkey suppression while a preview is open', () => {
     it('suppresses only the conflicting pin command while open, and scroll bindings once pinned', () => {
         session = createHoverPopoverSession({ app, owner: window, popover: popover.handle });
         expect(session.hotkeysSuppressed).toBe(true);
-        expect(manager.bakedIds).toEqual(['user:ctrl-n', 'other:mod-enter']);
+        expect(manager.bakedIds).toEqual(['user:ctrl-n', 'user:ctrl-equals', 'user:left', 'other:mod-enter']);
 
         session.pin();
         expect(manager.bakedIds).toEqual(['other:mod-enter']);
@@ -683,7 +790,7 @@ describe('hotkey suppression while a preview is open', () => {
         session.pin();
         session.close();
         session = undefined;
-        expect(manager.bakedIds).toEqual(['editor:open-link-in-new-leaf', 'user:ctrl-n', 'other:mod-enter']);
+        expect(manager.bakedIds).toEqual(['editor:open-link-in-new-leaf', 'user:ctrl-n', 'user:ctrl-equals', 'user:left', 'other:mod-enter']);
     });
 });
 

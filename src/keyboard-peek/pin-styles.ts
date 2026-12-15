@@ -26,7 +26,7 @@ export function installPeekPinStyles(doc: Document): void {
   border-radius: var(--radius-s);
   padding: 2px 6px;
   user-select: none;
-  pointer-events: none;
+  pointer-events: auto;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -64,6 +64,28 @@ export function installPeekPinStyles(doc: Document): void {
   white-space: nowrap;
   font-size: var(--font-ui-small, 12px);
   color: var(--text-muted);
+}
+
+.commons-peek-zoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 11;
+  font-size: var(--font-ui-smaller);
+  font-family: var(--font-interface);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-normal);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 2px 6px;
+  pointer-events: none;
+  animation: commons-peek-zoom-in 120ms ease-out;
+}
+
+@keyframes commons-peek-zoom-in {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .commons-peek-pinned > .commons-peek-hint {

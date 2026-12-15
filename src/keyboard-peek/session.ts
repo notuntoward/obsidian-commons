@@ -5,7 +5,14 @@ import {
     type HotkeyBinding,
     type HotkeyPolicyRegistration,
 } from '../keyboard';
-import { bindingUsesScrollChord, scrollActionFor } from './keys';
+import {
+    bindingUsesPeekChord,
+    panActionFor,
+    scrollActionFor,
+    zoomActionFor,
+    type PanAction,
+    type ZoomAction,
+} from './keys';
 import { installPeekPinStyles } from './pin-styles';
 import { findScrollSurface, type PreviewSurface, type ScrollSurfaceLocator } from './surface';
 import { setTimeoutIn } from '../windows/windows';
@@ -22,6 +29,17 @@ export interface HoverPopoverHandle {
     hide(): void;
 }
 
+/** Result of a zoom step; the percentage is shown briefly inside the popover. */
+export interface PreviewZoomResult {
+    percent: number;
+}
+
+/** Consumer-supplied zoom/pan control, resolved lazily when the preview is pinned. */
+export interface PreviewControls {
+    zoom?(action: ZoomAction): PreviewZoomResult | null;
+    pan?(direction: PanAction): boolean | void;
+}
+
 export interface PreviewSessionOptions {
     app: App;
     /** Window of the triggering keyboard event. */
@@ -29,6 +47,10 @@ export interface PreviewSessionOptions {
     popover: HoverPopoverHandle;
     /** Optional consumer locator for custom preview DOM; generic discovery runs when it returns nothing. */
     surface?: ScrollSurfaceLocator;
+    /** Optional consumer zoom/pan controls, resolved against the popover when pinned. */
+    controls?: (popover: HTMLElement) => PreviewControls | null;
+    /** Called once after the preview is dismissed and its listeners are released. */
+    onClose?: () => void;
     /** Element that regains focus on dismissal. Defaults to the owner's active element when the session is created. */
     origin?: Element | null;
     /**
@@ -101,6 +123,8 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
     let undoFocus: (() => void) | null = null;
     let pinnedRoot: HTMLElement | null = null;
     let pinHint: HTMLElement | null = null;
+    let controls: PreviewControls | null = null;
+    let pillTimer: (() => void) | null = null;
 
     const policy: HotkeyPolicyRegistration = registerHotkeyPolicy(app, {
         suppress: (binding: HotkeyBinding) => suppresses(binding),
@@ -123,12 +147,13 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
     function suppresses(binding: HotkeyBinding): boolean {
         if (closed) return false;
         if (binding.id === PIN_COMMAND && isModEnterBinding(binding)) return true;
-        return pinned && bindingUsesScrollChord(binding);
+        return pinned && bindingUsesPeekChord(binding);
     }
 
     function bind(target: PreviewSurface): void {
         const realm = target.realm;
         const onKey = (event: Event): void => handleKey(target, event as KeyboardEvent);
+        const onWheel = (event: Event): void => handleWheel(target, event as WheelEvent);
         const onFocusOut = (event: Event): void => {
             if (!pinned) return;
             const next = (event as FocusEvent).relatedTarget as Node | null;
@@ -158,10 +183,12 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         realm.addEventListener('keydown', onKey, true);
         realm.addEventListener('focusout', onFocusOut, true);
         realm.addEventListener('blur', onBlur);
+        realm.addEventListener('wheel', onWheel, { capture: true, passive: false });
         releases.push(() => {
             realm.removeEventListener('keydown', onKey, true);
             realm.removeEventListener('focusout', onFocusOut, true);
             realm.removeEventListener('blur', onBlur);
+            realm.removeEventListener('wheel', onWheel, { capture: true });
         });
     }
 
@@ -171,7 +198,12 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         const doc = popoverEl.ownerDocument;
         const hint = doc.createElement('span');
         hint.className = 'commons-peek-hint';
-        hint.setAttribute('aria-hidden', 'true');
+        hint.setAttribute('title', hintTitle());
+        hint.setAttribute('aria-label', hintTitle());
+        hint.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+        });
         const icon = doc.createElement('span');
         icon.className = 'commons-peek-hint-icon';
         setIcon(icon, 'arrow-up-down');
@@ -198,11 +230,44 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         pinHint = hint;
     }
 
+    function hintTitle(): string {
+        const parts = ['↑↓ PgUp/PgDn Home/End scroll'];
+        if (controls?.zoom) parts.push('+ / - / 0 or Ctrl/Cmd variants zoom');
+        if (controls?.pan || surface?.pan) parts.push('←→ or Ctrl+B/F pan');
+        parts.push('Enter open', 'Esc close');
+        return parts.join(' · ');
+    }
+
     function clearPinHint(): void {
         pinHint?.remove();
         pinHint = null;
+        pillTimer?.();
+        pillTimer = null;
+        pinnedRoot?.querySelector('.commons-peek-zoom')?.remove();
         pinnedRoot?.classList.remove('commons-peek-pinned');
         pinnedRoot = null;
+    }
+
+    function showZoomPill(percent: number): void {
+        const root = pinnedRoot;
+        if (!root) return;
+        const doc = root.ownerDocument;
+        installPeekPinStyles(doc);
+        let pill = root.querySelector<HTMLElement>('.commons-peek-zoom');
+        if (!pill) {
+            pill = doc.createElement('span');
+            pill.className = 'commons-peek-zoom';
+            pill.setAttribute('aria-live', 'polite');
+            root.appendChild(pill);
+        }
+        pill.textContent = `${Math.round(percent)}%`;
+        pillTimer?.();
+        const win = doc.defaultView;
+        const element = pill;
+        pillTimer = setTimeoutIn(win ?? owner, () => {
+            element.remove();
+            pillTimer = null;
+        }, 900);
     }
 
     /** null when not an open chord; false for plain Enter; true for Mod+Enter. */
@@ -250,8 +315,42 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
                 return;
             }
         }
+        const zoom = zoomActionFor(event);
+        if (zoom && controls?.zoom) {
+            if (!target.isAlive()) {
+                shutdown(true);
+                return;
+            }
+            if (!target.contains(event.target)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            const result = controls.zoom(zoom);
+            if (result) showZoomPill(result.percent);
+            return;
+        }
+        const pan = panActionFor(event);
+        if (pan && (controls?.pan || target.pan)) {
+            if (!target.isAlive()) {
+                shutdown(true);
+                return;
+            }
+            if (!target.contains(event.target)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            if (controls?.pan) controls.pan(pan);
+            else target.pan?.(pan);
+            return;
+        }
         const action = scrollActionFor(event);
-        if (!action) return;
+        if (!action) {
+            if ((event.ctrlKey || event.metaKey) && event.key.length === 1 && target.contains(event.target)) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }
+            return;
+        }
         if (!target.isAlive()) {
             shutdown(true);
             return;
@@ -262,6 +361,22 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         event.stopImmediatePropagation();
         if (action === 'dismiss') shutdown(true);
         else target.scroll(action);
+    }
+
+    function handleWheel(target: PreviewSurface, event: WheelEvent): void {
+        if (!pinned || closed) return;
+        if (!controls?.zoom) return;
+        if (!event.ctrlKey && !event.metaKey) return;
+        if (!event.deltaY && !event.deltaX) return;
+        if (!target.isAlive()) {
+            shutdown(true);
+            return;
+        }
+        if (!target.contains(event.target)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const result = controls.zoom(event.deltaY < 0 || (event.deltaY === 0 && event.deltaX < 0) ? 'in' : 'out');
+        if (result) showZoomPill(result.percent);
     }
 
     function shutdown(restoreFocus: boolean): void {
@@ -290,6 +405,7 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         policy.unregister();
         if (restoreTarget) safely('focus restore failed', () => restoreTarget.focus({ preventScroll: true }));
         safely('popover hide failed', () => popover.hide());
+        if (options.onClose) safely('preview close callback failed', options.onClose);
     }
 
     function pin(): boolean {
@@ -299,6 +415,15 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         const found = findScrollSurface(popoverEl, locator);
         if (!found || !found.isAlive()) return false;
         surface = found;
+        controls = null;
+        if (options.controls && popoverEl) {
+            try {
+                controls = options.controls(popoverEl);
+            } catch (error) {
+                console.error('commons/keyboard-peek: preview controls locator threw', error);
+                controls = null;
+            }
+        }
         bind(found);
         try {
             undoFocus = found.claimFocus();

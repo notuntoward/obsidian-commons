@@ -3,6 +3,12 @@ import { Platform } from 'obsidian';
 /** A scroll action applied to a pinned preview surface. */
 export type ScrollAction = 'line-up' | 'line-down' | 'page-up' | 'page-down' | 'top' | 'bottom';
 
+/** Zoom steps for a pinned preview. `reset` returns to the readable auto scale. */
+export type ZoomAction = 'in' | 'out' | 'reset';
+
+/** Horizontal pan steps for a pinned preview. */
+export type PanAction = 'left' | 'right';
+
 /** Any action a pinned preview reacts to. */
 export type KeyAction = ScrollAction | 'dismiss';
 
@@ -17,12 +23,21 @@ export interface KeyLike {
 }
 
 type Modifier = 'Ctrl' | 'Alt' | 'Shift' | 'Meta';
+type ChordModifier = Modifier | 'Mod';
 
 interface Chord {
     action: KeyAction;
-    modifiers: readonly Modifier[];
+    modifiers: readonly ChordModifier[];
     /** Accepted `key` values and `code` values, compared case-insensitively. */
     names: readonly string[];
+}
+
+interface ZoomChord extends Omit<Chord, 'action'> {
+    action: ZoomAction;
+}
+
+interface PanChord extends Omit<Chord, 'action'> {
+    action: PanAction;
 }
 
 /**
@@ -51,6 +66,24 @@ export const DISMISS_CHORDS: readonly Chord[] = [
     { action: 'dismiss', modifiers: ['Ctrl'], names: ['g', 'KeyG'] },
 ];
 
+/** Zoom chords accept both bare keys and Mod (Ctrl, or Cmd on macOS). */
+export const ZOOM_CHORDS: readonly ZoomChord[] = [
+    { action: 'in', modifiers: [], names: ['+', '=', 'Add', 'NumpadAdd'] },
+    { action: 'in', modifiers: ['Mod'], names: ['+', '=', 'Add', 'NumpadAdd'] },
+    { action: 'out', modifiers: [], names: ['-', 'Subtract', 'NumpadSubtract'] },
+    { action: 'out', modifiers: ['Mod'], names: ['-', 'Subtract', 'NumpadSubtract'] },
+    { action: 'reset', modifiers: [], names: ['0', 'Digit0', 'Numpad0'] },
+    { action: 'reset', modifiers: ['Mod'], names: ['0', 'Digit0', 'Numpad0'] },
+];
+
+/** Horizontal pan chords, including the Emacs Ctrl+B / Ctrl+F pair. */
+export const PAN_CHORDS: readonly PanChord[] = [
+    { action: 'left', modifiers: [], names: ['ArrowLeft', 'Left'] },
+    { action: 'right', modifiers: [], names: ['ArrowRight', 'Right'] },
+    { action: 'left', modifiers: ['Ctrl'], names: ['b', 'KeyB'] },
+    { action: 'right', modifiers: ['Ctrl'], names: ['f', 'KeyF'] },
+];
+
 const ALL_CHORDS: readonly Chord[] = [...SCROLL_CHORDS, ...DISMISS_CHORDS];
 
 function heldModifiers(event: KeyLike): Set<Modifier> {
@@ -62,19 +95,49 @@ function heldModifiers(event: KeyLike): Set<Modifier> {
     return held;
 }
 
-function sameModifiers(chord: Chord, held: Set<Modifier>): boolean {
-    return held.size === chord.modifiers.length && chord.modifiers.every((m) => held.has(m));
+function sameModifiers(chord: { modifiers: readonly ChordModifier[] }, held: Set<Modifier>): boolean {
+    return held.size === chord.modifiers.length && chord.modifiers.every((m) => m !== 'Mod' && held.has(m));
+}
+
+function expandedModifiers(modifiers: readonly ChordModifier[]): Modifier[] {
+    return modifiers.flatMap((m) => (m === 'Mod' ? [Platform.isMacOS ? 'Meta' : 'Ctrl'] : [m]));
+}
+
+function chordNamesMatch(chord: { names: readonly string[] }, event: KeyLike): boolean {
+    const names = chord.names.map((name) => name.toLowerCase());
+    return names.includes(event.key.toLowerCase()) || names.includes(event.code.toLowerCase());
 }
 
 function chordMatches(chord: Chord, event: KeyLike): boolean {
     if (!sameModifiers(chord, heldModifiers(event))) return false;
-    const names = chord.names.map((name) => name.toLowerCase());
-    return names.includes(event.key.toLowerCase()) || names.includes(event.code.toLowerCase());
+    return chordNamesMatch(chord, event);
+}
+
+function modChordMatches(chord: { modifiers: readonly ChordModifier[]; names: readonly string[] }, event: KeyLike): boolean {
+    const held = heldModifiers(event);
+    if (!sameModifiers({ modifiers: expandedModifiers(chord.modifiers) }, held)) return false;
+    return chordNamesMatch(chord, event);
 }
 
 /** The preview action a key event requests, or null when the key is not one of ours. */
 export function scrollActionFor(event: KeyLike): KeyAction | null {
     const chord = ALL_CHORDS.find((candidate) => chordMatches(candidate, event));
+    return chord?.action ?? null;
+}
+
+/** The zoom action a key event requests, ignoring Shift so `+` and numpad chords work. */
+export function zoomActionFor(event: KeyLike): ZoomAction | null {
+    const chord = ZOOM_CHORDS.find((candidate) => {
+        const held = heldModifiers(event);
+        if (candidate.action === 'in') held.delete('Shift');
+        return sameModifiers({ modifiers: expandedModifiers(candidate.modifiers) }, held) && chordNamesMatch(candidate, event);
+    });
+    return chord?.action ?? null;
+}
+
+/** The horizontal pan action a key event requests, or null. */
+export function panActionFor(event: KeyLike): PanAction | null {
+    const chord = PAN_CHORDS.find((candidate) => modChordMatches(candidate, event));
     return chord?.action ?? null;
 }
 
@@ -84,6 +147,17 @@ export function bindingUsesScrollChord(binding: { modifiers: string[]; key: stri
     const key = binding.key.toLowerCase();
     return SCROLL_CHORDS.concat(DISMISS_CHORDS).some(
         (chord) => sameModifiers(chord, mods) && chord.names.some((name) => name.toLowerCase() === key),
+    );
+}
+
+/** Whether a stored Obsidian binding belongs to any pinned-preview chord. */
+export function bindingUsesPeekChord(binding: { modifiers: string[]; key: string }): boolean {
+    if (bindingUsesScrollChord(binding)) return true;
+    const mods = new Set(binding.modifiers.map(normalizeBindingModifier).filter((m): m is Modifier => m !== null));
+    const key = binding.key.toLowerCase();
+    return [...ZOOM_CHORDS, ...PAN_CHORDS].some(
+        (chord) => sameModifiers({ modifiers: expandedModifiers(chord.modifiers) }, mods) &&
+            chord.names.some((name) => name.toLowerCase() === key),
     );
 }
 
