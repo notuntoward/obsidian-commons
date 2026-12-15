@@ -23,6 +23,8 @@
 		"./geometry": "./src/geometry/index.ts",
 		"./flash": "./src/flash/index.ts",
 		"./search": "./src/search/index.ts",
+		"./pdf": "./src/pdf/index.ts",
+		"./preview-focus": "./src/preview-focus/index.ts",
 		"./text-anchor": "./src/text-anchor/index.ts",
 		"./links": "./src/links/index.ts",
 		"./os": "./src/os/index.ts",
@@ -78,6 +80,12 @@
 			],
 			"search": [
 				"src/search/index.ts"
+			],
+			"pdf": [
+				"src/pdf/index.ts"
+			],
+			"preview-focus": [
+				"src/preview-focus/index.ts"
 			],
 			"text-anchor": [
 				"src/text-anchor/index.ts"
