@@ -6,6 +6,16 @@ decisions, incomplete work and verification gates.
 
 ## Completed foundations
 
+- [x] Optional `commons/os` frame styles suppress dynamic iframe overlays during
+  composited capture, resolve only the uniquely named frame in its owning window,
+  require a decoded video frame when requested, and restore styles on failure.
+  Watchword covers clean/cropped PNG pixels and captions in headless Chromium;
+  real Obsidian/YouTube capture remains a manual verification gate.
+- [x] `setFrameStyles` reuses that frame resolver for persistent pre-reveal
+  styling, including hidden/unready players. Watchword retains suppression
+  across timestamp seeks; first-frame browser samples and pixels verify that
+  newly created controls do not flash before disappearing.
+
 - [x] Link path rewriting and executable format examples are centralized in
   `commons/links`; documented guardrails identify their coverage and gaps.
 
@@ -113,7 +123,7 @@ decisions, incomplete work and verification gates.
   honest.
 
 - [x] **DECIDED 2026-12-14:** snapshot-preview console-noise policy: clear console noise without changing the captured file structure (preview-only option b). See `keyboard-peek/CHECKLIST.md` Stage 9.
-- [ ] Complete the keyboard peek-then-pin initiative: Stages 1-9 done in code and disposable profiles (Stage 9 complete 2026-12-14, including PDF++ 0.40.31 matrix); Stage 10 (PDF++ and HTML++ Preview Zoom) starts from the user's detailed next-session implementation prompt; Stage 11 is unified PDF previews. Stage tracking is in [`keyboard-peek/CHECKLIST.md`](keyboard-peek/CHECKLIST.md).
+- [ ] Complete the keyboard peek-then-pin initiative: Stages 1-9 complete; Stage 10 is under regression review (user-reported PDF++ hover routing/zoom and HTML++ zoom/outline alignment bugs remain open). Stage 11 evaluates a unified HTML-style PDF preview. The user says the broken PDF++ PDF-to-Markdown preview need not be preserved, but no default switch is authorized. Do not run the full inventory check until the user explicitly requests it after the queued fixes. Stage tracking is in [`keyboard-peek/CHECKLIST.md`](keyboard-peek/CHECKLIST.md).
 
 ## Release gate
 

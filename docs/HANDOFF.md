@@ -8,12 +8,46 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
-## Keyboard Peek-Then-Pin (Stage 9 complete; Stage 10 Preview Zoom next)
+## Watchword no-flash player overlays (2026-12-14)
 
-- Snapshot previews: user decided to clear console noise without changing the captured file structure. HTML++ previews now drop scripts and frame sources in the preview copy only; the saved file and readable view are unchanged. A synthetic page logs 0 blocked-content messages (was 8), CSS animations and iframe layout are unchanged.
-- PDF++ 0.40.31 now runs in the disposable harness from pinned official assets. Page links preview/pin/dismiss in both `hoverPDFLinkToOpen` modes and with the PDF open elsewhere; rectangle links are proven to show the target page crop and stay native (embeds emit no `hover-link`).
-- Disposable suite: 35 passed / 1 skipped (the readable view's blocked-frame test is a documented `fixme`). HTML++ lint and 301 unit tests pass. Release items, `release-check`, tags and `file:` flips remain open. Stage 10 (PDF++ and HTML++ Preview Zoom) starts next from the user's detailed kickoff prompt; Stage 11 is unified HTML-style PDF preview. See `keyboard-peek/HANDOFF.md` and `keyboard-peek/NEXT-SESSION.md`.
-- Stage 9's cross-plugin matrix covers provider combinations, Source/Live Preview, a pop-out, unload/reload and native hotkeys; 12/12 passed. Both Stage 9 commits are pushed on `commons-adoption`: HTML++ `3fc17c9`, commons `feb058c`.
+- Timestamp seeks recreated YouTube controls after screenshot-only cleanup.
+  Added `setFrameStyles` to install/replace a persistent stylesheet in the
+  uniquely named iframe through the same owner-window frame resolver used by
+  capture. It works before video readiness and in hidden windows, and rejects
+  if the stylesheet cannot be applied.
+- Watchword keeps each new player hidden until preparation completes, then
+  retains the stylesheet across seeks, playback and screenshot cleanup.
+  Captions, the initial poster and actionable player errors remain available.
+  Preparation failures are surfaced, not shown as an unsuppressed player;
+  obsolete completion callbacks cannot reveal reloaded/destroyed players.
+- Regressions cover timestamp clicks with immediate/every-frame visibility
+  samples and decoded screenshot pixels, initial reveal gating, failure and
+  stale lifecycle completions, plus preparation in a second owning document.
+  Browser tests use synthetic YouTube UI; a real-app reload/recheck is pending.
+  No publication is requested; other dirty library work is left untouched.
+
+## Watchword screenshot overlays (2026-12-14)
+
+- Added optional `CaptureFrameStyles` to `captureElementImage`: locate the named
+  iframe by exact URL in the element's owning BrowserWindow, apply scoped CSS,
+  wait for two animation frames, capture, and remove CSS in `finally`. Missing,
+  ambiguous, hidden, navigating or unready video frames fail rather than saving
+  unsuppressed controls. Existing callers without options are unchanged.
+- Watchword keeps only video and enabled captions visible during capture; CSS
+  covers overlays created after preparation without changing playback or layout.
+  Library regressions cover preparation, isolation and failure cleanup; Watchword
+  tests decode PNG pixels using the real minified helper and synthetic YouTube UI.
+  Electron frame execution and live YouTube still need an app-level check.
+- This task changes only `src/os/{capture,index,raise-window}.ts`,
+  `tests/capture.test.ts` and these two documentation entries. Other dirty library
+  changes predate this task. No release, tag, commit or push is requested.
+
+## Keyboard Peek-Then-Pin (Stage 10 regression review; unified PDF preview evaluation next)
+
+- User reports that PDF++ annotation-link hovers can retain the tiny native view without zoom controls, while HTML++ snapshots can use the wrong zoom, stack per-line rectangles, or clip the leading glyph. Stage 10 is not accepted as complete; see the newest `keyboard-peek/HANDOFF.md` entry for the missed test boundaries and a measured 22 px HTML overlay mismatch.
+- The user says PDF++'s PDF-to-Markdown preview is already broken and need not be preserved. Stage 11 may replace that preview surface with one shared HTML-style preview, but do not remove other PDF++ features or switch the default without the user's decision.
+- The previous 5/5 disposable preview tests, 23/23 affected set, and recorded consumer checks are historical and do not prove these reported paths. Add regressions for the exact annotation hover, multi-line joined outline, first/last glyph alignment, and repeated zoom state.
+- **Do not run `node scripts/inventory.mjs check all` until the user explicitly asks after the queued preview bugs are fixed.** Target only affected checks before that gate. Keep all current dirty worktrees intact; no publication is authorized.
 
 ## Shared link path rewriting and format stewardship
 

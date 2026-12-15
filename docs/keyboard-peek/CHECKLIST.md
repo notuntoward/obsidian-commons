@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin Checklist
 
-Plan status: Stages 8 and 9 complete (Stage 9 on 2026-12-14: snapshot-noise decision implemented, PDF++ matrix 5/5, full disposable suite 35 passed / 1 skipped). Release items remain open. Stage 10 (PDF++ and HTML++ Preview Zoom) starts from the user's detailed prompt next session; Stage 11 is unified HTML-style PDF previews. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
+Plan status: Stages 8 and 9 complete; Stage 10 is under regression review after the user's reports of PDF zoom/control routing and HTML zoom/outline misalignment. Do not call Stage 10 complete until those reported outcomes have passing reproductions. Stage 11 is unified HTML-style PDF previews. The user says the existing PDF++ PDF-to-Markdown preview need not be preserved, but no default switch is authorized yet. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
 
 ## Planning
 
@@ -83,14 +83,19 @@ Plan status: Stages 8 and 9 complete (Stage 9 on 2026-12-14: snapshot-noise deci
 
 ## Stage 10 — PDF++ and HTML++ Preview Zoom
 
-- [ ] At kickoff, capture the user's detailed implementation prompt and record its exact behavior, scope, constraints, and acceptance checks before editing.
-- [ ] Implement the prompt's Preview Zoom behavior for both PDF++ and HTML++ previews; do not infer extra requirements from the former Stage 10 draft.
-- [ ] Verify the specified behavior in synthetic/disposable setups; run prompt- and impact-required checks and verify affected runtime artifacts.
-- [ ] USER: follow the action in the kickoff prompt; record None if it requires no further user step.
+- [x] Record the kickoff decisions (auto-zoom setting/default, computed readable size, line-fragment fit, spotlit target with a thin solid outline, bare and Mod zoom keys, pan keys, per-preview state) in `PLAN.md` before editing.
+- [x] Implement shared zoom keys, wheel handling, pan, transient percentage and hint tooltip in `commons/keyboard-peek`; add the outline overlay and centering helpers.
+- [x] Implement PDF preview zoom/outline through the PDF++ viewer bridge in `commons/pdf`, adopted by Steady Links; keep native behavior when PDF++ is absent.
+- [x] Implement HTML++ snapshot-preview zoom on the extracted snapshot zoom recipe, with the shared outline overlay and per-preview state.
+- [x] Consolidate incremental-search PDF viewer resolution and centering math into commons and keep its suites green.
+- [x] Verify the original synthetic PDF and HTML previews in the disposable profile; run affected specs, consumer checks, bundles and artifact fingerprints. These earlier checks did not cover all user-reported paths below.
+- [ ] Reproduce and fix the reported PDF++ annotation-hover routing/zoom-controls issue and the HTML++ intermittent zoom, joined-outline and leading-character alignment issues. Add regressions for the exact triggers and assert the painted result.
+- [ ] Defer `node scripts/inventory.mjs check all` until the user explicitly requests it after the queued regressions are fixed.
+- [ ] USER: manually confirm the repaired PDF and HTML previews in your vault before marking Stage 10 complete.
 
 ## Stage 11 — Unified HTML-style PDF previews
 
 - [ ] Evaluate native/PDF++ hover and prototype a shared HTML-style PDF preview for mouse and keyboard in disposable profiles with synthetic PDFs.
-- [ ] Preserve supported page, selection, annotation and rectangle highlights, navigation, focus and existing PDF++ behavior; retain Stage 10 Preview Zoom behavior if required by its implementation prompt; document unsupported modes and safe fallbacks.
+- [ ] Preserve supported page, selection, annotation and rectangle targets, navigation, focus and ordinary link clicks; the user says PDF++'s broken PDF-to-Markdown preview surface need not be preserved, but other PDF++ features remain in scope. Retain Stage 10 Preview Zoom behavior if required; document unsupported modes and safe fallbacks.
 - [ ] Verify actual painted highlights and interaction parity in disposable profiles, including stock/PDF++, existing-tab mode and pop-outs; run affected checks, browser suites and artifact verification.
 - [ ] USER: compare the prototype with native PDF++ hover and decide whether to replace the current default; manually verify the chosen experience in the real app.

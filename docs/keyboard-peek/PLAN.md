@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin: Multi-Plugin Plan
 
-Status: Stages 1-9 are complete in code and disposable-profile verification (Stage 9 on 2026-12-14, including the snapshot-noise decision and the PDF++ matrix). Release items remain open. Stage 10 (PDF++ and HTML++ Preview Zoom) starts next session from the user's detailed implementation prompt; Stage 11 evaluates a unified HTML-style PDF preview.
+Status: Stages 1-9 are complete in code and disposable-profile verification (Stage 9 on 2026-12-14, including the snapshot-noise decision and the PDF++ matrix). Stage 10 is under regression review after user-reported PDF and HTML preview failures; see the newest `HANDOFF.md` entry. Release items remain open. Stage 11 evaluates a unified HTML-style PDF preview after the reported regressions are resolved.
 
 This initiative is separate from the main commons-adoption phases. It adds a reusable keyboard peek/pin/scroll service to commons, with independent providers in HTML++, Steady Links, and Watchword. One stage is completed per session.
 
@@ -208,22 +208,43 @@ Run the focused combination matrix: each consumer alone, each pair, all three to
 
 ## Stage 10 — PDF++ and HTML++ Preview Zoom
 
-Add PDF++ and HTML++ Preview Zoom according to the user's detailed implementation prompt in the next-session kickoff. That prompt defines the exact interactions, implementation constraints, scope, and acceptance criteria; this stage outline deliberately does not pre-decide them. Do not start implementation until the prompt is available, and keep this stage separate from Stage 11's unified HTML-style PDF preview unless the user explicitly includes that work.
+Improve PDF and HTML annotation-link previews so the linked target is immediately readable and unambiguously identified, sharing zoom, outline and centering code between HTML++ and the PDF preview rather than growing per-plugin copies.
+
+**Kickoff behavior (recorded 2026-12-14 from the user's decisions)**
+
+- **Auto-zoom is a per-plugin setting and defaults on.** It raises the preview scale only as far as needed for the linked target's text to reach the computed readable size, and never shrinks an already-readable preview.
+- **Readable size is computed, not configured in pixels.** Use `max(11, 0.75 × note text size)`, reading `--font-text-size` from the link's own window so pop-outs work. The note and popover share one CSS-pixel space, so no separate app-zoom factor is applied.
+- **PDF without a text layer uses the annotation-width fallback:** zoom so the widest painted annotation fragment fills about 90% of the preview width, capped at 3× the current scale.
+- **Fit and centering use line fragments, not the union box.** Re-center the target vertically and horizontally after zooming. For width fitting, use the widest visual line fragment; raw client rects are preferred where a merged line could span a gutter.
+- **Target indicator is a tight per-phrase outline, not a recolor and not PDF++'s column-wide box.** Keep the highlight's color. Reuse commons outline geometry with a thin solid translucent accent stroke, and add a spotlight: every other highlight in the same preview is muted so the target stands out among adjacent highlights (an inset gradient keeps the text fully readable). Scanned PDFs outline the painted annotation fragments; highlights flattened into the canvas cannot be spotlit, so the solid stroke remains the universal cue. (Revised 2026-12-14 from the user's choice of spotlight plus thin solid outline over the initial dashed stroke.)
+- **Zoom keys are `+`, `-`, `0` and `Mod` (`Ctrl`, or `Cmd` on macOS) variants of the same keys; `0` resets to the readable auto scale.** They act only while the preview is pinned, and `+`/`-` accept the shifted and numpad forms.
+- **Pan keys are `ArrowLeft`/`ArrowRight` and `Ctrl+B`/`Ctrl+F`.** Horizontal panning is part of the shared surface, so it works for PDF and HTML previews.
+- **Pinned zoom/pan chords must not run Obsidian commands**, and Ctrl/Cmd+wheel zooms the preview instead of the app while pinned. The existing `↑↓ ↵ Esc` hint stays visually unchanged; all chords are described by its tooltip, and a brief percentage pill appears only while zooming.
+- **Zoom state is per preview.** It never changes the readable HTML view's zoom or persists across previews.
+- **Incremental-search consolidation is in scope as a pilot:** move the pure centering math and PDF viewer resolution/types into commons, and have incremental search consume them. Keep the find-controller patching local.
+- **HTML++ preview reuses its own snapshot zoom recipe** (CSS root zoom with width compensation), extracted so the readable view and the preview share it.
+
+**Proven constraints**
+
+- PDF viewer access in a hover popover is available through PDF++ 0.40.31's `lib.getPDFViewerChildAssociatedWithNode(element)`; without PDF++, skip PDF zoom cleanly. PDF.js exposes `currentScale`, page views, text layers and the render event bus through that handle.
+- The preview target can be identified from the link subpath: `annotation=<id>` maps to the rendered annotation section and its SVG quad paths; `selection=` maps to the selected text spans. Text-layer spans report rendered font size in CSS pixels.
+- HTML++ previews are same-origin iframe snapshots; CSS `zoom` on the root with width compensation is the established zoom mechanism and needs the width-stable layout captured before zooming.
 
 **Tests and exit criteria**
 
-- At kickoff, record the prompt's concrete behavior and acceptance requirements here before changing code. Do not infer missing details from the former Stage 10 draft.
-- Implement only the Preview Zoom behavior specified for PDF++ and HTML++ by the user prompt.
-- Use synthetic content and disposable profiles for app-level verification; run the checks and artifact verification required by the prompt and the impact report.
-- Preserve existing preview behavior except where the prompt explicitly changes it.
+- Commons unit tests cover zoom/pan chord matching (bare, Mod, shifted and numpad), suppression of peek chords, transient pill/tooltip presence, wheel zoom while pinned only, and scroll centering.
+- Consumer checks cover auto-zoom no-op when readable, width-cap clamping, scanned fallback, per-preview state, and outline placement in the disposable Obsidian profile with a synthetic multi-line PDF and HTML snapshot.
+- Artifact verification uses the built `main.js` of each changed consumer; report which previews were exercised in a disposable profile and which still need a manual check in the user's vault.
 
-**End-of-stage user step:** follow the decision or manual verification specified by the detailed implementation prompt. If it calls for none, record None.
+**End-of-stage user step:** with PDF++ and HTML++ enabled, confirm the PDF preview auto-zooms to readable text, the target outline identifies one of several nearby highlights, `+`/`-`/`0` and Ctrl/Cmd variants work only while pinned, and HTML previews behave the same way.
 
 ## Stage 11 — Unified HTML-style PDF previews
 
-After Stages 9 and 10 are complete, evaluate and develop option 3: an HTML-style PDF preview shared by mouse hover and keyboard activation. **Read [the Stage 11 starting points and Stage 7 evidence](HANDOFF.md#stage-11--implementation-starting-points) before investigating or designing the implementation.** First inspect the existing HTML preview and native/PDF++ hover integration, then prototype the unified surface in a disposable profile with synthetic PDFs. Compare it with the native preview before deciding whether to replace the existing mouse-hover experience; do not silently change the default or PDF++ settings.
+After Stage 10's user-reported regressions are resolved, evaluate and develop option 3: an HTML-style PDF preview shared by mouse hover and keyboard activation. **Read [the Stage 11 starting points and Stage 7 evidence](HANDOFF.md#stage-11--implementation-starting-points) and the newest regression handoff before investigating or designing the implementation.** First trace the exact Obsidian/PDF++ hover producers and inspect the existing HTML preview, then prototype the unified surface in a disposable profile with synthetic PDFs. Compare the rendered targets and interaction paths before deciding the default.
 
-Preserve linked page, text selection, annotation and rectangle behavior where supported, including the visible highlight; retain PDF navigation, scrolling, keyboard pin/dismiss/open controls, focus restoration, pop-out behavior, and ordinary link clicks. If Stage 10 implements Preview Zoom, retain its required behavior through the unified-preview evaluation; do not silently change zoom defaults or settings. Account for PDF++ existing-tab mode, plugin absence, settings and version compatibility, unsupported targets, and safe fallback without duplicate previews, unintended tab activation, network requests or vault writes. Reuse existing HTML-preview and commons infrastructure where appropriate rather than copying it.
+**User clarification (2026-12-14):** the user says PDF++'s PDF-to-Markdown preview is already broken in their setup and does not need to be preserved. Stage 11 may replace that preview path with the unified surface; this does not authorize removing other PDF++ features or silently switching the default. The user also explicitly deferred `node scripts/inventory.mjs check all` until the queued preview regressions are fixed and they ask for it.
+
+Preserve linked page, text selection, annotation and rectangle behavior where supported, including the visible highlight; retain PDF navigation, scrolling, keyboard pin/dismiss/open controls, focus restoration, pop-out behavior, and ordinary link clicks. The user explicitly does not require preserving PDF++'s currently broken PDF-to-Markdown preview surface; this allowance does not extend to other PDF++ features or link behavior. If Stage 10 implements Preview Zoom, retain its required behavior through the unified-preview evaluation; do not silently change zoom defaults or settings. Account for PDF++ existing-tab mode, plugin absence, settings and version compatibility, unsupported targets, and safe fallback without duplicate previews, unintended tab activation, network requests or vault writes. Reuse existing HTML-preview and commons infrastructure where appropriate rather than copying it.
 
 **Tests and exit criteria**
 
