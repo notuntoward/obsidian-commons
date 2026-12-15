@@ -141,7 +141,12 @@ function clipFor(node: Text, win: Window): MatchBox {
  * full-width element rects a multi-node range reports. Each line carries its
  * line box (from the computed line-height), glyph extents and visible clip.
  */
-export function matchLineRects(range: Range): MatchLineRect[] {
+export interface MatchLineOptions {
+	/** When false, keep line boxes that are outside the viewport (preview targets). */
+	clipToViewport?: boolean;
+}
+
+export function matchLineRects(range: Range, options: MatchLineOptions = {}): MatchLineRect[] {
 	const root = range.commonAncestorContainer;
 	const doc = root.ownerDocument;
 	const win = doc?.defaultView;
@@ -171,7 +176,9 @@ export function matchLineRects(range: Range): MatchLineRect[] {
 		}
 		const fontHeight = metrics ? metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent : 0;
 		const lineHeight = style.lineHeight.endsWith("px") ? Number.parseFloat(style.lineHeight) : NaN;
-		const clip = clipFor(node, win);
+		const clip = options.clipToViewport === false
+			? { left: Number.NEGATIVE_INFINITY, top: Number.NEGATIVE_INFINITY, right: Number.POSITIVE_INFINITY, bottom: Number.POSITIVE_INFINITY }
+			: clipFor(node, win);
 		for (const rect of Array.from(part.getClientRects())) {
 			if (!rect.width || !rect.height) continue;
 			if (rect.right <= clip.left || rect.left >= clip.right ||
@@ -204,9 +211,26 @@ interface Point {
 
 function tracePolygon(rows: MatchBox[]): Point[] {
 	const points: Point[] = [{ x: rows[0].left, y: rows[0].top }];
-	for (const row of rows) points.push({ x: row.right, y: row.top }, { x: row.right, y: row.bottom });
+	const seam = (above: MatchBox, below: MatchBox): number => (above.bottom + below.top) / 2;
+	for (let i = 0; i < rows.length; i++) {
+		const row = rows[i];
+		points.push({ x: row.right, y: row.top }, { x: row.right, y: row.bottom });
+		const next = rows[i + 1];
+		if (next && next.right !== row.right) {
+			// Step to the next line's edge horizontally; a direct join would
+			// slant the border between lines of different widths.
+			const y = seam(row, next);
+			points.push({ x: row.right, y }, { x: next.right, y });
+		}
+	}
 	for (let i = rows.length - 1; i >= 0; i--) {
-		points.push({ x: rows[i].left, y: rows[i].bottom }, { x: rows[i].left, y: rows[i].top });
+		const row = rows[i];
+		points.push({ x: row.left, y: row.bottom }, { x: row.left, y: row.top });
+		const previous = rows[i - 1];
+		if (previous && previous.left !== row.left) {
+			const y = seam(previous, row);
+			points.push({ x: row.left, y }, { x: previous.left, y });
+		}
 	}
 	let changed = true;
 	while (changed && points.length > 4) {
@@ -230,6 +254,34 @@ function tracePolygon(rows: MatchBox[]): Point[] {
 
 function round(value: number): string {
 	return String(Math.round(value * 100) / 100);
+}
+
+
+/** Rounded-corner path for one ordered boundary polygon. */
+function roundedPath(points: Point[], radius: number): string {
+	const segments: string[] = [];
+	points.forEach((point, i) => {
+		const previous = points[(i - 1 + points.length) % points.length];
+		const next = points[(i + 1) % points.length];
+		const toPrevious = Math.hypot(previous.x - point.x, previous.y - point.y);
+		const toNext = Math.hypot(next.x - point.x, next.y - point.y);
+		const r = Math.min(radius, toPrevious / 2, toNext / 2);
+		const startX = point.x + ((previous.x - point.x) / toPrevious) * r;
+		const startY = point.y + ((previous.y - point.y) / toPrevious) * r;
+		const endX = point.x + ((next.x - point.x) / toNext) * r;
+		const endY = point.y + ((next.y - point.y) / toNext) * r;
+		segments.push(`${i ? "L" : "M"}${round(startX)} ${round(startY)}`,
+			`Q${round(point.x)} ${round(point.y)} ${round(endX)} ${round(endY)}`);
+	});
+	return `${segments.join(" ")} Z`;
+}
+
+/**
+ * One rounded polygon per box, so a wrapped range shows as segments.
+ */
+export function outlinePolygonsPath(boxes: readonly (MatchBox | MarkerBox)[], radius = 4): string {
+	const groups: MatchBox[][] = boxes.map((box) => [{ ...box }]);
+	return groups.map((rows) => roundedPath(tracePolygon(rows), radius)).join(" ");
 }
 
 function nextLine(previous: MatchBox | MarkerBox, row: MatchBox | MarkerBox, height: number): boolean {
@@ -262,22 +314,14 @@ export function mergedOutlinePath(boxes: readonly (MatchBox | MarkerBox)[], radi
 			group.push(row);
 		} else groups.push([row]);
 	}
-	return groups.map((rows) => {
-		const points = tracePolygon(rows);
-		const segments: string[] = [];
-		points.forEach((point, i) => {
-			const previous = points[(i - 1 + points.length) % points.length];
-			const next = points[(i + 1) % points.length];
-			const toPrevious = Math.hypot(previous.x - point.x, previous.y - point.y);
-			const toNext = Math.hypot(next.x - point.x, next.y - point.y);
-			const r = Math.min(radius, toPrevious / 2, toNext / 2);
-			const startX = point.x + ((previous.x - point.x) / toPrevious) * r;
-			const startY = point.y + ((previous.y - point.y) / toPrevious) * r;
-			const endX = point.x + ((next.x - point.x) / toNext) * r;
-			const endY = point.y + ((next.y - point.y) / toNext) * r;
-			segments.push(`${i ? "L" : "M"}${round(startX)} ${round(startY)}`,
-				`Q${round(point.x)} ${round(point.y)} ${round(endX)} ${round(endY)}`);
-		});
-		return `${segments.join(" ")} Z`;
-	}).join(" ");
+	return groups.map((rows) => roundedPath(tracePolygon(rows), radius)).join(" ");
+}
+
+/**
+ * A single outline around every box, joined line to line regardless of
+ * horizontal overlap, for previews that want one boundary around a wrapped target.
+ */
+export function joinedOutlinePath(boxes: readonly MatchBox[], radius = 4): string {
+	if (!boxes.length) return '';
+	return roundedPath(tracePolygon([...boxes]), radius);
 }
