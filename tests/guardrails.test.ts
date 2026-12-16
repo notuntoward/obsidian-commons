@@ -131,6 +131,14 @@ describe('commons guardrails', () => {
         expect(offenders).toEqual([]);
     });
 
+    it('keeps native PDF access independent of the PDF++ bridge', () => {
+        const native = library.find((f) => f.rel === 'pdf/native.ts');
+        expect(native).toBeDefined();
+        expect(native!.code).not.toMatch(/pdf-plus|pdfPlus|PDF_PLUS/);
+        const offenders = library.filter((f) => f.rel.startsWith('pdf/') && f.rel !== 'pdf/pdf-plus-bridge.ts' && /\.pdfPlus\b/.test(f.code));
+        expect(offenders.map((f) => f.rel)).toEqual([]);
+    });
+
     it('keeps keyboard-peek free of HTML++ and Steady Links selectors, keys, and imports', () => {
         // Consumers own link syntax, surfaces, and CSS classes. Commons must stay generic.
         const forbidden = [

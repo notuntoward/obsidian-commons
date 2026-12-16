@@ -106,6 +106,56 @@ describe('cursorAnchorElement', () => {
         expect(view.contentEl.contains(anchor)).toBe(true);
         expect(anchor?.closest('.cm-line')).not.toBeNull();
     });
+
+    it('uses the focused nested editor and its local cursor for a table cell', () => {
+        const view = mountEditor('outer text', 8);
+        const outer = sourceEditorView(view)!;
+        const parent = document.createElement('div');
+        outer.contentDOM.appendChild(parent);
+        const nested = new EditorView({ state: EditorState.create({ doc: '[link](file.pdf)', selection: { anchor: 3 } }), parent });
+        const outerMapping = vi.spyOn(outer, 'domAtPos').mockImplementation(() => { throw new Error('No tile at position'); });
+        const innerMapping = vi.spyOn(nested, 'domAtPos');
+        try {
+            nested.focus();
+            expect(document.activeElement).toBe(nested.contentDOM);
+            expect(sourceEditorView(view)).toBe(outer);
+            expect(nested.contentDOM.contains(cursorAnchorElement(view))).toBe(true);
+            expect(innerMapping).toHaveBeenCalledWith(3);
+        } finally {
+            innerMapping.mockRestore();
+            outerMapping.mockRestore();
+            nested.destroy();
+            outer.destroy();
+        }
+    });
+
+    it('uses the focused nested editor in a second document', () => {
+        const doc = document.implementation.createHTMLDocument('popout');
+        const contentEl = doc.createElement('div');
+        const outerContent = doc.createElement('div');
+        outerContent.className = 'cm-editor';
+        const nestedRoot = doc.createElement('div');
+        nestedRoot.className = 'cm-editor';
+        const nestedContent = doc.createElement('div');
+        nestedContent.className = 'cm-content';
+        const link = doc.createElement('span');
+        link.textContent = 'link';
+        nestedContent.appendChild(link);
+        nestedRoot.appendChild(nestedContent);
+        outerContent.appendChild(nestedRoot);
+        contentEl.appendChild(outerContent);
+        Object.defineProperty(doc, 'activeElement', { configurable: true, value: nestedContent });
+        const outer = { domAtPos: vi.fn(() => { throw new Error('No tile at position'); }) } as unknown as EditorView;
+        const nested = { state: { selection: { main: { head: 2 } } }, domAtPos: vi.fn(() => ({ node: link.firstChild })) } as unknown as EditorView;
+        const lookup = vi.spyOn(EditorView, 'findFromDOM').mockImplementation((element) => element === nestedRoot ? nested : outer);
+        const view = { contentEl, editor: { posToOffset: () => 58, getCursor: () => ({ line: 4, ch: 5 }) } } as unknown as MarkdownView;
+        try {
+            expect(cursorAnchorElement(view)).toBe(link);
+            expect(nested.domAtPos).toHaveBeenCalledWith(2);
+        } finally {
+            lookup.mockRestore();
+        }
+    });
 });
 
 describe('openNativeHoverPreview', () => {

@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { findPdfPreviewTarget, parsePdfSubpath, resolvePdfViewerForView, type PdfViewerHandle } from '../src/pdf';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { findPdfPreviewTarget, isPdfView, parsePdfSubpath, resolvePdfViewer, resolvePdfViewerForView, type PdfViewerHandle } from '../src/pdf';
+import { getPdfEmbedComponentFor, rememberPdfEmbedComponent } from '../src/internals';
 import { minReadablePreviewPx } from '../src/keyboard-peek';
 
 afterEach(() => {
@@ -35,6 +36,127 @@ describe('PDF preview helpers', () => {
 
     it('returns null when PDF++ is absent and no native viewer exists', () => {
         expect(resolvePdfViewerForView({ getViewType: () => 'pdf', containerEl: document.createElement('div') })).toBeNull();
+    });
+
+    it('prefers native viewers for PDF tabs and embeds even when a bridge exists', () => {
+        const containerEl = document.createElement('div');
+        containerEl.className = 'pdf-embed';
+        const scrollContainer = document.createElement('div');
+        scrollContainer.className = 'pdf-viewer-container';
+        containerEl.appendChild(scrollContainer);
+        const nativeDocument = { numPages: 2 };
+        const nativeViewer = { currentScale: 1, pdfDocument: nativeDocument };
+        const bridgeViewer = { currentScale: 2, pdfDocument: { numPages: 3 } };
+        const view = { getViewType: () => 'pdf', containerEl, viewer: { child: { pdfViewer: { pdfViewer: nativeViewer }, pdfDocument: nativeDocument } } };
+        rememberPdfEmbedComponent(view);
+        (window as unknown as { pdfPlus: unknown }).pdfPlus = {
+            lib: {
+                getPDFViewer: () => bridgeViewer,
+                getPDFDocument: () => bridgeViewer.pdfDocument,
+                getPDFViewerChildAssociatedWithNode: () => ({ pdfViewer: { pdfViewer: bridgeViewer } }),
+            },
+        };
+        expect(resolvePdfViewerForView(view)?.pdfViewer).toBe(nativeViewer);
+        expect(resolvePdfViewer(containerEl)?.pdfViewer).toBe(nativeViewer);
+    });
+
+    it('skips incomplete native wrappers and falls back to the PDF++ viewer', () => {
+        const containerEl = document.createElement('div');
+        const bridgeViewer = { currentScale: 1, getPageView: () => null };
+        const pdfDocument = { numPages: 2 };
+        const view = { containerEl, viewer: { child: { pdfViewer: {}, pdfDocument } } };
+        (window as unknown as { pdfPlus: unknown }).pdfPlus = { lib: { getPDFViewer: () => bridgeViewer, getPDFDocument: () => pdfDocument } };
+        expect(resolvePdfViewerForView(view)?.pdfViewer).toBe(bridgeViewer);
+    });
+
+    it('accepts a native viewer that carries its own document', () => {
+        const containerEl = document.createElement('div');
+        const nativeViewer = { pdfDocument: { numPages: 3 }, pagesCount: 3 };
+        const view = { getViewType: () => 'pdf', contentEl: containerEl, viewer: { child: { pdfViewer: { pdfViewer: nativeViewer } } } };
+        expect(resolvePdfViewerForView(view)?.pdfDocument).toBe(nativeViewer.pdfDocument);
+    });
+    it('returns safely when native PDF view properties throw', () => {
+        const view = Object.defineProperty({}, 'containerEl', { get: () => { throw new Error('unavailable'); } });
+        const pdfShape = Object.defineProperty({}, 'viewer', { get: () => { throw new Error('unavailable'); } });
+        expect(() => resolvePdfViewerForView(view)).not.toThrow();
+        expect(resolvePdfViewerForView(view)).toBeNull();
+        expect(() => isPdfView(pdfShape)).not.toThrow();
+        expect(isPdfView(pdfShape)).toBe(false);
+    });
+
+    it('indexes PDF embed components from another window', () => {
+        const iframe = document.createElement('iframe');
+        document.body.appendChild(iframe);
+        try {
+            const doc = iframe.contentDocument!;
+            const root = doc.createElement('div');
+            root.className = 'pdf-embed';
+            const component = { containerEl: root };
+            rememberPdfEmbedComponent(component);
+            expect(getPdfEmbedComponentFor(root)).toBe(component);
+        } finally {
+            iframe.remove();
+        }
+    });
+
+    it('safely handles encoded special characters in annotation IDs', () => {
+        const page = document.createElement('div');
+        const section = document.createElement('section');
+        section.dataset.annotationId = 'a\nb';
+        section.getBoundingClientRect = () => new DOMRect(10, 20, 30, 40);
+        page.appendChild(section);
+        const handle = { pdfViewer: { currentPageNumber: 1, getPageView: () => ({ div: page }) }, scrollContainer: page } as unknown as PdfViewerHandle;
+        expect(() => findPdfPreviewTarget(handle, '#page=1&annotation=a%0Ab')).not.toThrow();
+        expect(findPdfPreviewTarget(handle, '#page=1&annotation=a%0Ab')?.section).toBe(section);
+    });
+
+    it('uses PDF++ selected spans when its text layer has no textDivs', () => {
+        const page = document.createElement('div');
+        const layer = document.createElement('div');
+        layer.className = 'textLayer';
+        const first = document.createElement('span');
+        first.textContent = 'FIRST';
+        const selected = document.createElement('span');
+        selected.className = 'selected textLayerNode';
+        selected.textContent = 'SELECTED TEXT';
+        selected.getBoundingClientRect = () => new DOMRect(30, 40, 120, 18);
+        layer.append(first, selected);
+        page.appendChild(layer);
+        const handle = {
+            pdfViewer: { currentPageNumber: 1, getPageView: () => ({ div: page, textLayer: { div: layer } }) },
+            scrollContainer: page,
+        } as unknown as PdfViewerHandle;
+        const target = findPdfPreviewTarget(handle, '#page=1&selection=2,0,2,12');
+        expect(target?.kind).toBe('selection');
+        expect(target?.spans).toEqual([selected]);
+        expect(target?.fragments.map(({ left, width }) => [left, width])).toEqual([[30, 120]]);
+    });
+
+    it('prefers PDF++ selected spans even when its text indices are in range', () => {
+        const page = document.createElement('div');
+        const layer = document.createElement('div');
+        layer.className = 'textLayer';
+        const wrong = document.createElement('span');
+        wrong.textContent = 'WRONG ITEM';
+        wrong.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10);
+        const selected = document.createElement('span');
+        selected.className = 'selected textLayerNode';
+        selected.textContent = 'SELECTED ITEM';
+        selected.getBoundingClientRect = () => new DOMRect(40, 60, 90, 18);
+        layer.append(wrong, selected);
+        page.appendChild(layer);
+        const handle = {
+            pdfViewer: { currentPageNumber: 1, getPageView: () => ({ div: page, textLayer: { div: layer } }) },
+            scrollContainer: page,
+        } as unknown as PdfViewerHandle;
+        (window as unknown as { pdfPlus: unknown }).pdfPlus = { lib: {} };
+        try {
+            const target = findPdfPreviewTarget(handle, '#page=1&selection=0,0,0,5');
+            expect(target?.spans).toEqual([selected]);
+            expect(target?.fragments.map(({ left, top }) => [left, top])).toEqual([[40, 60]]);
+        } finally {
+            delete (window as unknown as { pdfPlus?: unknown }).pdfPlus;
+        }
     });
 
     it('matches text spans under a highlight annotation that has no svg shapes', () => {
@@ -81,6 +203,39 @@ describe('PDF preview helpers', () => {
         ]);
     });
 
+    it('uses the selected character range instead of a stale selected span', () => {
+        const page = document.createElement('div');
+        const layer = document.createElement('div');
+        layer.className = 'textLayer';
+        page.appendChild(layer);
+        const decoration = document.createElement('span');
+        decoration.textContent = 'DECORATION';
+        const text = document.createElement('span');
+        text.textContent = 'ALPHA BRAVO';
+        const stale = document.createElement('span');
+        stale.className = 'selected';
+        stale.textContent = 'OTHER';
+        layer.append(decoration, text, stale);
+        const box = (left: number, width: number) => ({ left, top: 20, width, height: 10, right: left + width, bottom: 30, x: left, y: 20, toJSON: () => ({}) }) as DOMRect;
+        text.getBoundingClientRect = () => box(10, 110);
+        stale.getBoundingClientRect = () => box(200, 50);
+        const range = document.createRange();
+        Object.defineProperty(range, 'getClientRects', { value: () => [box(70, 50)] });
+        const createRange = vi.spyOn(document, 'createRange').mockReturnValue(range);
+        const handle = {
+            pdfViewer: { currentPageNumber: 1, getPageView: () => ({ div: page, textLayer: { div: layer, textDivs: [text, stale] } }) },
+            scrollContainer: page,
+        } as unknown as PdfViewerHandle;
+        try {
+            const target = findPdfPreviewTarget(handle, '#page=1&selection=0,6,0,11');
+            expect(target?.spans).toEqual([text]);
+            expect(target?.fragments.map(({ left, width }) => [left, width])).toEqual([[70, 50]]);
+            expect([range.startContainer, range.startOffset, range.endContainer, range.endOffset]).toEqual([text.firstChild, 6, text.firstChild, 11]);
+        } finally {
+            createRange.mockRestore();
+        }
+    });
+
     it('derives the readable size from the note text size', () => {
         document.body.style.setProperty('--font-text-size', '20px');
         expect(minReadablePreviewPx(document)).toBe(15);
@@ -125,13 +280,15 @@ describe('PDF rectangle targets', () => {
         expect(target?.fragments.map(({ left, top, width, height }) => [left, top, width, height])).toEqual([[340, 650, 720, 640]]);
     });
 
-    it('returns null when the page view cannot map the rectangle', () => {
-        expect(findPdfPreviewTarget(rectHandle(), '#page=2&rect=60,180,540,420')).toBeNull();
-        const throwing = rectHandle({
+    it('falls back to a page preview when the rectangle cannot be mapped', () => {
+        for (const handle of [rectHandle(), rectHandle({
             width: 600,
             height: 900,
             convertToViewportRectangle: () => { throw new Error('no viewport'); },
-        });
-        expect(findPdfPreviewTarget(throwing, '#page=2&rect=60,180,540,420')).toBeNull();
+        })]) {
+            const target = findPdfPreviewTarget(handle, '#page=2&rect=60,180,540,420');
+            expect(target?.kind).toBe('page');
+            expect(target?.fragments).toEqual([]);
+        }
     });
 });

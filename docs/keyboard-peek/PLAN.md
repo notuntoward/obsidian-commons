@@ -258,6 +258,27 @@ Preserve linked page, text selection, annotation and rectangle behavior where su
 
 ## Stage 12 — Follow PDF++ link formats without PDF++ installed
 
+**Status (2026-12-16): complete.** Stock Obsidian now lands every supported PDF++ link shape (page, selection, annotation, rect, offset) from source clicks, reading-view clicks, keyboard peeks and pop-outs, with a painted outline; search-only links fall back to page 1. PDF++-installed behavior is preserved. The user manually verified their test sheet, including the copied rectangle embed, after the final fixes.
+
+**Recorded decisions (2026-12-16):**
+- Method: hybrid — native viewer resolution in commons, a Steady Links leaf-state hook that retries after the viewer renders and scrolls the DOM, and one shared resolver for clicks, peek open and the preview open button.
+- Pop-outs: resolved through each pop-out's own `window`/`document`; timers and listeners use the owner window and are cancelled on leaf replacement, unload or close.
+- `search=`: parsed but unsupported; a search-only link opens page 1 and resets the scroll (verified; native find never produced a match).
+- Resolver location: `commons/pdf` split into `native.ts` (Obsidian/PDF.js shapes only), `pdf-plus-bridge.ts` (guarded PDF++ bridge), and `pdf-plus-format.ts` (`PDF_PLUS_COMPAT_VERSION`).
+- Selection spans: stock PDF.js text-layer span indices are authoritative; when PDF++ is present its own `.selected` spans are authoritative because its indices can address different items.
+- Rectangle embeds keep the in-place crop for reading, but previews never render the crop inside the popover and the redundant open button was removed; Ctrl-hold on the embed opens the normal PDF preview, and pinned Enter opens and outlines the region.
+
+**Start: agree the implementation method first (user-gated).** The first session in this stage must discuss implementation methods with the user before any probe, edit or test. Present at least two candidate methods with trade-offs, recommend one, and record the user's choice in `HANDOFF.md` under "Stage 12 — agreed implementation method". Candidates to weigh, not a decided list:
+
+- *Leaf-open resolver*: hook `file-open`/view load, read the subpath from the leaf state, apply the native resolver to the stock viewer once pages render. Pros: one path for clicks, peek and the open button. Cons: depends on the timing of stock PDF.js page rendering.
+- *Subpath-to-state translation*: convert `annotation`/`selection`/`rect` into the state Obsidian's own PDF view accepts (if it accepts any beyond `page`). Pros: the viewer does the scrolling. Cons: depends on undocumented internals; must be probed first.
+- *Post-render DOM scroll*: wait for the page and annotation sections, then scroll the stock scroll container directly. Pros: no internals. Cons: fragile timing; needs a bounded retry and a no-op fallback.
+- *Hybrid*: state where the viewer supports it, DOM scroll otherwise, with a single code path shared by all entry points.
+
+Also agree in this session: how pop-out windows are resolved (per owner `window`), how `search=` is handled (supported or declared unsupported), and where the resolver lives (commons module versus Steady Links).
+
+**Carried over from Stage 11:** pop-out coverage for the unified PDF preview (keyboard peek and reading-view hover, the open button, and pin/dismiss/focus restoration inside a pop-out). Include it in this stage's disposable spec and exit criteria.
+
 Make every PDF++-formatted PDF link usable in stock Obsidian: opening the link navigates to the linked target even when PDF++ is absent. PDF++ remains authoritative when it is installed; nothing here may change behavior with PDF++ present.
 
 **Motivation.** Stage 11 traced how PDF previews open and found that without PDF++ the only subpath Obsidian honors natively is `page`. `annotation=`, `selection=`, `rect=` and `search=` are PDF++ extensions, so today the file opens (usually at the right page when present) but the linked target is ignored — annotations, highlights, rectangles and searches are unreachable as links in stock Obsidian. The Stage 11 prototype proved the shared controller can locate these targets in the DOM; what is missing is a navigation path that does not depend on PDF++.
@@ -279,12 +300,18 @@ Make every PDF++-formatted PDF link usable in stock Obsidian: opening the link n
 - In: an optional *visual confirmation* of the landing target (reuse the commons outline, briefly, like the peek preview does). Included only if it works without PDF++; if the native viewer fights it, record that and ship navigation only.
 - Out: PDF embeds (`![[...]]`) rendering, PDF++ feature parity (copy-link commands, palettes, templates, outline integration), PDF→note links, and any change when PDF++ is installed.
 
+**Goals added from the 2026-12-15 external review (low risk, in scope).** These extend the goals above; they do not choose the implementation method, which remains user-gated.
+
+- *Native-first viewer resolution:* the resolver locates the PDF viewer through Obsidian's native view and PDF.js objects first. `window.pdfPlus.lib` is an optional fast path only. Today `resolvePdfViewer` in `commons/src/pdf/index.ts` returns null without PDF++, and `resolvePdfViewerForView` tries PDF++ before its native fallback. Native traversal of undocumented fields (`viewer.child`, `pdfViewer.pdfViewer`) moves into `src/internals.ts` with `try`/`catch` and fallbacks, per Hard Rule 1, and each path is confirmed by the Stage 12 probe.
+- *Layer separation:* standard PDF reading (viewer access, page and text-layer geometry, embedded `section[data-annotation-id]` targets) imports nothing PDF++-specific. PDF++ link-format parsing (`selection`, `rect`, `annotation`, `offset`, `color`, and extensions) sits in one module with an explicit `PDF_PLUS_COMPAT_VERSION` constant. Its file location follows the pending resolver-location decision.
+- *Golden fixtures:* real PDF++ link strings are unit fixtures, for example `#page=3&selection=1,0,5,12&color=yellow`, `#page=2&rect=100,200,300,400` and `#page=1&annotation=42R`. Malformed, unknown-key and `search=` inputs are included. A new PDF++ parameter then needs one fixture and a change inside the PDF++ module only.
+
 **Approach (to confirm with evidence, in this order)**
 
 1. **Probe the stock native PDF view in the disposable harness.** Record: how the link subpath reaches the view (`leaf.view.getState()` / `getEphemeralState()` / `eState` on open), what `page=` does natively, the exact DOM of page containers, annotation sections and text spans, and whether a `file-open`/view-load hook sees the subpath before first paint. Also probe pop-out windows.
 2. **Implement a native target resolver in commons** (`commons/pdf`, no PDF++ references): given the view and the parsed subpath, produce a target descriptor (page number; DOM anchor for `section[data-annotation-id]` or the text-span range or the rect mapped through the page element's own PDF.js viewport if reachable, else a page scroll only). Use the existing `findPdfPreviewTarget` logic where it applies, removing the PDF++ bridge requirement for native DOM anchors. Never throw; unknown shapes yield "open the file, at most jump to the page".
 3. **Apply the resolver once the leaf opens**, via the workspace `file-open`/view lifecycle in a small Steady Links (or commons) module hooked at plugin load. One code path covers clicks, keyboard peek and the open button — do not intercept mouse events or swallow clicks.
-4. **`search=`**: evaluate whether the native find controller can be driven from the view; if not trivially reachable and stable, declare it unsupported with a clear fallback (open at page 1 + no-op) and note it in the docs. Do not build a custom search UI for this stage.
+4. **`search=`**: UNVERIFIED (corrected 2026-12-15). A probe showed `search=the` changed the viewed page from 2 to 3, but that does not prove a match was found or highlighted. Commons treats `search` as PDF++-only; it is parsed but not implemented. Verify with a known-present term before relying on it.
 5. **Coexistence with PDF++**: gate everything on `!win.pdfPlus` (or on the PDF++ bridge being unavailable) so the installed-PDF++ path is byte-for-byte unchanged.
 
 **Tests and exit criteria**
@@ -292,6 +319,26 @@ Make every PDF++-formatted PDF link usable in stock Obsidian: opening the link n
 - New disposable spec (stock profile, no PDF++): for each in-scope subpath shape, from source mode and from reading view, and via the keyboard peek open path — assert the PDF leaf opens, the target page is current, the target (annotation/selection/rect/offset) is scrolled into view, and a painted confirmation appears if implemented; assert no console errors. Each test fails before the fix.
 - Unit tests for subpath → native-target mapping (JSDOM with a synthetic viewer DOM), malformed/unknown parameters, and the PDF++-present no-op.
 - `npm run check` in commons and affected consumers, plus `node scripts/inventory.mjs check all` at stage end (shared-surface source change). Bundles rebuilt and artifacts verified.
+- Pop-out: a disposable spec opens a note with a PDF link in a pop-out window and asserts the same landing behavior, plus the unified-preview assertions (outline, open button, pin/dismiss/focus) for the rectangle and annotation peek and the reading-view hover, with no duplicate popovers and no listeners left on the main window after close.
 - Manual: the user opens representative links in their own vault without PDF++ and reports the first failing case.
 
 **End-of-stage user step:** with PDF++ disabled or uninstalled, try `page`, `selection`, `annotation`, `rect` and `offset` links from a real note (source mode and reading view) and from the keyboard peek, including one pop-out window; report any format that does not land on its target.
+
+## Stage 13 — Multi-format annotation providers and upstream sync (not started)
+
+Deferred from the 2026-12-15 external review because each item is a new subsystem, a new cross-repository extraction or new infrastructure, not a change needed to make Stage 12 links land. Start only after Stage 12 is complete and the user chooses to continue. Open the stage with a user-gated scoping discussion, as Stage 12 did.
+
+- *Annotation provider interface:* a normalized annotation model (`id`, `format`, `page`, target, `color`, `source`) and an `AnnotationProvider` contract. Extract it only when a second annotation format is actually being added, so the abstraction is shaped by two real formats rather than one.
+- *Second format, chosen by the user:* candidates named in the review are Zotero, XFDF, Hypothes.is and a sidecar JSON. Pick at most one for this stage.
+- *Backlink index:* scan `metadataCache.resolvedLinks` to find notes that link to a PDF and parse their subpaths. This is a PDF-to-note feature, which Stage 12 excludes.
+- *Watch for changes:* an optional `watch` hook so annotations refresh when the source changes.
+- *Shared highlight layer:* move the highlight and outline overlay from `obsidian-incremental-search/src/pdf` into commons, after reading those files and confirming they are reusable. Cross-repository extraction needs its own impact check.
+- *Text-anchor target:* a `text-anchor` target kind shared with `obsidian-html-plus-plus`, added only when a format needs it.
+- *Upstream watch:* a scheduled GitHub Action that checks `ryotaushio/obsidian-pdf-plus` format files and opens an issue on change. It adds CI to a repository, so it needs the user's approval, and it should come after the PDF++ adapter exists to be checked against.
+- *Standalone reader plugin:* whether the multi-format work lives in a new plugin or in Steady Links is a user decision at Stage 13 start. Either way, shared code stays in commons, not copied into a new plugin.
+
+**Suggestions considered and not adopted** (recorded so they are not re-proposed without new evidence):
+
+- Reading PDF++'s own `data.json` to obtain color defaults. This couples to another plugin's private storage, which may be absent. Colors are ignored for navigation in Stage 12, so no palette is needed yet. A future palette belongs in this plugin's own settings.
+- Registering a `WeakMap` of viewers when Obsidian mounts a PDF child inside a popover. No documented hook exists for it, and it cannot be verified without the Stage 12 probe. The probe decides the native hook.
+- Spotlights and new hover-preview behaviors in the overlay layer. These are new features, not PDF++ link compatibility.

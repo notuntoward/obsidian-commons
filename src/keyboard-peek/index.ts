@@ -154,6 +154,11 @@ function stopPending(registry: SharedRegistry, pending: PendingCandidate): void 
     }
 }
 
+export function cancelPendingKeyboardPeek(app: App, win: Window): void {
+    const registry = sharedRegistryFor(app);
+    if (registry.pending?.window === win) cancelPending(registry);
+}
+
 function cancelPending(registry: SharedRegistry): void {
     const pending = registry.pending;
     if (!pending) return;

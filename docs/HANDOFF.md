@@ -8,6 +8,10 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Stage 12 manual-test candidate (2026-12-15)
+
+- Stock PDF++-style previews have focused fixes and a rebuilt Steady Links artifact; the user must verify them manually before the full inventory check. See `keyboard-peek/HANDOFF.md` and `keyboard-peek/NEXT-SESSION.md` for exact evidence, limitations and artifact identity.
+
 ## Stage 11 prototype and Stage 12 planned (2026-12-15)
 
 - `commons/pdf` maps PDF++ rectangle subpaths to a page region (outline, fit, center) and
@@ -23,8 +27,10 @@ Detailed history through 2026-11-15 remains in:
 - Stage 12 is defined in `docs/keyboard-peek/PLAN.md`: follow every PDF++ link format
   (`page`, `selection`, `annotation`, `rect`, `offset`; `search` if feasible) without PDF++
   installed, via a native target resolver and one shared open path. Plan and checklist:
-  `docs/keyboard-peek/{PLAN,CHECKLIST,NEXT-SESSION}.md`. Pop-out coverage, the default-replacement
-  decision and the full release gate remain open; nothing in this entry authorizes a release.
+  `docs/keyboard-peek/{PLAN,CHECKLIST,NEXT-SESSION}.md`. The default decision is taken and the user
+  verified it in their vault. Pop-out coverage moved into Stage 12. Stage 12 begins with a
+  user-gated discussion of implementation methods before any work. Nothing in this entry
+  authorizes a release.
 
 ## Watchword no-flash player overlays (2026-12-14)
 

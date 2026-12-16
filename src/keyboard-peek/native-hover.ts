@@ -31,7 +31,7 @@ export function activeSourceView(context: KeyboardPeekContext, markdownView: typ
 
 /** The CodeMirror view behind a Markdown view's editor, or null when none is mounted. */
 export function sourceEditorView(view: MarkdownView): EditorView | null {
-    return editorViewOf(view.contentEl.querySelector<HTMLElement>('.cm-content'));
+    return editorViewOf(view.contentEl.querySelector<HTMLElement>('.cm-editor'));
 }
 
 /**
@@ -39,9 +39,12 @@ export function sourceEditorView(view: MarkdownView): EditorView | null {
  * link-like wrapper so Obsidian positions the preview beside the link text.
  */
 export function cursorAnchorElement(view: MarkdownView): HTMLElement | null {
-    const editor = sourceEditorView(view);
+    const active = view.contentEl.ownerDocument.activeElement;
+    const focusedRoot = active?.closest('.cm-editor');
+    const focusedEditor = focusedRoot && view.contentEl.contains(focusedRoot) ? editorViewOf(focusedRoot) : null;
+    const editor = focusedEditor ?? sourceEditorView(view);
     if (!editor) return null;
-    const offset = view.editor.posToOffset(view.editor.getCursor());
+    const offset = focusedEditor ? focusedEditor.state.selection.main.head : view.editor.posToOffset(view.editor.getCursor());
     try {
         const { node } = editor.domAtPos(offset);
         const el: Element | null = node.nodeType === 1 ? (node as Element) : node.parentElement;

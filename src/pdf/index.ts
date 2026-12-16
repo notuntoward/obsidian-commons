@@ -1,8 +1,3 @@
-// PDF preview bridge. Viewer discovery depends on PDF++ 0.40.x, whose plugin
-// object can find the PDF viewer child associated with a popover element.
-// Without that bridge these helpers return null and previews keep their
-// native behavior. Every access is guarded because it reaches into a plugin.
-
 import { centerScrollRect, panPreviewHorizontally } from '../geometry';
 import {
     computePreviewScale,
@@ -15,6 +10,15 @@ import {
 } from '../preview-focus';
 import { elementsXHeightRatio, perceivedFontPx as adjustPerceivedFontPx } from '../preview-focus/xheight';
 import { installOutlineStyles } from '../search';
+import { getPdfEmbedComponentFor, getPdfEmbedDocument, getPdfViewContainer } from '../internals';
+import { resolveNativePdfView, type PdfEventBus, type ResolvedPdfView } from './native';
+import { hasPdfPlusBridge, resolvePdfPlusPreview, resolvePdfPlusView } from './pdf-plus-bridge';
+import { parsePdfSubpath } from './pdf-plus-format';
+
+export { isPdfView } from './native';
+export type { ResolvedPdfView } from './native';
+export { parsePdfSubpath, PDF_PLUS_COMPAT_VERSION } from './pdf-plus-format';
+export type { PdfSubpath } from './pdf-plus-format';
 
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 10;
@@ -22,58 +26,16 @@ const STYLE_ATTRIBUTE = 'data-commons-pdf-target';
 const SPOTLIGHT_PAGE = 'commons-preview-spotlight-page';
 const TARGET_ITEM = 'commons-preview-target-item';
 
-export interface PdfSubpath {
-    page?: number;
-    selection?: [number, number, number, number];
-    annotation?: string;
-    /** PDF++ rectangle in PDF user space, as PDF++ writes it (`rect=x1,y1,x2,y2`). */
-    rect?: [number, number, number, number];
-}
-
-export function parsePdfSubpath(subpath: string): PdfSubpath {
-    const raw = subpath.startsWith('#') ? subpath.slice(1) : subpath;
-    let params: URLSearchParams;
-    try {
-        params = new URLSearchParams(raw);
-    } catch {
-        return {};
-    }
-    const result: PdfSubpath = {};
-    const page = Number(params.get('page'));
-    if (Number.isInteger(page) && page > 0) result.page = page;
-    const selection = params.get('selection');
-    if (selection) {
-        const values = selection.split(',').map((value) => Number(value.trim()));
-        if (values.length === 4 && values.every((value) => Number.isFinite(value))) {
-            result.selection = values as [number, number, number, number];
-        }
-    }
-    const annotation = params.get('annotation');
-    if (annotation) result.annotation = annotation;
-    const rect = params.get('rect');
-    if (rect) {
-        const values = rect.split(',').map((value) => Number(value.trim()));
-        if (values.length === 4 && values.every((value) => Number.isFinite(value))) {
-            result.rect = values as [number, number, number, number];
-        }
-    }
-    return result;
-}
-
-interface PdfEventBus {
-    on?: (name: string, handler: (event: unknown) => void) => void;
-    off?: (name: string, handler: (event: unknown) => void) => void;
-}
-
 interface PdfViewportLike {
     width?: number;
     height?: number;
-    convertToViewportRectangle?: (rect: number[]) => number[];
+        convertToViewportRectangle?: (rect: number[]) => number[];
+        convertToViewportPoint?: (x: number, y: number) => number[];
 }
 
 interface PageViewLike {
     div?: HTMLElement;
-    textLayer?: { div?: HTMLElement };
+    textLayer?: { div?: HTMLElement; textDivs?: HTMLElement[] };
     viewport?: PdfViewportLike;
 }
 
@@ -84,14 +46,6 @@ interface PdfJsViewerLike {
     container?: HTMLElement | null;
     eventBus?: PdfEventBus;
     getPageView?: (index: number) => PageViewLike | undefined;
-}
-
-interface PdfPlusLibLike {
-    getPDFViewerChildAssociatedWithNode?: (node: Node) => unknown;
-}
-
-interface PdfViewerWindow extends Window {
-    pdfPlus?: { lib?: PdfPlusLibLike };
 }
 
 export interface PdfViewerHandle {
@@ -108,26 +62,26 @@ function viewerElementFor(root: HTMLElement): HTMLElement | null {
 export function resolvePdfViewer(root: HTMLElement): PdfViewerHandle | null {
     const viewerEl = viewerElementFor(root);
     if (!viewerEl) return null;
-    const win = root.ownerDocument.defaultView as PdfViewerWindow | null;
-    const lib = win?.pdfPlus?.lib;
-    if (!lib?.getPDFViewerChildAssociatedWithNode) return null;
-    try {
-        const child = lib.getPDFViewerChildAssociatedWithNode(viewerEl) as
-            | { pdfViewer?: { pdfViewer?: PdfJsViewerLike } }
-            | null
-            | undefined;
-        const pdfViewer = child?.pdfViewer?.pdfViewer;
-        if (!pdfViewer || typeof pdfViewer.currentScale !== 'number') return null;
-        const scrollContainer =
-            (viewerEl.classList.contains('pdf-viewer-container') ? viewerEl : null) ??
-            viewerEl.querySelector<HTMLElement>('.pdf-viewer-container') ??
-            pdfViewer.container?.closest<HTMLElement>('.pdf-viewer-container') ??
-            pdfViewer.container ??
-            viewerEl;
-        return { pdfViewer, scrollContainer };
-    } catch {
-        return null;
+    const win = root.ownerDocument.defaultView;
+    const scrollFor = (pdfViewer: PdfJsViewerLike): HTMLElement =>
+        (viewerEl.classList.contains('pdf-viewer-container') ? viewerEl : null) ??
+        viewerEl.querySelector<HTMLElement>('.pdf-viewer-container') ??
+        pdfViewer.container?.closest<HTMLElement>('.pdf-viewer-container') ??
+        pdfViewer.container ??
+        viewerEl;
+    const component = getPdfEmbedComponentFor(root);
+    const nativeViewer = component ? resolveNativePdfView(component)?.pdfViewer as PdfJsViewerLike | undefined : undefined;
+    if (nativeViewer && typeof nativeViewer.currentScale === 'number') {
+        return { pdfViewer: nativeViewer, scrollContainer: scrollFor(nativeViewer) };
     }
+    const bridgeViewer = resolvePdfPlusPreview(win, viewerEl) as PdfJsViewerLike | null;
+    if (bridgeViewer && typeof bridgeViewer.currentScale === 'number') {
+        return { pdfViewer: bridgeViewer, scrollContainer: scrollFor(bridgeViewer) };
+    }
+    const resolved = component ? resolvePdfViewerForView(component) : null;
+    const pdfViewer = resolved?.pdfViewer as PdfJsViewerLike | undefined;
+    if (!pdfViewer || typeof pdfViewer.currentScale !== 'number') return null;
+    return { pdfViewer, scrollContainer: scrollFor(pdfViewer) };
 }
 
 export interface PdfPreviewTarget {
@@ -143,7 +97,7 @@ export interface PdfPreviewTarget {
     /** Rendered font size in CSS pixels, or null when no readable text exists. */
     readonly fontPx: number | null;
     /** Which subpath kind produced the target. */
-    readonly kind?: 'annotation' | 'selection' | 'rect';
+    readonly kind?: 'annotation' | 'selection' | 'rect' | 'page' | 'position';
     /** The rendered page element, when the target is not a text span or annotation. */
     readonly pageEl?: HTMLElement | null;
 }
@@ -183,6 +137,55 @@ function median(values: number[]): number | null {
 function textSpans(pageView: PageViewLike): HTMLElement[] {
     const layer = pageView.textLayer?.div ?? pageView.div?.querySelector<HTMLElement>('.textLayer');
     return layer ? Array.from(layer.querySelectorAll<HTMLElement>('span')) : [];
+}
+
+function textPoint(element: HTMLElement, offset: number): { node: Node; offset: number } | null {
+    if (!Number.isInteger(offset) || offset < 0) return null;
+    const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+        const length = node.textContent?.length ?? 0;
+        if (offset <= length) return { node, offset };
+        offset -= length;
+    }
+    return null;
+}
+
+function selectionGeometry(pageView: PageViewLike, selection: readonly [number, number, number, number]): { spans: HTMLElement[]; fragments: DOMRect[] } | null {
+    let [startIndex, startOffset, endIndex, endOffset] = selection;
+    if (![startIndex, startOffset, endIndex, endOffset].every((value) => Number.isInteger(value) && value >= 0)) return null;
+    if (startIndex > endIndex || (startIndex === endIndex && startOffset > endOffset)) {
+        [startIndex, endIndex] = [endIndex, startIndex];
+        [startOffset, endOffset] = [endOffset, startOffset];
+    }
+    const textDivs = pageView.textLayer?.textDivs;
+    const indexed = Array.isArray(textDivs) && textDivs.length > 0;
+    const spans = indexed ? textDivs : spansInPage(pageView);
+    const pdfPlusPresent = hasPdfPlusBridge(pageView.div?.ownerDocument.defaultView ?? null);
+    if (pdfPlusPresent || (!indexed && (!spans[startIndex] || !spans[endIndex]))) {
+        const layer = pageView.textLayer?.div ?? pageView.div?.querySelector<HTMLElement>('.textLayer');
+        const selected = layer
+            ? Array.from(layer.querySelectorAll<HTMLElement>('.selected'))
+            : [];
+        const fragments = rectsOf(selected);
+        if (fragments.length) return { spans: selected, fragments };
+    }
+    const first = spans[startIndex];
+    const last = spans[endIndex];
+    if (!first || !last) return null;
+    try {
+        const start = textPoint(first, startOffset);
+        const end = textPoint(last, endOffset);
+        if (!start || !end) return null;
+        const range = first.ownerDocument.createRange();
+        range.setStart(start.node, start.offset);
+        range.setEnd(end.node, end.offset);
+        const fragments = Array.from(range.getClientRects()).filter((rect) => rect.width > 1 && rect.height > 1)
+            .sort((a, b) => a.top - b.top || a.left - b.left);
+        return fragments.length ? { spans: spans.slice(startIndex, endIndex + 1), fragments } : null;
+    } catch {
+        return null;
+    }
 }
 
 function fontPxOf(spans: HTMLElement[]): number | null {
@@ -232,12 +235,13 @@ export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string): 
     } catch {
         return null;
     }
-    if (!pageView?.div) return null;
+    const pageDiv = pageView?.div;
+    if (!pageView || !pageDiv) return null;
     const spans = textSpans(pageView);
 
     if (parsed.annotation) {
-        const id = parsed.annotation.replace(/"/g, '\\"');
-        const section = pageView.div.querySelector<HTMLElement>(`section[data-annotation-id="${id}"]`);
+        const section = Array.from(pageDiv.querySelectorAll<HTMLElement>('section[data-annotation-id]'))
+            .find((item) => item.dataset.annotationId === parsed.annotation);
         if (section) {
             const sectionRect = section.getBoundingClientRect();
             if (sectionRect.width > 1 && sectionRect.height > 1) {
@@ -264,12 +268,9 @@ export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string): 
     }
 
     if (parsed.selection) {
-        const selected = Array.from(
-            pageView.div.querySelectorAll<HTMLElement>('.textLayer .selected, .textLayer span.selected'),
-        ).filter((span, index, all) => all.indexOf(span) === index);
-        const fragments = rectsOf(selected);
-        if (fragments.length) {
-            return { page, fragments, spans: selected, painted: null, section: null, fontPx: fontPxOf(selected), kind: 'selection' };
+        const selected = selectionGeometry(pageView, parsed.selection);
+        if (selected) {
+            return { page, fragments: selected.fragments, spans: selected.spans, painted: null, section: null, fontPx: fontPxOf(selected.spans), kind: 'selection' };
         }
     }
 
@@ -284,11 +285,32 @@ export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string): 
                 section: null,
                 fontPx: null,
                 kind: 'rect',
-                pageEl: pageView.div,
+                pageEl: pageDiv,
             };
         }
     }
+
+    // Plain page links and position-only links (offset/search) preview the page
+    // itself: no outline, but the page is spotlighted and shown.
+    if (parsed.offset || parsed.search) {
+        return { page, fragments: [], spans: [], painted: null, section: null, fontPx: null, kind: 'position', pageEl: pageDiv };
+    }
+    if (parsed.page) {
+        return { page, fragments: [], spans: [], painted: null, section: null, fontPx: null, kind: 'page', pageEl: pageDiv };
+    }
     return null;
+}
+
+function spansInPage(pageView: PageViewLike): HTMLElement[] {
+    try {
+        const textDivs = pageView.textLayer?.textDivs;
+        if (Array.isArray(textDivs) && textDivs.length) return textDivs;
+        const div = pageView.div;
+        if (!div) return [];
+        return Array.from(div.querySelectorAll<HTMLElement>('.textLayer > span'));
+    } catch {
+        return [];
+    }
 }
 
 export interface PdfPreviewControllerOptions {
@@ -334,6 +356,8 @@ function installPdfStyles(doc: Document): void {
 .commons-pdf-preview-pending .pdf-viewer-container,
 .commons-pdf-preview-pending .pdf-container { visibility: hidden !important; opacity: 0 !important; }
 
+.commons-pdf-rect-canvas { display: block; }
+
 /* Previews carry their own outline; hide the yellow focus box PDF++ draws. */
 .commons-pdf-preview-enhanced .annotationLayer .boundingRect {
   display: none;
@@ -353,7 +377,7 @@ function clampScale(value: number): number {
  * whole line.
  */
 function linesOf(fragments: readonly DOMRect[], span?: HTMLElement | null): PreviewLine[] {
-    const lineHeight = span?.parentElement ? span.parentElement.getBoundingClientRect().height : 0;
+    const lineHeight = span?.getBoundingClientRect().height ?? 0;
     return fragments.map((rect) => {
         const top = lineHeight > rect.height + 4 ? rect.bottom - lineHeight : rect.top;
         const bottom = Math.max(rect.bottom, top + 1);
@@ -361,10 +385,6 @@ function linesOf(fragments: readonly DOMRect[], span?: HTMLElement | null): Prev
     });
 }
 
-/**
- * Creates a per-preview controller. Returns null when PDF++ or the PDF viewer
- * is unavailable, so previews without that bridge keep native behavior.
- */
 export function createPdfPreviewController(
     root: HTMLElement,
     subpath: string,
@@ -444,7 +464,36 @@ export function createPdfPreviewController(
     }
 
     function recenterFirst(): void {
-        const fragments = findPdfPreviewTarget(handle, subpath)?.fragments;
+        const current = findPdfPreviewTarget(handle, subpath) ?? target;
+        const offset = parsePdfSubpath(subpath).offset;
+        if (offset && current?.kind === 'position') {
+            try {
+                const pageView = handle.pdfViewer.getPageView?.(current.page - 1);
+                const viewport = pageView?.viewport;
+                const pageRect = pageView?.div?.getBoundingClientRect();
+                const point = viewport?.convertToViewportPoint?.(offset.left, offset.top);
+                if (pageRect && pageRect.width > 0 && pageRect.height > 0 && viewport && point?.length === 2 && point.every(Number.isFinite)) {
+                    const x = pageRect.left + point[0] * (viewport.width ? pageRect.width / viewport.width : 1);
+                    const y = pageRect.top + point[1] * (viewport.height ? pageRect.height / viewport.height : 1);
+                    const scroller = handle.scrollContainer;
+                    const bounds = scroller.getBoundingClientRect();
+                    scroller.scrollLeft = Math.max(0, scroller.scrollLeft + x - bounds.left);
+                    scroller.scrollTop = Math.max(0, scroller.scrollTop + y - bounds.top);
+                    return;
+                }
+            } catch {
+                return;
+            }
+        }
+        if (current && !current.fragments.length && current.pageEl) {
+            try {
+                centerScrollRect(handle.scrollContainer, current.pageEl.getBoundingClientRect());
+            } catch {
+                // Best effort.
+            }
+            return;
+        }
+        const fragments = current?.fragments;
         if (!fragments?.length) return;
         const bounds = {
             left: Math.min(...fragments.map((rect) => rect.left)),
@@ -513,7 +562,7 @@ export function createPdfPreviewController(
         const parsed = parsePdfSubpath(subpath);
         const scroller = handle.scrollContainer;
         try {
-            if (!parsed.annotation && !parsed.selection && !parsed.rect) return;
+            if (!parsed.annotation && !parsed.selection && !parsed.rect && !parsed.page && !parsed.offset && !parsed.search) return;
             preparePdfPreview(root);
             let previous = '';
             let stable = 0;
@@ -522,6 +571,7 @@ export function createPdfPreviewController(
                 if (destroyed) return;
                 target = findPdfPreviewTarget(handle, subpath);
                 if (!target || !scroller.clientWidth) continue;
+                if ((parsed.annotation || parsed.selection || parsed.rect) && target.kind === 'page' && attempt < 119) continue;
                 const sample = [scale(), scroller.clientWidth, scroller.clientHeight, scroller.scrollTop,
                     scroller.scrollLeft, target.fontPx, ...target.fragments.flatMap((rect) => [rect.left, rect.top, rect.width, rect.height])].join(',');
                 stable = sample === previous ? stable + 1 : 0;
@@ -529,7 +579,7 @@ export function createPdfPreviewController(
                 if (stable >= (target.fontPx === null && target.section?.matches('.highlightAnnotation') ? 10 : 2)) break;
             }
             if (!target) return;
-            if (options.autoReadable) {
+            if (options.autoReadable && (target.kind === 'annotation' || target.kind === 'selection' || target.kind === 'rect')) {
                 const current = scale();
                 const region = target.kind === 'rect';
                 const pageWidth = target.section?.closest('.page')?.getBoundingClientRect().width;
@@ -609,104 +659,294 @@ export function createPdfPreviewController(
     };
 }
 
-/** Structural view shape used to resolve an Obsidian PDF tab through PDF++ or native fields. */
-interface PdfViewShape {
-    getViewType?: () => string;
-    file?: { extension?: string };
-    contentEl?: HTMLElement;
-    containerEl?: HTMLElement;
-    viewer?: Record<string, unknown>;
-    child?: Record<string, unknown>;
-    pdfViewer?: Record<string, unknown>;
+export function resolvePdfViewerForView(view: unknown): ResolvedPdfView | null {
+    if (!view || typeof view !== 'object') return null;
+    const native = resolveNativePdfView(view);
+    if (native) return native;
+    const containerEl = getPdfViewContainer(view);
+    return containerEl ? resolvePdfPlusView(view, containerEl) : null;
 }
 
-export interface ResolvedPdfView {
-    pdfViewer: Record<string, unknown> & { currentScale?: number; eventBus?: PdfEventBus };
-    pdfDocument: Record<string, unknown>;
-    eventBus?: PdfEventBus;
-    containerEl: HTMLElement;
-}
-
-export function isPdfView(view: unknown): boolean {
-    if (!view || typeof view !== 'object') return false;
-    const candidate = view as PdfViewShape;
-    if (typeof candidate.getViewType === 'function') return candidate.getViewType() === 'pdf';
-    if (candidate.file && typeof candidate.file.extension === 'string') {
-        return candidate.file.extension.toLowerCase() === 'pdf';
+export function scrollToPdfStart(view: ResolvedPdfView): boolean {
+    try {
+        const container = containerFor(view.containerEl);
+        const viewer = view.pdfViewer as PdfJsViewerLike;
+        const page = viewer.getPageView?.(0)?.div;
+        const bounds = page?.getBoundingClientRect();
+        if (!container || !bounds || bounds.width <= 0 || bounds.height <= 0) return false;
+        viewer.currentPageNumber = 1;
+        container.scrollTop = 0;
+        return true;
+    } catch {
+        return false;
     }
-    return Boolean(candidate.viewer || candidate.pdfViewer || candidate.child);
+}
+
+export function scrollToPdfRect(view: ResolvedPdfView, subpath: string, options: { margin?: number; fit?: boolean; outline?: boolean } = {}): boolean {
+    const margin = options.margin ?? 8;
+    const parsed = parsePdfSubpath(subpath);
+    if (!parsed.rect) return false;
+    const page = parsed.page ?? 1;
+    const container = containerFor(view.containerEl);
+    if (!container) return false;
+    const pageView = pageViewOf(view.pdfViewer, page);
+    const div = pageView?.div;
+    const viewport = pageView?.viewport;
+    if (!div || typeof viewport?.convertToViewportRectangle !== 'function') return false;
+    let mapped: unknown;
+    try {
+        mapped = viewport.convertToViewportRectangle([...parsed.rect]);
+    } catch {
+        return false;
+    }
+    if (!Array.isArray(mapped) || mapped.length < 4 || !mapped.slice(0, 4).every((value) => Number.isFinite(value))) return false;
+    const [x1, y1, x2, y2] = mapped.slice(0, 4) as number[];
+    const pageRect = div.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    const viewer = view.pdfViewer as PdfJsViewerLike;
+    const currentScale = viewer.currentScale;
+    if (options.fit && Number.isFinite(currentScale) && currentScale > 0 && pageView) {
+        const bounds = rectRegion(pageView, parsed.rect);
+        if (bounds && container.clientWidth > 2 * margin && container.clientHeight > 2 * margin) {
+            const fit = Math.min(10, currentScale * Math.min((container.clientWidth - 2 * margin) / bounds.width,
+                (container.clientHeight - 2 * margin) / bounds.height));
+            if (fit > 0 && Math.abs(fit - currentScale) > 0.01) {
+                viewer.currentScale = fit;
+                if (options.outline) {
+                    scrollToPdfRect(view, subpath, { margin });
+                    return false;
+                }
+                return scrollToPdfRect(view, subpath, { margin });
+            }
+        }
+    }
+    if (!(pageRect.width > 0) || !(pageRect.height > 0) || !(containerRect.width > 0) || !(containerRect.height > 0)) return false;
+    const scaleX = viewport.width && viewport.width > 0 ? pageRect.width / viewport.width : 1;
+    const scaleY = viewport.height && viewport.height > 0 ? pageRect.height / viewport.height : 1;
+    if (options.outline) {
+        Array.from(container.querySelectorAll('.commons-pdf-navigation-outline')).forEach((existing) => existing.remove());
+        const outline = div.ownerDocument.createElement('div');
+        outline.className = 'commons-pdf-navigation-outline';
+        outline.setAttribute('aria-hidden', 'true');
+        Object.assign(outline.style, {
+            position: 'absolute', pointerEvents: 'none', zIndex: '5', boxSizing: 'border-box',
+            border: '2px solid var(--interactive-accent, #646cff)',
+            left: `${100 * Math.min(x1, x2) * scaleX / pageRect.width}%`,
+            top: `${100 * Math.min(y1, y2) * scaleY / pageRect.height}%`,
+            width: `${100 * Math.abs(x2 - x1) * scaleX / pageRect.width}%`,
+            height: `${100 * Math.abs(y2 - y1) * scaleY / pageRect.height}%`,
+        });
+        const layer = div.querySelector('.canvasWrapper');
+        if (!layer?.querySelector('canvas')) return false;
+        layer.appendChild(outline);
+    }
+    const regionTop = Math.min(y1, y2) * scaleY;
+    const regionLeft = pageRect.left + Math.min(x1, x2) * scaleX;
+    const regionRight = pageRect.left + Math.max(x1, x2) * scaleX;
+    const target = container.scrollTop + (pageRect.top - containerRect.top) + regionTop - margin;
+    container.scrollTop = Math.max(0, target);
+    if (regionLeft < containerRect.left + margin || regionRight > containerRect.right - margin) {
+        container.scrollLeft = Math.max(0, container.scrollLeft + regionLeft - containerRect.left - margin);
+    }
+    return true;
+}
+
+function containerFor(containerEl: HTMLElement): HTMLElement | null {
+    if (containerEl.matches('.pdf-viewer-container, .pdf-container')) return containerEl;
+    return containerEl.querySelector<HTMLElement>('.pdf-viewer-container')
+        ?? containerEl.closest<HTMLElement>('.pdf-viewer-container')
+        ?? null;
+}
+
+function pageViewOf(pdfViewer: Record<string, unknown>, page: number): { div?: HTMLElement; viewport?: { width?: number; height?: number; convertToViewportRectangle?: (rect: number[]) => number[] } } | null {
+    try {
+        const getPageView = pdfViewer.getPageView as ((index: number) => { div?: HTMLElement; viewport?: PdfViewportLike } | undefined) | undefined;
+        if (page < 1) return null;
+        return getPageView?.call(pdfViewer, page - 1) ?? null;
+    } catch {
+        return null;
+    }
 }
 
 /**
- * Resolve a PDF viewpoint from an Obsidian view. PDF++ provides the reliable
- * path; native traversal covers stock PDF views. Undocumented reads stay in
- * this module behind guards.
+ * Poll until `scrollToPdfRect` succeeds or the attempt budget is exhausted.
+ * Uses the owner window's timers so pop-out windows keep working while hidden.
+ * Returns a cancel function.
  */
-export function resolvePdfViewerForView(view: unknown): ResolvedPdfView | null {
-    if (!view || typeof view !== 'object') return null;
-    const candidate = view as PdfViewShape;
-    const containerEl =
-        candidate.contentEl ??
-        candidate.containerEl ??
-        (candidate.viewer?.child as { containerEl?: HTMLElement } | undefined)?.containerEl ??
-        (candidate.viewer as { containerEl?: HTMLElement } | undefined)?.containerEl;
-    if (!containerEl) return null;
-    const win = containerEl.ownerDocument.defaultView as PdfViewerWindow | null;
-    const container: HTMLElement = containerEl;
-    try {
-        const lib = win?.pdfPlus?.lib as
-            | {
-                getPDFViewer?: (target: unknown) => Record<string, unknown> | undefined;
-                getPDFViewerChild?: (target: unknown) => Record<string, unknown> | undefined;
-                getPDFDocument?: (target: unknown) => Record<string, unknown> | undefined;
-            }
-            | undefined;
-        const child = lib?.getPDFViewerChild?.(candidate);
-        const pdfViewer = lib?.getPDFViewer?.(candidate) ?? (child?.pdfViewer as Record<string, unknown> | undefined);
-        const pdfDocument =
-            (child?.pdfDocument as Record<string, unknown> | undefined) ??
-            (pdfViewer?.pdfDocument as Record<string, unknown> | undefined) ??
-            lib?.getPDFDocument?.(candidate);
-        if (pdfViewer && pdfDocument) {
-            return {
-                pdfViewer,
-                pdfDocument,
-                eventBus: pdfViewer.eventBus as PdfEventBus | undefined,
-                containerEl: container,
-            };
+export function schedulePdfRectScroll(
+    view: ResolvedPdfView,
+    subpath: string,
+    options: { attempts?: number; intervalMs?: number; margin?: number } = {},
+): () => void {
+    const attempts = options.attempts ?? 40;
+    const interval = options.intervalMs ?? 50;
+    const win = view.containerEl.ownerDocument.defaultView ?? undefined;
+    if (!win) return () => undefined;
+    let remaining = attempts;
+    let cancelled = false;
+    let timer = 0;
+    const tick = (): void => {
+        if (cancelled) return;
+        let done = false;
+        try {
+            done = scrollToPdfRect(view, subpath, { margin: options.margin });
+        } catch {
+            done = false;
         }
-    } catch {
-        // Fall through to native traversal.
-    }
-    const child = (candidate.viewer?.child ?? candidate.child) as Record<string, unknown> | undefined;
-    const candidates = [
-        (child?.pdfViewer as Record<string, unknown> | undefined)?.pdfViewer,
-        child?.pdfViewer,
-        candidate.viewer?.pdfViewer,
-        candidate.pdfViewer?.pdfViewer,
-        candidate.pdfViewer,
-        candidate.viewer,
-    ].filter((value): value is Record<string, unknown> => Boolean(value && typeof value === 'object'));
-    for (const pdfViewer of candidates) {
-        const pdfDocument = (pdfViewer.pdfDocument ?? child?.pdfDocument ?? candidate.viewer?.pdfDocument) as
-            | Record<string, unknown>
-            | undefined;
-        if (pdfDocument && typeof pdfDocument.numPages === 'number') {
-            return {
-                pdfViewer: pdfViewer,
-                pdfDocument,
-                eventBus: (pdfViewer.eventBus ?? child?.eventBus) as PdfEventBus | undefined,
-                containerEl: container,
-            };
-        }
-    }
-    if (child && typeof child.getPage === 'function') {
-        return {
-            pdfViewer: child,
-            pdfDocument: (child.pdfDocument ?? child) as Record<string, unknown>,
-            eventBus: child.eventBus as PdfEventBus | undefined,
-            containerEl: container,
+        if (done || --remaining <= 0) return;
+        timer = win.setTimeout(tick, interval);
+    };
+    timer = win.setTimeout(tick, 0);
+    return () => {
+        cancelled = true;
+        win.clearTimeout(timer);
+    };
+}
+export { patchLeafSetEphemeralState } from '../internals';
+
+export { patchPdfEmbedFactory } from '../internals';
+
+export interface PdfRectEmbedHost {
+    subpath?: string;
+    containerEl: HTMLElement;
+    viewer?: unknown;
+}
+
+/**
+ * Crop a stock PDF embed to a `rect=` region, honoring `width=` in pixels.
+ * Obsidian ignores both parameters for PDF embeds, and clipping PDF.js's own
+ * viewer fights its renderer. Instead, the region is rendered once into a
+ * plugin-owned canvas with PDF.js's page renderer (the same engine), sized
+ * from the subpath, and shown in place of the stock viewer. Does nothing when
+ * PDF++ is present. Returns a cleanup function.
+ */
+export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: number; intervalMs?: number } = {}): () => void {
+    const noop = (): void => undefined;
+    const parsed = host.subpath ? parsePdfSubpath(host.subpath) : {};
+    if (!parsed.rect) return noop;
+    const win = host.containerEl.ownerDocument.defaultView;
+    if (!win || hasPdfPlusBridge(win)) return noop;
+    const [a1, b1, a2, b2] = parsed.rect;
+    const page = parsed.page ?? 1;
+    const region = {
+        left: Math.min(a1, a2),
+        right: Math.max(a1, a2),
+        bottom: Math.min(b1, b2),
+        top: Math.max(b1, b2),
+    };
+    const regionW = region.right - region.left;
+    const regionH = region.top - region.bottom;
+    if (!(regionW > 0) || !(regionH > 0)) return noop;
+    const width = subpathWidth(host.subpath ?? '');
+    const attempts = options.attempts ?? 200;
+    const interval = options.intervalMs ?? 50;
+    let cancelled = false;
+    let timer = 0;
+    let canvas: HTMLCanvasElement | null = null;
+    let renderTask: { cancel?: () => void } | null = null;
+
+    const cleanup = (): void => {
+        cancelled = true;
+        win.clearTimeout(timer);
+        try { renderTask?.cancel?.(); } catch { /* ignore */ }
+        canvas?.remove();
+        const embed = host.containerEl.closest<HTMLElement>('.internal-embed');
+        embed?.classList.remove('steady-links-pdf-rect');
+        embed?.style.removeProperty('--steady-pdf-crop-w');
+        embed?.style.removeProperty('--steady-pdf-crop-h');
+    };
+
+    let running = false;
+    const start = async (): Promise<boolean> => {
+        if (running) return false;
+        if (host.containerEl.closest('.hover-popover')) return true;
+        running = true;
+        const pdfDocument = getPdfEmbedDocument(host) as { getPage?: (n: number) => Promise<unknown> } | undefined;
+        if (!pdfDocument || typeof pdfDocument.getPage !== 'function') { running = false; return false; }
+        let pdfPage: {
+            getViewport: (options: { scale: number }) => { width: number; height: number };
+            render: (options: { canvasContext: CanvasRenderingContext2D; viewport: unknown; transform?: number[] }) => { promise: Promise<void>; cancel?: () => void };
         };
-    }
-    return null;
+        try {
+            pdfPage = (await pdfDocument.getPage(page)) as typeof pdfPage;
+        } catch {
+            running = false;
+            return false;
+        }
+        if (cancelled || host.containerEl.closest('.hover-popover') || !pdfPage?.getViewport) { running = false; return false; }
+        const base = pdfPage.getViewport({ scale: 1 });
+        const pageHeightPts = base.height || 842;
+        const cssW = Math.max(1, Math.round(width ?? regionW));
+        const cssH = Math.max(1, Math.round(cssW * (regionH / regionW)));
+        const dpr = win.devicePixelRatio || 1;
+        const scale = (cssW / regionW) * dpr;
+        const viewport = pdfPage.getViewport({ scale });
+        // Render the whole page offscreen, then copy the region; this avoids
+        // PDF.js transform-origin ambiguities across versions.
+        const off = host.containerEl.ownerDocument.createElement('canvas');
+        off.width = Math.max(1, Math.ceil(viewport.width));
+        off.height = Math.max(1, Math.ceil(viewport.height));
+        const offContext = off.getContext('2d');
+        if (!offContext) return false;
+        const task = (pdfPage as { render: (o: { canvasContext: CanvasRenderingContext2D; viewport: unknown; annotationMode?: number }) => { promise: Promise<void>; cancel?: () => void } }).render({ canvasContext: offContext, viewport, annotationMode: 1 });
+        renderTask = task;
+        try {
+            await task.promise;
+        } catch {
+            // PDF.js reports cancellation when the view re-renders; retry later.
+            running = false;
+            return false;
+        }
+        if (cancelled || host.containerEl.closest('.hover-popover')) { running = false; return true; }
+        canvas = host.containerEl.ownerDocument.createElement('canvas');
+        canvas.className = 'steady-links-pdf-rect-canvas';
+        canvas.width = Math.max(1, Math.round(regionW * scale));
+        canvas.height = Math.max(1, Math.round(regionH * scale));
+        canvas.style.width = `${cssW}px`;
+        canvas.style.height = `${cssH}px`;
+        canvas.classList.add('commons-pdf-rect-canvas');
+        const context = canvas.getContext('2d');
+        if (!context) { running = false; return false; }
+        context.drawImage(
+            off,
+            Math.round(region.left * scale),
+            Math.round((pageHeightPts - region.top) * scale),
+            canvas.width,
+            canvas.height,
+            0,
+            0,
+            canvas.width,
+            canvas.height,
+        );
+        const existing = host.containerEl.querySelector('.steady-links-pdf-rect-canvas');
+        if (existing && existing !== canvas) existing.remove();
+        canvas.dataset.rendered = String(Date.now());
+        host.containerEl.appendChild(canvas);
+        const embed = host.containerEl.closest<HTMLElement>('.internal-embed');
+        if (embed) {
+            embed.classList.add('steady-links-pdf-rect');
+            embed.style.setProperty('--steady-pdf-crop-w', `${cssW}px`);
+            embed.style.setProperty('--steady-pdf-crop-h', `${cssH}px`);
+        }
+        return true;
+    };
+
+    const deadline = Date.now() + attempts * interval;
+    const tick = (): void => {
+        if (cancelled) return;
+        start().then((done) => {
+            if (!done && !cancelled && Date.now() < deadline) timer = win.setTimeout(tick, interval);
+        }).catch(() => {
+            if (!cancelled && Date.now() < deadline) timer = win.setTimeout(tick, interval);
+        });
+    };
+    timer = win.setTimeout(tick, 0);
+    return cleanup;
+}
+
+function subpathWidth(subpath: string): number | null {
+    const match = /(?:^|[#&])width=(\d+(?:\.\d+)?)/.exec(subpath);
+    if (!match) return null;
+    const value = Number(match[1]);
+    return value > 0 ? value : null;
 }

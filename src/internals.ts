@@ -704,3 +704,205 @@ export function getHotkeyBake(manager: InternalHotkeyManager): InternalHotkeyMan
 export function setHotkeyBake(manager: InternalHotkeyManager, bake: InternalHotkeyManager['bake']): void {
     manager.bake = bake;
 }
+
+// ---------------------------------------------------------------------------
+// Leaf ephemeral state hook
+// ---------------------------------------------------------------------------
+
+interface EphemeralStateLeaf {
+    setEphemeralState?: (state: unknown) => unknown;
+}
+
+/**
+ * Wrap WorkspaceLeaf.prototype.setEphemeralState so a caller can observe the
+ * `{ subpath }` state Obsidian hands to a freshly opened view. Obsidian applies
+ * and clears the ephemeral state synchronously, so reading it later (e.g. from
+ * `file-open`) is always too late. The wrapper restores the original method on
+ * cleanup and tolerates its absence (returns null). Returns null when no leaf
+ * instance is available to learn the prototype from; callers should retry on
+ * the next layout change.
+ */
+export function patchLeafSetEphemeralState(
+    app: App,
+    handler: (leaf: WorkspaceLeaf, subpath: string) => void,
+): (() => void) | null {
+    try {
+        const workspace = (app as App & { workspace?: { activeLeaf?: WorkspaceLeaf | null; iterateAllLeaves?: (cb: (leaf: WorkspaceLeaf) => void) => void; getLeavesOfType?: (type: string) => WorkspaceLeaf[] } }).workspace;
+        if (!workspace) return null;
+        let sample: WorkspaceLeaf | null = Reflect.get(workspace, 'activeLeaf') ?? null;
+        if (!sample && typeof workspace.iterateAllLeaves === 'function') {
+            workspace.iterateAllLeaves((leaf) => { if (!sample) sample = leaf; });
+        }
+        if (!sample && typeof workspace.getLeavesOfType === 'function') {
+            sample = workspace.getLeavesOfType('pdf')?.[0] ?? workspace.getLeavesOfType('markdown')?.[0] ?? null;
+        }
+        if (!sample) return null;
+        const proto = Object.getPrototypeOf(sample) as (WorkspaceLeaf & { setEphemeralState?: (state: unknown) => unknown }) | null;
+        if (!proto) return null;
+        const original = Reflect.get(proto, 'setEphemeralState') as ((this: EphemeralStateLeaf, state: unknown) => unknown) | undefined;
+        if (typeof original !== 'function') return null;
+        let active = true;
+        const patched = function patchedSetEphemeralState(this: EphemeralStateLeaf, state: unknown): unknown {
+            const result = original.call(this, state);
+            try {
+                const subpath = (state as { subpath?: unknown } | null | undefined)?.subpath;
+                if (active && typeof subpath === 'string' && subpath.length > 1) {
+                    handler(this as unknown as WorkspaceLeaf, subpath);
+                }
+            } catch (error) {
+                console.error('commons/pdf: subpath handler failed', error);
+            }
+            return result;
+        };
+        proto.setEphemeralState = patched;
+        return () => {
+            active = false;
+            try {
+                if (proto.setEphemeralState === patched) {
+                    proto.setEphemeralState = original;
+                }
+            } catch {
+                // Best effort; the prototype may be frozen by the host.
+            }
+        };
+    } catch {
+        return null;
+    }
+}
+
+interface EmbedRegistryInternal {
+    embedByExtension?: Record<string, unknown>;
+}
+
+/**
+ * Wrap Obsidian's embed factory for PDFs so each new PDF embed component is
+ * handed to `onEmbed` (undocumented: `app.embedRegistry.embedByExtension.pdf`).
+ * The component exposes `subpath`, `containerEl` and `viewer`. Returns a
+ * restore function, or null when the factory is unavailable.
+ */
+export function patchPdfEmbedFactory(app: App, onEmbed: (component: unknown) => void): (() => void) | null {
+    try {
+        const registry = (app as App & { embedRegistry?: EmbedRegistryInternal }).embedRegistry;
+        const table = registry?.embedByExtension;
+        const original = table?.pdf;
+        if (!table || typeof original !== 'function') return null;
+        let active = true;
+        const wrapped = function patchedPdfEmbed(this: unknown, ...args: unknown[]): unknown {
+            const component = (original as (...a: unknown[]) => unknown).apply(this, args);
+            try {
+                if (active) {
+                    rememberPdfEmbedComponent(component);
+                    onEmbed(component);
+                }
+            } catch (error) {
+                console.error('commons/pdf: embed hook failed', error);
+            }
+            return component;
+        };
+        table.pdf = wrapped;
+        return () => {
+            active = false;
+            try {
+                if (table.pdf === wrapped) table.pdf = original;
+            } catch {
+                // Best effort; the registry may be replaced by the host.
+            }
+        };
+    } catch {
+        return null;
+    }
+}
+
+function pdfField(value: unknown, key: string): unknown {
+    try {
+        return value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+export function hasNativePdfViewer(view: unknown): boolean {
+    return Boolean(pdfField(view, 'viewer') || pdfField(view, 'pdfViewer') || pdfField(view, 'child'));
+}
+
+export function getPdfViewContainer(view: unknown): HTMLElement | null {
+    const viewer = pdfField(view, 'viewer');
+    const child = pdfField(viewer, 'child') ?? pdfField(view, 'child');
+    const container = pdfField(view, 'contentEl') ?? pdfField(view, 'containerEl') ??
+        pdfField(child, 'containerEl') ?? pdfField(viewer, 'containerEl');
+    return container && typeof container === 'object' && pdfField(container, 'ownerDocument') ? container as HTMLElement : null;
+}
+
+export function getNativePdfView(view: unknown): {
+    pdfViewer: Record<string, unknown>;
+    pdfDocument: Record<string, unknown>;
+    eventBus?: unknown;
+    containerEl: HTMLElement;
+} | null {
+    const containerEl = getPdfViewContainer(view);
+    if (!containerEl) return null;
+    const viewer = pdfField(view, 'viewer');
+    const child = pdfField(viewer, 'child') ?? pdfField(view, 'child');
+    const childViewer = pdfField(child, 'pdfViewer');
+    const directViewer = pdfField(view, 'pdfViewer');
+    const candidates = [pdfField(childViewer, 'pdfViewer'), childViewer, pdfField(viewer, 'pdfViewer'),
+        pdfField(directViewer, 'pdfViewer'), directViewer, viewer];
+    for (const candidate of candidates) {
+        if (!candidate || typeof candidate !== 'object') continue;
+        const ownDocument = pdfField(candidate, 'pdfDocument');
+        const usable = typeof pdfField(candidate, 'getPageView') === 'function' || typeof pdfField(candidate, 'currentScale') === 'number' || (ownDocument && typeof ownDocument === 'object' && typeof pdfField(ownDocument, 'numPages') === 'number');
+        if (!usable) continue;
+        const pdfDocument = ownDocument ?? pdfField(child, 'pdfDocument') ?? pdfField(viewer, 'pdfDocument');
+        if (pdfDocument && typeof pdfDocument === 'object' && typeof pdfField(pdfDocument, 'numPages') === 'number') {
+            return {
+                pdfViewer: candidate as Record<string, unknown>,
+                pdfDocument: pdfDocument as Record<string, unknown>,
+                eventBus: pdfField(candidate, 'eventBus') ?? pdfField(child, 'eventBus'),
+                containerEl,
+            };
+        }
+    }
+    if (child && typeof child === 'object' && typeof pdfField(child, 'getPage') === 'function') {
+        const pdfDocument = pdfField(child, 'pdfDocument');
+        return {
+            pdfViewer: child as Record<string, unknown>,
+            pdfDocument: pdfDocument && typeof pdfDocument === 'object' ? pdfDocument as Record<string, unknown> : child as Record<string, unknown>,
+            eventBus: pdfField(child, 'eventBus'),
+            containerEl,
+        };
+    }
+    return null;
+}
+
+export function getPdfEmbedDocument(component: unknown): unknown {
+    const viewer = pdfField(component, 'viewer');
+    const child = pdfField(viewer, 'child');
+    return pdfField(pdfField(child, 'pdfViewer'), 'pdfDocument');
+}
+
+const pdfEmbedComponents = new WeakMap<HTMLElement, unknown>();
+
+/** Remember a PDF embed component created by Obsidian's embed factory. */
+export function rememberPdfEmbedComponent(component: unknown): void {
+    try {
+        const containerEl = (component as { containerEl?: HTMLElement } | null | undefined)?.containerEl;
+        const ownerWindow = containerEl?.ownerDocument.defaultView;
+        if (containerEl && ownerWindow && containerEl instanceof ownerWindow.HTMLElement) pdfEmbedComponents.set(containerEl, component);
+    } catch {
+        // Best effort; a component without a container is simply not indexed.
+    }
+}
+
+/**
+ * The PDF embed component (Obsidian's PDFViewerChild wrapper) that owns the
+ * PDF inside `root`, including hover-popover embeds, or undefined.
+ */
+export function getPdfEmbedComponentFor(root: HTMLElement): unknown {
+    try {
+        const own = root.matches('.pdf-embed, .internal-embed.pdf-embed') ? root : null;
+        const el = own ?? root.querySelector<HTMLElement>('.pdf-embed, .internal-embed.pdf-embed');
+        return el ? pdfEmbedComponents.get(el) : undefined;
+    } catch {
+        return undefined;
+    }
+}

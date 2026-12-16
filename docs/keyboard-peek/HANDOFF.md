@@ -1,5 +1,127 @@
 # Keyboard Peek-Then-Pin Handoff
 
+## 2026-12-16 — Stage 12 complete
+
+- Final user-reported issues reproduced and fixed: PDF++-installed selection previews lost readable zoom because PDF++ text layers lack `textDivs` and their selection indices can address different items. Stock spans stay index-authoritative; PDF++ uses its `.selected` spans (locked by unit tests for both shapes).
+- Verified on the final bundle: 70/70 stock PDF app cases (page/selection/annotation/rect/offset previews and navigation from source click, reading click and keyboard peek for Markdown and wiki links, exact page-3/page-4 XYZ alignment, rectangle with an open PDF, three inline-crop paths, five pop-out cases), the previously failing test-sheet spec, and both PDF++ readable-zoom specs.
+- Focused units: 114 shared. `npm run check` passed (891 tests). `node scripts/inventory.mjs check all` passed in all 14 projects, including 1,321 Steady Links and 573 Incremental Search tests. Final artifacts: Steady Links `main.js` SHA-256 `403bc886c28034019cd2e2aa7c641f18743717e8f4f43f7bf290af323781ea7d`; HTML++ `main.js` SHA-256 `24301edee75900e01acfef157b25da733373107dc27204e23722c1194f410f64`. Reload both plugins before use; no vault files changed.
+- Stage 13 is not started and needs its own user-gated scoping discussion.
+
+## 2026-12-15 — Rectangle embeds use the regular peek controls
+
+- Replaced the synthetic focus-stop test with real Live Preview gestures: keyboard caret navigation onto the embed, Ctrl-hold after using the source toggle, and Ctrl-hover after using the source toggle. On the previous artifact both caret cases showed no popover, and mouse hover showed an unenhanced popover. The mouse and caret paths also competed until trusted rectangle hover cancelled the pending caret peek in its window.
+- Inline crops remain in the note, but hover popovers never get a crop canvas. The redundant Open PDF rectangle button is gone; the existing `<>` remains a source editor control. Ctrl-hold, Ctrl+Enter to pin, then Enter opens and outlines the target in the PDF.
+- Final artifact: `C:\Users\scott\repos\obsidian-steady-links\main.js`, SHA-256 `781a42bcd30451c72f3ca16973d4e27626f892dee48a7f1132e3df7fd6921543`. Eight disposable rectangle cases and 123 focused unit tests passed; lint and typecheck passed in the three affected repositories. Manual retest and full inventory remain pending.
+
+## 2026-12-15 — Manual feedback reproduced; second candidate
+
+- Synthetic Live Preview table links now use the reported `page=3&offset=56,600,1` and `page=4&offset=56,400,1`. Both exposed the old preview's 199 CSS px discrepancy: it centered the XYZ point while the full viewer aligned it to the top. Both now pass geometry checks in the preview and after pinned Enter. No change was required to native full-view offset handling.
+- A stock rectangle keyboard peek failed when its PDF was already open; it now opens a popover without activating that tab. The PDF++ existing-tab redirect guard is unchanged. Rectangle navigation now fits the linked region rather than simply scrolling to it. The regression verifies actual rendered region size on source click, reading click, and pinned Enter.
+- Frame sampling reproduced a filename-only `Snapshot.html` box before the HTML iframe loaded. HTML++ now suppresses those frames, reveals when ready, and restores visibility on failure or timeout. The tightened test failed on the old bundle and passed after the fix.
+- Focused disposable app tests: 12 PDF and 3 HTML passed. Targeted units: 48 commons and 63 Steady Links passed; lint and typecheck passed in all three checkouts. Manual retest requires reloading both Steady Links and HTML++; no vault files changed. Full inventory remains deferred.
+
+## 2026-12-15 — Manual-test candidate; inventory gate deferred
+
+- The previous listener hypothesis was incorrect: the listener and provider fired, but table cells use nested CodeMirror editors and the outer-document cursor offset could not map to the focused cell. The shared anchor now uses the focused editor's local selection, including in a pop-out.
+- Selection previews use PDF.js text-item indices and character-range geometry rather than stale selected spans. The real rendered selection outline was page-height because its line-height came from the text layer; it now uses the text span. Offset previews center the mapped XYZ point; delayed targets wait for their geometry; malformed annotation IDs are safely compared.
+- Native viewer discovery precedes the guarded PDF++ bridge; parser and bridge are separate modules. Rectangle navigation handles delayed layout and horizontal visibility; search-only links without PDF++ fall back to page 1. Pinned PDF hints now sit in the header rather than intercepting the open button.
+- `obsidian-steady-links/main.js` was bundled in the original checkout: SHA-256 `9118902807a23c17626ec77a0dd3b4557906b8dcb45f81be138c8faf8d43b14a`. No vault links or settings were changed. Reload Steady Links before manual testing.
+- The synthetic PDF++-absent preview matrix passed 24/24 on the preceding artifact, with actual keyboard and hover interactions for Markdown and wiki page, selection, rectangle, offset, annotation and search links. On the final artifact, all five pop-out cases passed, including pin/dismiss and the open button; five additional focused app cases passed for selection, XYZ offset, pop-out open and search fallback. Commons focused unit tests: 67 passed; Steady Links focused navigation: 15 passed, 6 skipped. Lint and typecheck passed separately in all three affected checkouts; no full inventory gate was run.
+- Manual verification is pending in the user's app. Search matching is unsupported; search-only links fall back to page 1. The prior rectangle-embed canvas is noninteractive and its rotated/cropped-page geometry is unverified; it is pre-existing stage work, not evidence that embeds preserve native interaction. PDF++-installed parity and the entire navigation matrix remain unverified on this artifact. Keep Stage 12 open; run the full inventory only after the user reports manual results.
+
+## 2026-12-15 — Source-mode Markdown PDF peeks still fail; reading-view path isolated
+
+- User reported that no links in `Test PDF Links.md` produce working previews and asked why earlier tests passed. The previous green tests did not establish the exact source-mode path against the actual test note. Some used a simplified synthetic note and/or checked for page DOM presence (all PDF pages may exist in the DOM); one reading-view test used PDF++ enabled. The earlier claim that all link types were verified is superseded by this entry.
+- Added `obsidian-html-plus-plus/tests/obsidian-app/pdf-real-markdown-hover.spec.ts`. It opens a disposable stock profile (no PDF++), uses actual mouse hover with Control held first, and checks page, selection, rectangle and offset links whose Markdown URL path has the same `%20` encoding as the user's test note. All four work in reading view: the linked page is centered; selection and rectangle have outlines; offset centers page 3. Command: `npx playwright test --config playwright.obsidian.config.ts tests/obsidian-app/pdf-real-markdown-hover.spec.ts` — passed after a clean Steady Links bundle.
+- The stricter geometry exposed a prior assertion bug: `visiblePage` chose page 3 because 85px of it remained visible while page 4 was correctly centered. The test now chooses the page whose center is nearest the viewer center. Do not use first-intersecting-page or DOM-presence as proof of the target landing.
+- Added `obsidian-html-plus-plus/tests/obsidian-app/pdf-markdown-link-preview.spec.ts`, which reads the *actual* `pdf-link-smoke/Test PDF Links.md` and `Reliability Review 2026.pdf`, opens the note in source mode, places the caret in its exact `[Page 4](Reliability%20Review%202026.pdf#page=4)` table link and presses Control. This regression still fails: no `.popover.hover-popover` appears.
+- Failure preconditions verified in that spec: source mode, focused `.cm-content`, caret at line 13/ch 5 on the link, metadata cache resolves the decoded PDF path, no PDF tab is already open, `keyboardPeek: true`, and one registered provider's `findTarget()` returns the expected Markdown target. Thus link parsing/resolution/provider target detection are not the failing stage.
+- Temporary runtime diagnostics (removed before handoff) showed: the browser document receives a native `keydown` with `key=Control` and `ctrlKey=true`; the shared keyboard-peek registry has three providers but no `pending` or `active` session; temporary instrumentation in `attachWindow` did not mark the current page window; manually calling `findTarget({app, window})` on the current page does return the target. Root split `.win`/`.doc.defaultView`, workspace container window, and source leaf window all compare equal to the page's `window`, so why the shared listener is not firing on this document is unresolved. Possible area to investigate: listener setup through `forEachWindow`/`getMainWindow` and startup/layout timing. Do not assume that diagnosis; instrument exactly which window/document receives `attachWindow` and the keydown callback.
+- Rebuilt `obsidian-steady-links/main.js` after removing all temporary production diagnostics. The source-mode failing test was rerun against that clean artifact and still failed. No debug properties remain in production source or bundle. Artifact: `C:\\Users\\scott\\repos\\obsidian-steady-links\\main.js` (2026-12-15 18:48 UTC).
+- Repro commands from `C:\\Users\\scott\\repos\\obsidian-html-plus-plus`: `npx playwright test --config playwright.obsidian.config.ts tests/obsidian-app/pdf-real-markdown-hover.spec.ts` passes (1 test); `npx playwright test --config playwright.obsidian.config.ts tests/obsidian-app/pdf-markdown-link-preview.spec.ts` fails at the expected missing-popover assertion. Build command: `npm run bundle` in `C:\\Users\\scott\\repos\\obsidian-steady-links`.
+- No source fix is complete. Do not mark Stage 12 complete, and do not run commons' gated full `npm run check` / consumer inventory until the user verifies the eventual fix. Current build commands and the test harness use the original checkouts; nothing is committed.
+
+## 2026-12-15 — Previews for every PDF subpath type; selection fallback
+
+
+- Reported: selection-link previews did not work without PDF++; page/offset links showed a bare viewer in both profiles (the user could not preview them at all).
+- Causes and fixes:
+  - Page/offset/search links had no preview target: `findPdfPreviewTarget` returned null, `controller.start()` bailed, so the popover stayed stock. It now returns a `page` target for a plain page subpath and a `position` target for offset/search (page = current page, page element spotlighted via `pageEl`); `recenterFirst` centers the page when there are no fragments, and readable zoom is restricted to annotation/selection/rect so page/offset keep their native fit (probe: page 436px, offset 793px, both enhanced).
+  - Selection relied only on `.textLayer .selected` spans, which are not guaranteed to exist by the time the preview settles (and depend on the viewer having applied the subpath). If no selected span is found, the four indices now map onto the page's `textLayer > span` list directly.
+  - Steady Links prepares the pending state for any PDF subpath, not only annotation/selection/rect.
+- Verified: new `pdf-preview-types.spec.ts` covers page, offset, selection and rect in stock and with PDF++ 0.40.31 (all enhanced, header + open button; outline only for selection and rect); a real-document selection link (page 3 body text of the 8-page test PDF) previews with a 397px-wide outline and zoomed page (512px); a Markdown-style page link matching the test sheet (`[Page 4](Reliability%20Review%202026.pdf#page=4)`) previews correctly. Full relevant disposable suite 23/23 green; commons targeted unit tests 28/28; Steady Links lint, typecheck and 1306 unit tests green; `main.js` rebuilt 09:39.
+- One unit test was updated to match the new fallback: a rect link whose rectangle cannot be mapped now previews the page instead of returning no target.
+- Test sheet gained a selection link (page 4 heading) and notes that all subpath types share the preview chrome.
+
+## 2026-12-15 — Stock previews now zoom and outline (no PDF++)
+
+- Reported from the vault: with PDF++ disabled, keyboard-peek and hover previews showed bare two-page PDFs (no readable zoom, no outline); with PDF++ they were unified. Cause: Steady Links gated its enhancer on `window.pdfPlus.lib` (`hasViewerBridge`), and `resolvePdfViewer(root)` only knew the PDF++ bridge, so no controller was created in stock.
+- Obsidian's hover-popover PDF preview is a `PDFViewerChild` created by the same `app.embedRegistry.embedByExtension.pdf` factory (verified in the installed `app.js`: class `du`, `this.containerEl.addClass("pdf-embed")`, `this.viewer` = the viewer component). The factory patch therefore sees hover embeds too.
+- Fix: `internals.ts` indexes every PDF embed component by its `containerEl` (`rememberPdfEmbedComponent` / `getPdfEmbedComponentFor`), and `resolvePdfViewer(root)` falls back to that index when PDF++ is absent, resolving the inner PDF.js viewer through `resolvePdfViewerForView(component)`. Steady Links no longer gates the enhancer on PDF++; `unifiedPdfPreview: false` now keeps the preview fully native (early return) instead of half-enhancing it.
+- Verified: new stock test in `pdf-unified-preview.spec.ts` (keyboard peek on the annotation link: popover enhanced, header `sample.pdf`, outline path 304x22, page width 523px, i.e. zoomed). Full relevant suite 19/19 green, commons targeted tests 28, Steady Links lint + 1306 unit tests green. Rebuilt `obsidian-steady-links/main.js`.
+- The PDF++-present paths still pass (unified preview, opt-out, existing-tab mode).
+
+## 2026-12-15 — Rect embeds without PDF++
+
+- Stock Obsidian renders `![[file.pdf#page=N&rect=…&width=…]]` as a full page and ignores both parameters (probed: identical scroll and size for all three forms).
+- Clipping PDF.js's own viewer was abandoned after failing twice: the toolbar sizes the embed after load, PDF.js re-applies page transforms on scroll/render, and its renderer produced blank canvases in this environment (stock and plugin canvases both had zero non-background glyph pixels for the fixture).
+- Final design: `applyPdfRectEmbed` (commons `src/pdf`) reaches the embed's PDF document through the embed component (`viewer.child.pdfViewer.pdfDocument`), renders the page offscreen with `page.render(..., annotationMode: 1)`, copies the `rect` region into a plugin-owned canvas sized by `rect` (or `width=`), hides the stock viewer, and sets the embed size through a `steady-links-pdf-rect` class plus CSS variables (Steady Links `styles.css`) so it wins over Obsidian's inline height. `patchPdfEmbedFactory` (in `internals.ts`) hooks `app.embedRegistry.embedByExtension.pdf`. It does nothing without `rect=` and nothing when PDF++ is present.
+- Embeds are snapshots: no text selection or link clicks inside the crop. Plain links still open the live viewer.
+- Harness: Steady Links is now linked with `styles.css` (it was missing, so plugin CSS had never been exercised).
+- Verified: `pdf-rect-embed.spec.ts` on the real 8-page test PDF (chart crop 500x238, `width=300` gives 300x143, orange/blue bars and text pixels present, toolbar hidden, embed 270px tall, full-page embed unchanged); `pdf-native-subpath.spec.ts` (3 tests) still green; 11 commons unit tests green.
+- Test sheet in `pdf-link-smoke` gained section E with live embeds.
+- Not done: PDF++-present embed check; source/reading-view parity beyond the reading-view open; `npm run check` in commons/consumers and `inventory.mjs check all`; commit/push.
+
+
+## 2026-12-15 — Stage 12 implementation: probe results and first build
+- Pop-out rect link: strengthened the disposable spec to assert the rectangle's client-rect lands within 40px of the viewer top (+8px margin) inside the pop-out window; passes with the fix. The stock-profile rect test was confirmed to fail without the Steady Links changes (baseline run with the two new source files stashed: react state stayed at the page-2 baseline). The pop-out variant uses the same code path and the same metric.
+- PDF++-present check (pinned 0.40.31): opening `page=2&rect=...` lands on page 3 via PDF++'s own handling (it interprets rect itself); Steady Links correctly stays out of the way. The PDF++ plugin logs an onload `TypeError ... reading 'eventBus'` in the disposable profile; it occurs identically without our changes and is treated as unrelated noise.
+- Artifacts: `obsidian-steady-links/main.js` rebuilt (22:50) for the disposable runs. `main.js` is not tracked.
+- Checks: commons unit tests `tests/pdf-subpath.test.ts` (9) + `tests/pdf-preview.test.ts` + `tests/guardrails.test.ts` green; Steady Links lint, typecheck and 1306 unit tests green; 14 disposable preview specs green; `pdf-native-subpath.spec.ts` (3 tests) green. `npm run check` in commons/consumers and `node scripts/inventory.mjs check all` NOT run (await user verification). Nothing committed or pushed.
+
+- **The subpath is not observable after open.** `getEphemeralState()` reads `{}` immediately after `openFile`, even inside `file-open`. The subpath is delivered exactly once, via `leaf.setEphemeralState({ subpath })` during open (and as the `eState` argument of `setViewState`). Any subpath handling must hook that call; a post-hoc `file-open` handler cannot see it.
+- **Obsidian natively honors `page`, `annotation`, `selection`, `offset` and `search`** (v1.3.7+ deep linking). Probe evidence (stock profile, `pdf-native-subpath-probe.spec.ts`): `annotation=7R`/`8R` scrolled the annotation to the top of the viewer; `offset=0,300,1` scrolled; `search=the` landed on page 3. Only `rect=` (a PDF++ extension) is ignored natively, staying at the `page=` position.
+- CORRECTION (2026-12-15): the earlier claim that Obsidian natively handles `search=` was not established. The probe only showed the viewed page changing (2 to 3) for `search=the`; no match or highlight was checked. Treat `search=` as unverified and unimplemented; commons parses it and does nothing with it.
+- Implementation: commons gains `parsePdfSubpath` support for `offset`/`search`, `PDF_PLUS_COMPAT_VERSION`, `scrollToPdfRect`, `schedulePdfRectScroll` (per-window timers, bounded retries) and `patchLeafSetEphemeralState` (in `internals.ts`, restores the original method on dispose). Steady Links installs the rect scroll on leaf-open via `src/pdfSubpathNavigation.ts`; it is gated on PDF++ being absent and on the subpath containing `rect`. Page/selection/annotation/offset/search need no intervention.
+- The patch covers pop-out windows (same prototype) and every open path (clicks, peek, open button), because all of them pass through `setEphemeralState`.
+- Verified so far: new unit tests (parser, rect scroll math, retry scheduling, patch install/restore) and `pdf-native-subpath.spec.ts` (stock profile): rect link lands on the rect (region within 40px of the container top), page/offset/search are native, pop-out window included, no console errors. Steady Links unit tests green (1306). The 14 existing disposable preview specs re-ran green against the rebuilt bundle. Pop-out keyboard-peek assertions from Stage 11 remain open.
+- `rect=` embed queries (`rect` without `page`) still resolve to page via `parsed.page ?? 1` fallback; unconfirmed PDF++ semantics for a missing page — left as-is.
+- Remaining: `npm run check` in commons and consumers plus `inventory.mjs check all` after the user verifies the behavior; the pop-out peek spec; PDF++-present regression run on a machine with the plugin (the spec suite pins 0.40.31); docs for `search=` in user-facing material; commit/push.
+
+## 2026-12-15 — Stage 12 — agreed implementation method
+
+- User choices: method **Hybrid** (viewer state where the native view supports it, bounded DOM scroll otherwise, one shared path for clicks, keyboard peek and the open button); `search=` **native find where reachable and stable, otherwise declared unsupported** with a page-1 fallback; resolver in **`commons/pdf`** with no PDF++ references; pop-outs resolved **per owner window**, with the pop-out spec included in this stage.
+- Still gated by the plan: no edit or code change to the PDF++-present path, and every step is verified in the disposable harness before it is claimed.
+
+- Still gated by the plan: no edit or code change to the PDF++-present path, and every step is verified in the disposable harness before it is claimed.
+
+## 2026-12-15 — Stage 12 native subpath probe (stock profile, source mode, read-only)
+
+- Harness: `obsidian-html-plus-plus/tests/obsidian-app/pdf-native-subpath-probe.spec.ts` (untracked, no PDF++, synthetic `sample.pdf`). It opens the PDF with `eState: { subpath: "#<subpath>" }` and records leaf state, current page, scroll position and each annotation's top relative to the viewer. Run: `npx playwright test --config playwright.obsidian.config.ts tests/obsidian-app/pdf-native-subpath-probe.spec.ts`.
+- `page=2`: honored. Current page 2, scrollTop 895.
+- `annotation=7R` and `annotation=8R`: honored natively. Scroll 1282 and 1039; the target annotation's top lands 62px below the viewer top. An unknown ID (`ANN`) falls back to the page-2 position.
+- `rect=60,180,540,420`: not honored. Position identical to `page=2` (scrollTop 895).
+- `selection=0,0,0,5`: effectively ignored (scroll changed by 12px; no target position).
+- `offset=0,300,1`: scrolls to 1854.5 with page still 2. The position matches no annotation or page origin, so this result is unexplained.
+- `search=x`: ignored.
+- `eState` reads back as `{}` after open, so the subpath is not visible in the leaf's ephemeral state.
+- Not yet probed: painted highlight visibility, reading view, pop-outs, and load timing. This is one run with a 2.5s settle and needs a repeat before a design depends on it.
+- Effect on the plan: `annotation=` needs no emulated scroll in stock Obsidian. Stage 12 work narrows to `rect=`, `selection=`, `offset=`, and `search=` (declared unsupported unless native find can be driven).
+
+## 2026-12-15 — External review split into Stage 12 goals and Stage 13
+
+- The user has one external reviewer (Perplexity). Its suggestions were split as follows. Each item is recorded in `PLAN.md`.
+- Added to Stage 12 (low risk): native-first viewer resolution, with `window.pdfPlus` as an optional fast path and native traversal in `src/internals.ts`; separation of standard PDF reading from PDF++ link parsing, with a `PDF_PLUS_COMPAT_VERSION` constant; golden fixtures for real PDF++ link strings. Verified in `commons/src/pdf/index.ts`: `resolvePdfViewer` returns null without PDF++, and `resolvePdfViewerForView` tries PDF++ before its native fallback.
+- Moved to Stage 13 (new subsystems or infrastructure): the `AnnotationProvider` interface and normalized model (deferred until a second format exists), a second format, the backlink index, a `watch` hook, the shared highlight layer from incremental-search, the `text-anchor` target, the upstream-watch GitHub Action, and the choice between a new plugin and Steady Links.
+- Not adopted: reading PDF++'s `data.json` for colors; a `WeakMap` of viewers registered on mount, which has no documented hook; new spotlight and hover-preview features.
+- The Stage 12 implementation method and the pending decisions (`search=`, resolver location, pop-out handling) are still open. No Stage 12 probe, edit or test has run.
+
+## 2026-12-15 — Stage 11 closed; Stage 12 opens with a method discussion
+
+- Stage 11 is closed. The user promoted the unified preview to the default and manually verified it in their vault on 2026-12-15. Pop-out coverage was moved to Stage 12 (see the Stage 12 checklist), not dropped.
+- Stage 12 starts with a user-gated discussion of implementation methods. Nothing in Stage 12 has been probed, edited or tested. The first action of the next session is to present the candidates in `PLAN.md` ("Start: agree the implementation method"), recommend one, and record the user's choice in a new entry titled "Stage 12 — agreed implementation method".
+- Uncommitted at the time of this entry: documentation-only edits to `docs/keyboard-peek/{PLAN,CHECKLIST,NEXT-SESSION,HANDOFF}.md` and `docs/HANDOFF.md` (Stage 11 closure and the Stage 12 start gate). No code changed and no inventory check was needed for documentation-only work.
+
 ## 2026-12-15 — Stage 11 prototype: unified PDF preview chrome and rectangle targets
 
 - Producer trace (temporary probe, deleted afterwards): both entry points emit `hover-link` with source `preview`. Keyboard peek: commons `openNativeHoverPreview`, target `span.cm-hmd-internal-link`, `hoverParent` = the source Markdown view. Reading view: Obsidian's page preview, target `a.internal-link`, `hoverParent` = a plain object. A rectangle link's keyboard peek produced PDF++'s cropped image (`div.pdf-cropped-embed` with a data-URL `img`), not a viewer, so no controller could attach; a page link produced `.pdf-embed` with the native viewer plus the shared path header.
@@ -18,7 +140,7 @@
 - Not covered: pop-out windows; a reading-view mouse preview for rectangle links (embeds emit no `hover-link`, so it stays native); zoom and outline without the PDF++ bridge (stock Obsidian has no viewer bridge).
 - Stage 11 is committed and pushed: commons (`Unify preview chrome around a rectangle target`), Steady Links and HTML++ on `commons-adoption` as of 2026-12-15. The pre-existing `obsidian-incremental-search` and `obsidian-perplexity-saver` changes were committed and pushed in the same pass (`Capture focus-event call stacks in search focus diagnostics`, `Recognize the Perplexity Session actions menu button`). `docs/modal-appearance.md` carried a one-character heading change that was not part of this work and was committed as-is.
 - `node scripts/inventory.mjs check all` was run on explicit user request and passed: all 14 projects green (commons 412 tests; totals per project in the run log).
-- User decision (2026-12-15): the unified preview is promoted to the default. `unifiedPdfPreview` now defaults to `true` (in `DEFAULT_SETTINGS` and the test factory) and reads as "on unless explicitly `false`"; a rectangle link previews as the native viewer with the region outlined, and the chrome is added without a PDF++ bridge. The disposable spec covers the new default and the opt-out. Pop-out coverage and the user's manual check in their own vault remain open.
+- User decision (2026-12-15): the unified preview is promoted to the default. `unifiedPdfPreview` now defaults to `true` (in `DEFAULT_SETTINGS` and the test factory) and reads as "on unless explicitly `false`"; a rectangle link previews as the native viewer with the region outlined, and the chrome is added without a PDF++ bridge. The disposable spec covers the new default and the opt-out. The user manually verified the promoted default in their own vault on 2026-12-15. Pop-out coverage remains open.
 
 ## 2026-12-15 — Disposable preview specs re-run; sweep rule documented
 

@@ -1,28 +1,13 @@
-# Next Session: Stage 12 — Follow PDF++ link formats without PDF++ installed
+# Next Session: Stage 13 — Multi-format annotation providers (not started)
 
-Stage 10 is complete and Stage 11 is implemented as an unreleased prototype (committed and pushed on `commons-adoption`; not in any release). Stage 12 makes every PDF++ link format usable in stock Obsidian. Read `PLAN.md` (Stage 12) before starting; read `../testing.md` before touching preview code.
+Stage 12 is complete (2026-12-16). Stock Obsidian follows page, selection, annotation, rect and offset PDF links from source clicks, reading-view clicks, keyboard peeks and pop-outs, with search-only links falling back to page 1; PDF++-installed behavior is preserved. The user verified the final fixes. See the newest entries in `HANDOFF.md`, `PLAN.md` (Stage 12 decisions) and `CHECKLIST.md`.
+
+Stage 13 is deferred and needs its own user-gated scoping discussion before any edit or probe, as Stage 12 did. Read `PLAN.md` (Stage 13) first; read `../testing.md` before touching preview code. The stage covers a normalized annotation provider model, one additional annotation format, and possibly upstream format watching; pick at most one format with the user.
 
 ## State at handoff (2026-12-15)
 
 - Stages 10 and 11 are committed and pushed on `commons-adoption` (commons, Steady Links, HTML++), along with two pre-existing dirty repos from unrelated work (incremental-search, perplexity-saver). Commit hashes are in the push output, not recorded here.
 - `node scripts/inventory.mjs check all` was run and is green (14/14 projects; commons 412 tests).
 - `obsidian-commons` carries a one-character edit in `docs/modal-appearance.md` (`#` -> `##`) that was not part of this work; it was committed as-is with the Stage 11 work.
-- Stage 11 defaults are now in force (user decision 2026-12-15): the unified preview is the default, with `unifiedPdfPreview: false` in data.json as the opt-out. The shared header shows an icon-only open button on PDF previews, and stock (no PDF++) previews are no longer hidden while waiting for a controller. Pop-out coverage and the user's manual check in their own vault remain open.
-
-## Starting points for Stage 12
-
-- Common subpath parser: `parsePdfSubpath` in `obsidian-commons/src/pdf/index.ts` (already handles `page`, `selection`, `annotation`, `rect`; add `offset`, `search` evaluation).
-- Target finding already maps a subpath to a page region in the rendered DOM: `findPdfPreviewTarget` in the same file; it currently requires the PDF++ viewer bridge (`resolvePdfViewer` requires `win.pdfPlus`). The Stage 12 resolver must work without it, using only `view.contentEl` DOM (`page[data-page-number]`, `section[data-annotation-id]`, text spans, or a `pageEl` + viewport math like `rectRegion`).
-- Link open path: `openPdfLink` in `obsidian-steady-links/src/pdfPreview.ts` passes `eState: { subpath }` via `openFileInLeaf`. The stage should hook navigation at the leaf-open level (see the Stage 12 plan), not by intercepting clicks.
-- Producer trace evidence (from Stage 11, in the Stage 11 handoff entry): both entry points emit `hover-link` with source `preview`; rectangle links are embeds in reading view and emit none. Reading view and source mode both need coverage.
-- Disposable harness: `tests/obsidian-app/` in `obsidian-html-plus-plus`; stock mode = launch without the `pdfPlus` option. Reuse the fixture and the structure of `pdf-unified-preview.spec.ts`; run with `npx playwright test --config playwright.obsidian.config.ts <spec>` and keep the required disposable gate green (`docs/testing.md`).
-
-## Stage 12 in one line
-
-Opening a PDF++ link without PDF++ installed lands on the exact linked target (page, selection, annotation, rect, offset; `search` if feasible), from every entry point, without changing anything when PDF++ is installed.
-
-## Stage 11 leftovers (not blocking Stage 12)
-
-- Pop-out coverage for the unified preview; reading-view mouse preview for rectangle links (embeds emit no `hover-link`); zoom/outline without the PDF++ bridge (needs the Stage 12-style native resolver).
-- HTML++ still has its own `.hpp-preview-open` button; the shared one exists but HTML++ has not adopted it.
-- Full Stage 11 end-of-stage decision is the user's: compare the unified prototype with native PDF++ hover and decide whether it replaces the default.
+- Stage 11 defaults remain in force (user decision 2026-12-15): the unified preview is the default, with `unifiedPdfPreview: false` in data.json as the opt-out. Its remaining gap, pop-out coverage, was completed in Stage 12.
+- Stage 12 (2026-12-16) added native-first PDF resolution, rectangle navigation, embedded-crop previews and pop-outs without PDF++, plus goldens for the PDF++ formats. The user verified the reported paths. The Steady Links artifact is `C:/Users/scott/repos/obsidian-steady-links/main.js`, SHA-256 `403bc886c28034019cd2e2aa7c641f18743717e8f4f43f7bf290af323781ea7d`; HTML++ `main.js` is `24301edee75900e01acfef157b25da733373107dc27204e23722c1194f410f64`.
