@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { centerAxisDelta, centerScrollDelta } from '../src/geometry';
+import { centerAxisDelta, centerScrollDelta, centerScrollRect } from '../src/geometry';
 
 describe('preview scroll centering', () => {
+    it('centers inside the client viewport rather than behind scrollbars and borders', () => {
+        const scroller = document.createElement('div');
+        scroller.getBoundingClientRect = () => new DOMRect(10, 20, 500, 400);
+        Object.defineProperties(scroller, {
+            clientWidth: { value: 480 }, clientHeight: { value: 380 },
+            clientLeft: { value: 2 }, clientTop: { value: 2 },
+        });
+        expect(centerScrollRect(scroller, { left: 152, top: 112, right: 352, bottom: 312 }))
+            .toEqual({ dx: 0, dy: 0 });
+    });
     it('centers a target on each axis', () => {
         expect(centerAxisDelta(100, 40, 0, 400)).toBe(-80);
         expect(centerAxisDelta(500, 20, 100, 200)).toBe(310);

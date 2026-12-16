@@ -7,6 +7,7 @@ export interface PdfSubpath {
     rect?: [number, number, number, number];
     offset?: { left: number; top: number; zoom?: number };
     search?: string;
+    searchOptions?: Partial<Record<'phraseSearch' | 'caseSensitive' | 'matchDiacritics' | 'entireWord' | 'highlightAll', boolean>>;
 }
 
 function numericTuple(value: string | null, lengths: readonly number[]): number[] | null {
@@ -40,6 +41,15 @@ export function parsePdfSubpath(subpath: string): PdfSubpath {
         result.offset = offset.length === 3 ? { left, top, zoom } : { left, top };
     }
     const search = params.get('search');
-    if (search) result.search = search;
+    if (search) {
+        result.search = search;
+        for (const [parameter, option] of [
+            ['phrase', 'phraseSearch'], ['caseSensitive', 'caseSensitive'],
+            ['matchDiacritics', 'matchDiacritics'], ['entireWord', 'entireWord'], ['highlightAll', 'highlightAll'],
+        ] as const) {
+            const value = params.get(parameter);
+            if (value === 'true' || value === 'false') (result.searchOptions ??= {})[option] = value === 'true';
+        }
+    }
     return result;
 }

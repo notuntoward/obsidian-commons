@@ -3,11 +3,12 @@ import {
     applyPdfRectEmbed,
     PDF_PLUS_COMPAT_VERSION,
     parsePdfSubpath,
+    preparePdfPreview,
     schedulePdfRectScroll,
     scrollToPdfRect,
     type ResolvedPdfView,
 } from '../src/pdf';
-import { patchLeafSetEphemeralState, patchPdfEmbedFactory } from '../src/internals';
+import { patchLeafSetEphemeralState, patchPdfEmbedFactory, patchPdfViewApplySubpath } from '../src/internals';
 
 function domRect(left: number, top: number, width: number, height: number): DOMRect {
     return {
@@ -45,6 +46,17 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
+it('upgrades previously installed PDF preview styles with crop layout rules', () => {
+    const doc = document.implementation.createHTMLDocument();
+    const oldStyle = doc.createElement('style');
+    oldStyle.setAttribute('data-commons-pdf-target', '');
+    oldStyle.textContent = '.old-preview-style {}';
+    doc.head.appendChild(oldStyle);
+    preparePdfPreview(doc.createElement('div'));
+    expect(doc.querySelectorAll('style[data-commons-pdf-target]')).toHaveLength(1);
+    expect(oldStyle.textContent).toContain('.commons-pdf-rect-embed');
+});
+
 describe('PDF++ format golden fixtures', () => {
     it('exports the supported compatibility line', () => {
         expect(PDF_PLUS_COMPAT_VERSION).toBe('0.40');
@@ -56,6 +68,9 @@ describe('PDF++ format golden fixtures', () => {
         ['#page=1&annotation=42R', { page: 1, annotation: '42R' }],
         ['#page=2&rect=60,180,540,420&width=300', { page: 2, rect: [60, 180, 540, 420] }],
         ['#page=2&search=hello%20world%20%26%20PDF%2B%2B', { page: 2, search: 'hello world & PDF++' }],
+        ['#search=Exact&phrase=true&caseSensitive=true&matchDiacritics=false&entireWord=true&highlightAll=false', {
+            search: 'Exact', searchOptions: { phraseSearch: true, caseSensitive: true, matchDiacritics: false, entireWord: true, highlightAll: false },
+        }],
         ['#page=2&unknown=value&color=yellow&width=300', { page: 2 }],
         ['page=4&offset=-1.5,300,1.25', { page: 4, offset: { left: -1.5, top: 300, zoom: 1.25 } }],
     ])('parses %s', (input, expected) => {
@@ -84,8 +99,10 @@ describe('parsePdfSubpath extensions', () => {
         expect(parsePdfSubpath('#offset=1')).toEqual({});
     });
 
-    it('parses search and ignores unknown keys', () => {
-        expect(parsePdfSubpath('#page=2&search=hello%20world&highlightAll=true')).toEqual({ page: 2, search: 'hello world' });
+    it('preserves search options and ignores unknown keys', () => {
+        expect(parsePdfSubpath('#page=2&search=hello%20world&highlightAll=true&unknown=value')).toEqual({
+            page: 2, search: 'hello world', searchOptions: { highlightAll: true },
+        });
     });
 });
 
@@ -133,6 +150,39 @@ describe('scrollToPdfRect', () => {
         vi.runAllTimers();
         expect(view.containerEl.scrollTop).toBe(100 + 1200 + 300 - 8);
         cancel();
+    });
+});
+
+describe('patchPdfViewApplySubpath', () => {
+    it('observes direct navigation without changing arguments, receiver or result', () => {
+        const original = vi.fn(function (this: unknown, ..._args: unknown[]) { return this; });
+        const child = { applySubpath: original };
+        const handler = vi.fn();
+        const dispose = patchPdfViewApplySubpath({ viewer: { child } }, handler)!;
+        const options = { highlight: true };
+        expect(child.applySubpath('#page=2&selection=8,0,8,15', options)).toBe(child);
+        expect(original).toHaveBeenCalledWith('#page=2&selection=8,0,8,15', options);
+        expect(handler).toHaveBeenCalledExactlyOnceWith('#page=2&selection=8,0,8,15');
+        dispose();
+        expect(child.applySubpath).toBe(original);
+        child.applySubpath('#page=3');
+        expect(handler).toHaveBeenCalledTimes(1);
+    });
+
+    it('disables a retained wrapper without overwriting a later plugin patch', () => {
+        const original = vi.fn();
+        const prototype = { applySubpath: original };
+        const child = Object.create(prototype) as typeof prototype;
+        const handler = vi.fn();
+        const dispose = patchPdfViewApplySubpath({ viewer: { child } }, handler)!;
+        const wrapped = child.applySubpath;
+        const later = vi.fn((subpath: string) => wrapped.call(child, subpath));
+        child.applySubpath = later;
+        dispose();
+        child.applySubpath('#page=2&selection=8,0,8,15');
+        expect(original).toHaveBeenCalledOnce();
+        expect(handler).not.toHaveBeenCalled();
+        expect(child.applySubpath).toBe(later);
     });
 });
 
@@ -240,7 +290,7 @@ describe('PDF rect embeds', () => {
         document.body.appendChild(embed);
         const cancel = applyPdfRectEmbed({ containerEl, subpath: '#page=2&rect=1,2,3,4&width=300' }, { attempts: 1, intervalMs: 1 });
         cancel();
-        expect(embed.classList.contains('steady-links-pdf-rect')).toBe(false);
-        expect(containerEl.querySelector('.steady-links-pdf-rect-canvas')).toBeNull();
+        expect(embed.classList.contains('commons-pdf-rect-embed')).toBe(false);
+        expect(containerEl.querySelector('.commons-pdf-rect-canvas')).toBeNull();
     });
 });

@@ -1,3 +1,4 @@
+import type { App } from 'obsidian';
 import { centerScrollRect, panPreviewHorizontally } from '../geometry';
 import {
     computePreviewScale,
@@ -10,7 +11,7 @@ import {
 } from '../preview-focus';
 import { elementsXHeightRatio, perceivedFontPx as adjustPerceivedFontPx } from '../preview-focus/xheight';
 import { installOutlineStyles } from '../search';
-import { getPdfEmbedComponentFor, getPdfEmbedDocument, getPdfViewContainer } from '../internals';
+import { getPdfEmbedComponentFor, getPdfEmbedDocument, getPdfViewContainer, patchPdfEmbedFactory } from '../internals';
 import { resolveNativePdfView, type PdfEventBus, type ResolvedPdfView } from './native';
 import { hasPdfPlusBridge, resolvePdfPlusPreview, resolvePdfPlusView } from './pdf-plus-bridge';
 import { parsePdfSubpath } from './pdf-plus-format';
@@ -19,6 +20,12 @@ export { isPdfView } from './native';
 export type { ResolvedPdfView } from './native';
 export { parsePdfSubpath, PDF_PLUS_COMPAT_VERSION } from './pdf-plus-format';
 export type { PdfSubpath } from './pdf-plus-format';
+export { createPdfPreviewEnhancer, openPdfLink } from './preview-enhancer';
+export type { PdfPreviewEnhancer, PdfPreviewEnhancerOptions } from './preview-enhancer';
+export { registerPdfFeatureOwner, registerPdfSharedFeature } from './ownership';
+export { installPdfSubpathNavigation } from './navigation';
+export { installReadingPdfPreview } from './reading-preview';
+export type { ReadingPdfPreviewOptions } from './reading-preview';
 
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 10;
@@ -158,20 +165,24 @@ function selectionGeometry(pageView: PageViewLike, selection: readonly [number, 
         [startIndex, endIndex] = [endIndex, startIndex];
         [startOffset, endOffset] = [endOffset, startOffset];
     }
-    const textDivs = pageView.textLayer?.textDivs;
-    const indexed = Array.isArray(textDivs) && textDivs.length > 0;
-    const spans = indexed ? textDivs : spansInPage(pageView);
+    const layer = pageView.textLayer?.div ?? pageView.div?.querySelector<HTMLElement>('.textLayer');
+    // Text-item IDs include non-rendered items (for example line breaks), so
+    // they are not offsets into either the DOM spans or textDivs.
+    const items = Array.from(layer?.querySelectorAll<HTMLElement>('.textLayerNode[data-idx]') ?? []);
+    const spans = items.length
+        ? items.filter((item) => Number(item.dataset.idx) >= startIndex && Number(item.dataset.idx) <= endIndex)
+        : spansInPage(pageView).slice(startIndex, endIndex + 1);
+    const first = items.length ? spans.find((item) => Number(item.dataset.idx) === startIndex) : spans[0];
+    const last = items.length ? spans.find((item) => Number(item.dataset.idx) === endIndex) : spans[spans.length - 1];
+    const indexed = !!pageView.textLayer?.textDivs?.length;
     const pdfPlusPresent = hasPdfPlusBridge(pageView.div?.ownerDocument.defaultView ?? null);
-    if (pdfPlusPresent || (!indexed && (!spans[startIndex] || !spans[endIndex]))) {
-        const layer = pageView.textLayer?.div ?? pageView.div?.querySelector<HTMLElement>('.textLayer');
+    if (!items.length && (pdfPlusPresent || (!indexed && (!first || !last)))) {
         const selected = layer
             ? Array.from(layer.querySelectorAll<HTMLElement>('.selected'))
             : [];
         const fragments = rectsOf(selected);
         if (fragments.length) return { spans: selected, fragments };
     }
-    const first = spans[startIndex];
-    const last = spans[endIndex];
     if (!first || !last) return null;
     try {
         const start = textPoint(first, startOffset);
@@ -182,7 +193,7 @@ function selectionGeometry(pageView: PageViewLike, selection: readonly [number, 
         range.setEnd(end.node, end.offset);
         const fragments = Array.from(range.getClientRects()).filter((rect) => rect.width > 1 && rect.height > 1)
             .sort((a, b) => a.top - b.top || a.left - b.left);
-        return fragments.length ? { spans: spans.slice(startIndex, endIndex + 1), fragments } : null;
+        return fragments.length ? { spans, fragments } : null;
     } catch {
         return null;
     }
@@ -277,13 +288,14 @@ export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string): 
     if (parsed.rect) {
         const region = rectRegion(pageView, parsed.rect);
         if (region) {
+            const regionSpans = spans.filter((span) => intersects(span.getBoundingClientRect(), region));
             return {
                 page,
                 fragments: [region],
-                spans: [],
+                spans: regionSpans,
                 painted: null,
                 section: null,
-                fontPx: null,
+                fontPx: fontPxOf(regionSpans),
                 kind: 'rect',
                 pageEl: pageDiv,
             };
@@ -341,9 +353,11 @@ export function preparePdfPreview(root: HTMLElement): void {
 
 function installPdfStyles(doc: Document): void {
     installOutlineStyles(doc);
-    if (doc.querySelector(`style[${STYLE_ATTRIBUTE}]`)) return;
-    const style = doc.createElement('style');
+    const existing = doc.querySelector<HTMLStyleElement>(`style[${STYLE_ATTRIBUTE}]`);
+    if (existing?.getAttribute('data-commons-pdf-style-version') === '2') return;
+    const style = existing ?? doc.createElement('style');
     style.setAttribute(STYLE_ATTRIBUTE, '');
+    style.setAttribute('data-commons-pdf-style-version', '2');
     style.textContent = `
 .${SPOTLIGHT_PAGE} .annotationLayer section.highlightAnnotation:not(.${TARGET_ITEM})::before {
   content: '';
@@ -355,15 +369,25 @@ function installPdfStyles(doc: Document): void {
 .${SPOTLIGHT_PAGE} .pdf-plus-backlink:not(.${TARGET_ITEM}) { opacity: 0.45; }
 .commons-pdf-preview-pending .pdf-viewer-container,
 .commons-pdf-preview-pending .pdf-container { visibility: hidden !important; opacity: 0 !important; }
+.commons-pdf-link-flash .commons-target-outline {
+  fill: rgba(255, 208, 0, 0.35);
+  animation: none;
+}
 
 .commons-pdf-rect-canvas { display: block; }
+.internal-embed.pdf-embed.commons-pdf-rect-embed {
+  width: var(--commons-pdf-crop-w) !important;
+  height: var(--commons-pdf-crop-h) !important;
+  max-width: 100%;
+}
+.internal-embed.pdf-embed.commons-pdf-rect-embed .pdf-toolbar { display: none !important; }
 
 /* Previews carry their own outline; hide the yellow focus box PDF++ draws. */
 .commons-pdf-preview-enhanced .annotationLayer .boundingRect {
   display: none;
 }
 `;
-    (doc.head ?? doc.documentElement).appendChild(style);
+    if (!existing) (doc.head ?? doc.documentElement).appendChild(style);
 }
 
 function clampScale(value: number): number {
@@ -384,6 +408,46 @@ function linesOf(fragments: readonly DOMRect[], span?: HTMLElement | null): Prev
         return previewLineOf({ left: rect.left, top, right: rect.right, bottom });
     });
 }
+
+/** Flash the complete linked selection, annotation or rectangle without changing zoom. */
+export function flashPdfTarget(handle: PdfViewerHandle, subpath: string, onFinish: () => void): (() => void) | null {
+    let target = findPdfPreviewTarget(handle, subpath);
+    if ((target?.kind !== 'selection' && target?.kind !== 'rect' && target?.kind !== 'annotation') || !target.fragments.length) return null;
+    centerScrollRect(handle.scrollContainer, {
+        left: Math.min(...target.fragments.map((rect) => rect.left)),
+        top: Math.min(...target.fragments.map((rect) => rect.top)),
+        right: Math.max(...target.fragments.map((rect) => rect.right)),
+        bottom: Math.max(...target.fragments.map((rect) => rect.bottom)),
+    });
+    target = findPdfPreviewTarget(handle, subpath);
+    const page = target?.pageEl ?? target?.spans[0]?.closest<HTMLElement>('.page') ?? target?.section?.closest<HTMLElement>('.page');
+    if (!target || !page) return null;
+    installPdfStyles(page.ownerDocument);
+    const focus = createPreviewFocus(page);
+    focus.paint(target.fragments.map((rect) => previewLineOf(rect)), { scheme: 'light' });
+    const element = focus.element;
+    if (!element) return null;
+    element.classList.add('commons-pdf-link-flash');
+    if (target.kind === 'rect') element.classList.add('commons-pdf-navigation-outline');
+    const animation = element.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1200, fill: 'forwards' });
+    let removed = false;
+    const cleanup = (): void => {
+        if (removed) return;
+        removed = true;
+        animation.cancel();
+        focus.remove();
+    };
+    const finish = (): void => {
+        if (removed) return;
+        cleanup();
+        onFinish();
+    };
+    animation.onfinish = finish;
+    animation.oncancel = finish;
+    return cleanup;
+}
+
+export { flashPdfTarget as flashPdfSelection };
 
 export function createPdfPreviewController(
     root: HTMLElement,
@@ -478,7 +542,7 @@ export function createPdfPreviewController(
                     const scroller = handle.scrollContainer;
                     const bounds = scroller.getBoundingClientRect();
                     scroller.scrollLeft = Math.max(0, scroller.scrollLeft + x - bounds.left);
-                    scroller.scrollTop = Math.max(0, scroller.scrollTop + y - bounds.top);
+                    scroller.scrollTop = Math.max(0, scroller.scrollTop + y - bounds.top - bounds.height / 2);
                     return;
                 }
             } catch {
@@ -487,7 +551,9 @@ export function createPdfPreviewController(
         }
         if (current && !current.fragments.length && current.pageEl) {
             try {
-                centerScrollRect(handle.scrollContainer, current.pageEl.getBoundingClientRect());
+                const scroller = handle.scrollContainer;
+                const page = current.pageEl.getBoundingClientRect();
+                scroller.scrollTop = Math.max(0, scroller.scrollTop + page.top - scroller.getBoundingClientRect().top - 8);
             } catch {
                 // Best effort.
             }
@@ -625,7 +691,6 @@ export function createPdfPreviewController(
         releases.push(() => bus.off?.('textlayerrendered', onRender));
         releases.push(() => bus.off?.('pagerendered', onRender));
     }
-
     return {
         get target() {
             return target;
@@ -806,6 +871,20 @@ export { patchLeafSetEphemeralState } from '../internals';
 
 export { patchPdfEmbedFactory } from '../internals';
 
+export function installPdfRectEmbeds(app: App): () => void {
+    const cancels = new Set<() => void>();
+    const restore = patchPdfEmbedFactory(app, (component) => {
+        const host = component as PdfRectEmbedHost;
+        if (!host?.containerEl || !host.subpath) return;
+        cancels.add(applyPdfRectEmbed(host));
+    });
+    return () => {
+        restore?.();
+        for (const cancel of cancels) cancel();
+        cancels.clear();
+    };
+}
+
 export interface PdfRectEmbedHost {
     subpath?: string;
     containerEl: HTMLElement;
@@ -826,6 +905,7 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
     if (!parsed.rect) return noop;
     const win = host.containerEl.ownerDocument.defaultView;
     if (!win || hasPdfPlusBridge(win)) return noop;
+    installPdfStyles(host.containerEl.ownerDocument);
     const [a1, b1, a2, b2] = parsed.rect;
     const page = parsed.page ?? 1;
     const region = {
@@ -851,9 +931,9 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
         try { renderTask?.cancel?.(); } catch { /* ignore */ }
         canvas?.remove();
         const embed = host.containerEl.closest<HTMLElement>('.internal-embed');
-        embed?.classList.remove('steady-links-pdf-rect');
-        embed?.style.removeProperty('--steady-pdf-crop-w');
-        embed?.style.removeProperty('--steady-pdf-crop-h');
+        embed?.classList.remove('commons-pdf-rect-embed');
+        embed?.style.removeProperty('--commons-pdf-crop-w');
+        embed?.style.removeProperty('--commons-pdf-crop-h');
     };
 
     let running = false;
@@ -899,12 +979,11 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
         }
         if (cancelled || host.containerEl.closest('.hover-popover')) { running = false; return true; }
         canvas = host.containerEl.ownerDocument.createElement('canvas');
-        canvas.className = 'steady-links-pdf-rect-canvas';
+        canvas.className = 'commons-pdf-rect-canvas';
         canvas.width = Math.max(1, Math.round(regionW * scale));
         canvas.height = Math.max(1, Math.round(regionH * scale));
         canvas.style.width = `${cssW}px`;
         canvas.style.height = `${cssH}px`;
-        canvas.classList.add('commons-pdf-rect-canvas');
         const context = canvas.getContext('2d');
         if (!context) { running = false; return false; }
         context.drawImage(
@@ -918,15 +997,15 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
             canvas.width,
             canvas.height,
         );
-        const existing = host.containerEl.querySelector('.steady-links-pdf-rect-canvas');
+        const existing = host.containerEl.querySelector('.commons-pdf-rect-canvas');
         if (existing && existing !== canvas) existing.remove();
         canvas.dataset.rendered = String(Date.now());
         host.containerEl.appendChild(canvas);
         const embed = host.containerEl.closest<HTMLElement>('.internal-embed');
         if (embed) {
-            embed.classList.add('steady-links-pdf-rect');
-            embed.style.setProperty('--steady-pdf-crop-w', `${cssW}px`);
-            embed.style.setProperty('--steady-pdf-crop-h', `${cssH}px`);
+            embed.classList.add('commons-pdf-rect-embed');
+            embed.style.setProperty('--commons-pdf-crop-w', `${cssW}px`);
+            embed.style.setProperty('--commons-pdf-crop-h', `${cssH}px`);
         }
         return true;
     };

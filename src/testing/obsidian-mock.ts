@@ -338,6 +338,10 @@ export class MockWorkspace {
         return this.allLeaves.find((l) => l.id === id) ?? null;
     }
 
+    getLeavesOfType(type: string): MockWorkspaceLeaf[] {
+        return this.allLeaves.filter((leaf) => leaf.getViewState().type === type);
+    }
+
     /**
      * Spawn a new leaf and register it. `'tab'` produces a sibling leaf in the
      * currently active group (its parent becomes that of the active leaf when

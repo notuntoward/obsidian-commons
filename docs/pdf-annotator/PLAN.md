@@ -1,8 +1,10 @@
 # HTML++ and PDF++ annotation integration
 
-Status: Stage 13.0 scope decisions and copy-output evidence are recorded;
-exact rendered-target verification remains open. This is Stage 13 of the
-[keyboard-peek plan](../keyboard-peek/PLAN.md#stage-13--html-and-pdf-annotation-integration-not-started),
+Status: Stage 13.0 scope decisions, copy-output evidence and disposable
+rendered-target verification are recorded. Stage 13.1's desktop checkpoint is
+validated; Stage 13.2 is next. Real-device mobile verification remains open.
+This is Stage 13 of the
+[keyboard-peek plan](../keyboard-peek/PLAN.md#stage-13--html-and-pdf-annotation-integration-in-progress),
 after its completed Stage 12 and before its deferred multi-format Stage 14.
 The [HTML++ recovery plan](../../../obsidian-html-plus-plus/docs/RECOVERY_PLAN.md#pdf-annotation-integration)
 retains its own Phase 16 equation and graph capture gate.
@@ -60,8 +62,8 @@ continue without running that gate early.
 
 - Preserve Stage 12's `page`, `selection`, `annotation`, `rect` and `offset`
   behavior, rectangle embeds, PDF++-present behavior and improved previews.
-  `search=` is parsed but unsupported; retain its documented page-1 fallback
-  unless a separately tested feature changes it.
+  Stage 13.1 added separately tested `search=` dispatch: following a search
+  link must run PDF.js find and reveal its result without a second Enter.
 - Test actual source-mode and reading-view inputs, keyboard peek, pin, open,
   zoom, pan, dismiss and focus restoration; test main and pop-out windows.
   Assert the target and painted result, not just a popover or element.
@@ -110,9 +112,9 @@ continue without running that gate early.
 - [x] Capture actual PDF++ outputs and verify source-to-copy behavior for
   different PDF.js text layers, repeated text, ligatures, multi-line and
   rotated selections.
-- [ ] Reopen every captured output through standalone and combined paths and
-  assert its exact rendered selection target. The current test verifies parsed
-  ranges and visible text nodes, but not the viewer's actual selection target.
+- [x] Reopen every captured output through standalone and combined paths and
+  assert its rendered selection target with a page-only control and constrained
+  viewport.
 - [x] Present the proposed scope, open decisions and acceptance matrix to the
   user.
 - [x] Record the user's decisions before starting any gated implementation.
@@ -178,14 +180,17 @@ or settings migration has started.
   HTML snapshot with its own patch-based undo/recovery model. Its existing
   `#q=` quote links and persisted `#hl=` highlight links remain distinct from
   PDF links. Its current plugin ID/name are `html-plus-plus` / `HTML++`.
-- [Steady Links](../../../obsidian-steady-links/src/pdfSubpathNavigation.ts)
-  keeps PDF link detection, keyboard and reading-view previews, readable zoom,
+- At the 13.0 baseline, [Steady Links](../../../obsidian-steady-links/src/main.ts)
+  kept PDF link detection, keyboard and reading-view previews, readable zoom,
   and rectangle navigation/crop integration. It preserves stock
   `page`/`selection`/`annotation`/`offset` behavior, handles `rect` when
   PDF++ is absent, and leaves PDF++'s rectangle handling to PDF++ when present.
   `search=` is only a page-1 fallback. Its `keyboardPeek`,
   `readablePreviewZoom` and `unifiedPdfPreview` values are independent settings;
   defaults are enabled. Its plugin ID/name are `steady-links` / `Steady Links`.
+  Stage 13.1 moved those implementations into [commons/pdf](../../src/pdf/index.ts);
+  shared navigation now coexists with PDF++ and dispatches `search=` through
+  PDF.js find rather than the historical page-1 fallback.
 - Prior decision: the PDF++ PDF-to-Markdown preview is reported broken and need
   not be preserved. This does not authorize removing other PDF++ features,
   changing the unified-preview default, disabling PDF++, or changing either
@@ -206,7 +211,7 @@ or settings migration has started.
 | PDF++ coexistence | Coexist per feature; do not auto-disable, uninstall or override PDF++. | Recorded; gates 13.1 ownership matrix. |
 | Steady Links alone | Preserve current behavior until equivalence is proven, then decide long-term ownership. | Recorded; gates settings/provider migration. |
 | Mobile | Preserve current mobile behavior; claim full parity only after platform tests. | Recorded; gates supported-platform matrix. |
-| Settings migration/conflicts | Keep current settings independent during transition; migrate only with an explicit mapping and precedence. | Recorded; gates 13.1 migration. |
+| Settings migration/conflicts | Keep current settings independent during transition; migrate only with an explicit mapping and precedence. While Steady Links is enabled, its PDF preview settings take precedence; HTML++ provides the fallback when it is disabled. | Precedence implemented in 13.1; no settings migration. |
 | Plugin name versus ID | Keep both IDs and display names unchanged for now. | Recorded; gates manifest/settings migration. |
 | Order versus HTML++ Phase 16 | Do Stage 13 first; keep Phase 16 separately gated and reassess afterward. | Recorded; Phase 16 capture approval remains separate. |
 | Golden-fixture directions | Capture actual PDF++ UI copy output for the integrated reader; also verify integrated-plugin output opens in PDF++ and stock Obsidian where supported. | Recorded; gates fixture acceptance. |
@@ -236,7 +241,7 @@ baseline text visible; the acceptance test reported no app errors. Clipboard
 interception was restored after each write, and the system clipboard was not
 written.
 
-The focused acceptance test
+The earlier focused acceptance test
 [`pdf-plus-copy-golden.spec.ts`](../../../obsidian-html-plus-plus/tests/obsidian-app/pdf-plus-copy-golden.spec.ts)
 reopens all six captured outputs in separate disposable Obsidian launches:
 combined PDF++ + Steady Links, and stock Obsidian with both plugins disabled.
@@ -259,12 +264,9 @@ using `activeLeaf` as a proxy: Obsidian can leave the Markdown leaf active while
 the target PDF view already contains the new subpath.
 
 The baseline/repeated diagnostics found no native `window.getSelection()`
-text selection or separate selection overlay. The user chose to keep the
-rendered-target gate open. To distinguish actual range navigation from an
-already-visible target, use a constrained viewport or zoom with competing
-targets outside it, drive the original link click, and assert the resulting
-range geometry or painted selection in both viewer paths. Backlink highlight
-rendering remains a separate Stage 13.3 requirement. Reciprocal links generated
+text selection or separate selection overlay, so the rendered-target gate
+remained open at that point. Backlink highlight rendering remains a separate
+Stage 13.3 requirement. Reciprocal links generated
 by the integrated copy workflow are
 deferred to Stage 13.2, where that workflow is introduced. Rapidly detaching
 and reopening PDF leaves while PDF++ remained enabled did produce
@@ -277,30 +279,56 @@ errors); it does not establish the rendered-target gate. The focused
 existing stock-selection case also passed:
 `npm run test:obsidian -- tests/obsidian-app/pdf-stock-navigation-matrix.spec.ts -g "stock PDF navigation: wiki reading click selection"`.
 
-**Checkpoint status:** the source inventory, scope, user decisions and all six
-actual copy-output goldens are recorded, and every copied range resolves to
-its selected text in both viewer paths. Stage 13.0 remains open pending actual
-rendered-target verification; Stage 13.1 has not started. No PDF annotation
-runtime, settings, plugin ID, release or vault link has been changed.
+**Rendered-target follow-up (2026-12-15):** the updated disposable test uses a
+120-pixel viewer and a taller synthetic PDF. A page-only link first proves all
+six text ranges are outside the viewport. The test then clicks each PDF++-copied
+selection link, starting with a simple selection and adding repeated text,
+ligatures, split text, multiline text and rotation. In both PDF++ with Steady
+Links and stock Obsidian with both disabled, it checks the actual character-range
+fragment geometry intersects the viewport; for repeated text, the other
+occurrence is outside it. This establishes navigation in the synthetic setup,
+not the presence of a painted highlight or behavior in a user's vault. The
+hidden desktop and disabled background-throttling flags are test limitations.
+
+The user later reported that the manually supplied synthetic PDFs showed no
+text: their text had been painted the same color as the background. The
+geometry assertions did not catch that. The fixture and supplied PDFs were
+corrected; decoded-pixel checks of the saved PDFs and all six selection targets
+now pass in an isolated Obsidian profile. User verification remains pending.
+
+`npm run test:obsidian -- pdf-plus-copy-golden` passed (1 test, all six cases
+in both paths, no app errors); `npm run typecheck` passed in HTML++. The runtime
+version was not recorded in this run. No PDF annotation runtime, settings,
+plugin ID, release or vault link was changed. Stage 13.0's rendered-target
+check is complete; Stage 13.1 had not started at this historical checkpoint.
 
 ## Stage 13.1 — Preview ownership and safe migration
 
-- [ ] Split PDF target detection from Steady Links' Markdown provider without
+Desktop checkpoint validated on 2026-12-16: user acceptance, the full commons
+gate, all 12 required consumer checks and the applicable browser/app checks are
+recorded in [`../HANDOFF.md`](../HANDOFF.md). No supported platform is dropped;
+real-device mobile coverage remains an explicit follow-up, not a parity claim.
+Stage 13.2 can begin with the existing ownership/settings behavior preserved.
+
+- [x] Split PDF target detection from Steady Links' Markdown provider without
   changing either behavior; retain its HTML++ Markdown fallback arbitration.
   Share or move the existing PDF preview enhancer and reading-hover path
   without duplicating implementation.
-- [ ] Design and test per-feature ownership for PDF peeks, reading hovers,
+- [x] Design and test per-feature ownership for PDF peeks, reading hovers,
   leaf-state navigation and rectangle-embed factory hooks. Handle both plugin
   load/unload orders, active sessions and PDF++ present/absent. Suppress
   duplicate handlers without suppressing a legitimate fallback.
-- [ ] Migrate settings only under the 13.0 decision, preserving independent
+- [x] Preserve settings under the 13.0 decision without migrating stored values:
+  retain independent
   `keyboardPeek`, `readablePreviewZoom` and `unifiedPdfPreview` semantics,
   including conflicting pre-existing values and absent settings.
-- [ ] Verify Steady Links alone, combined plugin alone, both load orders and
-  Watchword combinations; cover PDF++ on/off and each chosen supported
-  platform. Preserve Steady Links-only and mobile behavior until an explicit
-  decision authorizes otherwise.
-- [ ] Extend the existing keyboard-peek matrix and PDF preview/navigation/
+- [x] Verify the desktop Steady Links-only, combined-plugin-only, load-order,
+  Watchword and PDF++ on/off combinations. Preserve Steady Links-only and
+  mobile behavior; no retirement or platform change is authorized.
+- [ ] Run real-device mobile ownership/navigation/selection smoke tests before
+  claiming mobile parity. Desktop fixtures and browser emulation are not that
+  evidence; carry this requirement through subsequent stages.
+- [x] Extend the existing keyboard-peek matrix and PDF preview/navigation/
   embed disposable tests. Assert exact targets, visual outlines, zoom, focus,
   crop pixels, cleanup and restoration, not merely registration. Update
   `testing.md` paths if ownership or test locations change.

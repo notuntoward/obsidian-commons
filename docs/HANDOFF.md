@@ -8,15 +8,261 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
-## HTML++ and PDF++ integration planned
+## 2026-12-16 — Stage 13.1 desktop validation gate passed
+
+- User acceptance: "All tests pass", followed by explicit confirmation that all
+  of note 05 also passes; note 03 and note 04's ownership/settings combinations
+  are accepted. This is real-session user evidence, including Watchword playback.
+- `npm run check`: 909 commons tests plus lint, community-review lint and types.
+  All 12 `inventory.mjs impact` consumer checks passed in their original
+  `commons-adoption` checkouts. Counts: Next Tab Group 412; Saver 1,083;
+  Watchword 761; Property Porter 272; File Palette 196; Incremental Search 575;
+  Visible Cursor 166; Page Color 114; Steady Links 1,322; Multi Tab 25;
+  template 4; HTML++ 301. HTML++ also runs its two README checks in `check`.
+- Initial Steady Links/HTML++ full gates failed on missing workspace mock APIs.
+  Added `MockWorkspace.getLeavesOfType`, completed the navigation fixture, and
+  updated obsolete PDF++-suppression/search-fallback assertions to the tested
+  coexistence/search behavior. The final commons, Steady Links and HTML++ full
+  gates pass. Rechecked all ten other consumer unit suites after the mock edit;
+  their unchanged lint/type/bundle results are reused, not rerun or invented.
+- The HTML++ browser gate caught three real preservation failures: canonical
+  highlight CSS inserted outside previews overrode saved reader colors.
+  Restricting insertion to `snapshotPreview` fixes all three unchanged tests.
+  The final full headless browser suites pass: HTML++ 206, Watchword 23.
+  Final disposable preview/HTML arrival checks pass 26 cases, including all
+  three mandatory preservation specs and class-only highlight color/fade checks.
+  Earlier focused PDF/Watchword app evidence is reused for unchanged behavior.
+- Original-checkout root bundle SHA-256: HTML++
+  `0b7c5955fdd23328f2d9ff35e6030d5801e717cb0f2fe1be423c61aa95a41125`;
+  Steady Links `c94dd52139facd215abf7fc35b907f30f99c37a4817b16ecdd65b10e76cbfa81`;
+  Watchword `4b21d6287f062206708e5e9c51a37851ae51bc98d9f7cf85d976b3c85d7dbc0f`.
+  The build outputs were verified against build start times. Test instances
+  were isolated and cleaned up; no Main reload, settings or vault-link change
+  was performed by the agent.
+- Validated consumer source commits on `commons-adoption`: HTML++ `c0a1114`,
+  Steady Links `a343a48`, Watchword `1d0ff62`. Use Git for the corresponding
+  commons tip and current remote publication state.
+- This closes the desktop checkpoint and prepares Stage 13.2. Real-device
+  mobile coverage and the earlier non-reproducing PDF.js worker/injection
+  errors remain explicit limitations, not fixed or silently waived gates.
+  Preserve mobile behavior; do not claim parity or require it to block
+  independent desktop copy-workflow work. Publication is on `commons-adoption`,
+  without tags or dependency pinning. See
+  [`keyboard-peek/NEXT-SESSION.md`](keyboard-peek/NEXT-SESSION.md).
+
+## Stage 13 follow-up: rectangle fit, highlight colors and player readiness (historical)
+
+- Manual acceptance, 2026-12-16: the user reports all of notes 03 and 05 pass.
+  This accepts rectangle fitting and keyboard embeds, HTML/PDF highlight
+  colors/dimming and arrival flashes, and real Watchword timestamp playback.
+  Note 04's ownership/settings combinations were already reported working.
+  The full automated gate has not been requested or run.
+- Rectangle popups now center within the actual client viewport, excluding
+  borders and scrollbars. The old outer-box calculation clipped the right
+  outline by about 4 px. Rectangle targets also report intersecting text sizes
+  to the existing readable-zoom calculation; fitting the complete region still
+  takes precedence. The scrollbar-centering and rectangle-font regressions
+  failed before their respective repairs.
+- Inline `width=300` changes embed magnification, not popup dimensions. Both
+  popup variants now pass complete-outline visibility with PDF++ on and off.
+  The manual rectangle note explains this distinction.
+- HTML++ previews now install SingleFile's canonical highlight stylesheet when
+  class-only highlights need it. Previous `<mark>` fixtures received browser
+  default fill and concealed the missing stylesheet. The class-only blue
+  regression failed first; decoded screenshot pixels now verify retained blue
+  fill and visibly paler competing pink highlights. The PDF counterpart checks
+  the target and neighboring yellow annotation pixels with PDF++ on and off.
+- Annotation-link arrivals now participate in shared PDF navigation flashing,
+  alongside selections and rectangles. Both PDF++ and stock click cases pass.
+  Stock navigation can replace the source leaf; the test explicitly reopens
+  its synthetic note rather than waiting on a nonexistent source editor.
+- HTML click and keyboard-preview-to-open arrivals already passed without a
+  flash-source change. Strengthened checks now require an enclosing, painted
+  border whose pixels fade, not merely an animation object. The first version
+  raced the real flash cleanup timer; retaining its animation handle corrected
+  the test. The user has now confirmed the real-session cases in note 05 pass.
+- Watchword now accepts first `onReady`/`initialDelivery` messages even when
+  numerical playback information is unchanged, replaying pending seek/play.
+  Two unit regressions failed first; all 25 player tests pass. Timestamp and
+  screenshot keyboard journeys now require the synthetic iframe to receive a
+  seek to 2:05 and playback, rather than only finding a player leaf. Removing
+  just the readiness repair reproduced the screenshot failure at 0:00.
+  The read-only live probe established pending seek/play and exhausted
+  readiness polling, not which historical messages were delivered. The user's
+  subsequent acceptance of note 05 supplies the real-service outcome.
+- Updated the synthetic HTML, added a two-highlight PDF, and revised manual
+  notes 03/05 with exact phrases, competing-highlight expectations, arrival
+  flashing, and screenshot/timestamp pairing. Audit: four approved file changes,
+  zero unapproved; note read-back confirms real paragraph breaks.
+- Focused validation: 38 commons tests, commons/HTML++/Watchword typechecks and
+  targeted runtime lint passed. The affected app run passed 22 non-HTML-arrival
+  cases; its two HTML test-timing failures were corrected and both passed with
+  all 23 required zoom/annotation/unified-preview preservation cases. No worker
+  termination recurred in that run; the earlier intermittent error below is
+  still unexplained. No full gates, broad browser suite, commits, pushes, tags,
+  or Main plugin reloads were performed.
+- Verified original-checkout bundles: HTML++ `dd6bc2086afe`, Steady Links
+  `c94dd52139fa`, Watchword `4b21d6287f06` (SHA-256 prefixes). The temporary
+  pre-fix Watchword bundle was replaced and its repaired hash restored.
+  Disposable passes remain distinct from the user acceptance recorded above.
+  Whole-consumer checks still require the explicit full-gate request.
+
+## Stage 13 follow-up: contours, destinations and corrected manual notes
+
+- The user confirmed selection click flashing works, but split-token outlines
+  still failed. Earlier assertions checked the contour's bounding box, which
+  enclosed the text even when the path crossed through it. New unit and app
+  regressions failed before the repair. `previewOutlinePath` now reuses search's
+  `mergeLineBoxes` before tracing the joined outline: adjacent mixed-font tokens
+  become one visual line, while actual multiline selections stay joined.
+  The app matrix now checks each glyph rectangle's corners against the actual
+  path interior, alongside the existing painted-edge checks.
+- Page-only previews previously centered the whole page, hiding its heading.
+  They now start at the page top. XYZ previews now center the destination
+  vertically so baseline-anchored text is not clipped; full-viewer XYZ navigation
+  remains unchanged. Actual heading/target visibility regressions failed first.
+- Search links could populate the find box without running the search.
+  Navigation now dispatches PDF.js `find`, preserving explicit link search flags.
+  The regression clicks the original link and requires the selected result to
+  be visible without Enter, with PDF++ on/off. A corrected native-selected-class
+  assertion was separately proved to fail with only the dispatch repair removed.
+- Rectangle arrival now uses the same fading outline as selection arrival.
+  The new regression first failed for the missing flash; final checks require
+  the outline to surround the linked rectangle, paint its border, fade those
+  pixels and remove the element. Both PDF++ configurations pass.
+- Corrected `Scratch/pdf-html-test/02 - PDF previews.md`: its selection links
+  described `HIGHLIGHTED SENTENCE` but used item 2 (another sentence); both now
+  use item 4. Page links promise a page heading, not a selected word. Offset
+  links expect complete `CROP TARGET` context. Notes 01/03 now distinguish
+  search from indexed selections and Reading-view crop inspection from
+  Live Preview keyboard peeking. Obsidian file-API writes were read back:
+  three approved note changes, zero unapproved changes; PDFs unchanged.
+- The user's keyboard-only crop failure is **not reproduced**. Moving down
+  from the preceding paragraph and holding Ctrl works without `<>` with
+  PDF++ on/off; stock caret/exposed-caret/mouse preservation cases also pass.
+  A PDF++ setup selector initially mistook its `pdf-cropped-embed` wrapper
+  for a failure; that was a fixture error, not evidence of the reported bug.
+  Actual failing mode/key sequence and user verification remain pending.
+- Validation: **88 focused commons tests**, typecheck and targeted
+  standard/community lint passed. The final **48/48** disposable run covers
+  the strengthened 38-case selection matrix, six offset cases, three crop
+  gestures and PDF++ copy-output preservation. All **12/12** new reported-case
+  tests pass; the two rectangle cases also pass their added painted-fade checks.
+  The required three preview-preservation specs ran with those 12 cases:
+  **34 passed, one failed** with `Error: Worker was terminated` during ownership
+  transfer. That exact test passed three focused reruns; the intermittent error
+  remains unexplained, not suppressed or claimed fixed.
+- Verified original-checkout `main.js` artifacts (build mtime and fingerprints,
+  then unchanged hashes after final tests): HTML++ SHA-256
+  `96c206b588c4a564a23a480bce4811ea2e8409bf3315cdbf8827ad16201a5cfe`;
+  Steady Links
+  `ea523e5c42851007eb5b3a94666e904f874f303ca3d8e174b1cc3624e709e748`.
+  Tests use synthetic disposable vaults and the hidden-desktop harness, with
+  background throttling disabled and PDF++ 0.40.31 where enabled.
+- Restart Obsidian before the user re-check: separately reloading both consumers
+  can retain the old reference-counted shared navigation service while one
+  consumer stays registered. No vault settings/links or running plugin state
+  were changed. Full commons/consumer gates remain user-gated; no commit, push
+  or tag. All three original checkouts remain on `commons-adoption`.
+
+## Earlier Stage 13 selection repairs
+
+- Earlier tests missed the user's failures: copy-output tests checked navigation,
+  not preview gestures or an arrival flash; the preview assertion required only
+  overlap for one phrase. An older fallback test repeated the implementation's
+  incorrect dense-span indexing. New regressions failed before the repairs for
+  sparse text-item IDs, incomplete multiline geometry, missing editor-hover
+  outlines and missing click flashes.
+- `src/pdf/index.ts` resolves the actual sparse `data-idx` text items instead of
+  DOM-array offsets, and does not substitute partial native `.selected` markup
+  for the complete linked range. `reading-preview.ts` now enhances trusted
+  editor hover for selection links, while excluding synthetic keyboard events.
+- Click navigation now centers and flashes every linked fragment with a filled,
+  black outline fading over 1200 ms; cleanup follows animation completion.
+  PDF++ reused-tab clicks directly update the viewer and can leave Markdown
+  active, bypassing leaf ephemeral state. An adapter in `src/internals.ts`
+  observes that direct navigation; the shared navigation service focuses the
+  destination and flashes it. Reinstalling on active-leaf changes accounts for
+  PDF++ replacing its viewer method after initial loading. Normal tab activation
+  installs the observer but does not itself request a flash.
+- Final `pdf-selection-preview.spec.ts`: **38/38 passed** (six targets, three
+  preview gestures, PDF++ on/off; two click tests exercise all six targets).
+  Assertions require full glyph enclosure and visibility, painted black edges,
+  and painted flash fading/removal. The sentence selection ends before its
+  period; expected glyphs now honor that exact endpoint. Native highlight
+  wrappers' padding and empty text nodes are excluded from expected glyph bounds.
+- Standard/community lint of the four affected runtime files, typecheck and
+  **68 focused unit/guardrail tests passed**. The combined disposable run first
+  had 55 passes and seven assertion failures: six sentence expectations included
+  the unlinked period, and the fallback test expected the wrong dense-indexed
+  phrase. After correcting those test definitions, the complete 38-case matrix
+  passed again and the corrected fallback test passed. The other **23 affected
+  preservation checks** (preview zoom, annotations, unified previews and PDF++
+  copy output) reuse passes from that combined run against unchanged bundles.
+- Verified original-checkout artifacts (mtime after build start and literal
+  fingerprints): Steady Links `main.js` SHA-256
+  `ed0e1f850a82862f58661023d6c1e118a1135bb20e24b3cf71322ae577779704`;
+  HTML++ `main.js` SHA-256
+  `aa8d32f34846023411ff73dda9fe6c92dc370a483e5dc9c245544640377b5af3`.
+  Tests use synthetic vaults, a hidden desktop, disabled background throttling
+  and PDF++ 0.40.31, not the user's running app. Temporary diagnostics were
+  removed. No real-vault reload, commit, push or tag was performed.
+- Next: reload HTML++ and Steady Links and repeat all six cases in
+  `01 - Selection links`, including Ctrl-hover, cursor-plus-Ctrl and actual click
+  arrival. Real-app/mobile verification and the user-gated full commons/consumer
+  checks remain pending; isolated passes do not establish the user's outcome.
+
+## HTML++ and PDF++ integration in progress
+
+- The user reported that the generated Stage 13 test PDFs appeared solid pink.
+  Their text inherited the background fill color, so earlier text-layer and
+  navigation checks did not prove that the text was painted visibly. The HTML++
+  synthetic PDF fixture now restores the graphics state after painting the
+  background; a decoded-pixel regression failed before the fix and passed
+  afterward. The user's synthetic PDFs were replaced with white versions, and
+  notes 01–05 now state the exact target words and purpose of each case. In an
+  isolated Obsidian profile, all six selection destinations resolved, both
+  rectangle crops showed dark content on white, and the actual yellow highlight
+  annotation was painted. The user has not yet verified these corrected files.
+- Preview startup measured with Steady Links and HTML++ in the disposable
+  profile, using the white preview PDF and its page-2 selection link: two fresh
+  runs per PDF++ configuration took 1.4–1.5 s for Ctrl-hold (including the
+  default 400 ms hold) and 0.9–1.1 s for Ctrl-hover. Repeated Ctrl-holds in one
+  profile took 1.3–1.5 s. Readiness required a visible page-2 canvas with
+  painted white pixels and the target outline. These synthetic timings do not
+  establish a regression: no comparable Stage 11 baseline was measured.
+  One rapid-repeat probe timed out with no popover, but the same-link repeat
+  worked with a one-second interval; the cause of the earlier timeout is unknown.
+- Stage 13.1's shared PDF providers, preview enhancer, reading hover,
+  navigation and rectangle-embed services are implemented. The user chose
+  Steady Links' PDF settings while that plugin is enabled; HTML++ supplies the
+  fallback when Steady Links is disabled. Preview ownership is prioritized;
+  setting-independent navigation and embed services are reference-counted.
+  Existing settings remain separate. User verification and the full commons
+  and required consumer gates remain pending.
+- Focused validation: commons typecheck and 63 tests; Steady Links typecheck
+  and 71 tests; HTML++ typecheck and 47 disposable preview, matrix, navigation,
+  crop and copy-output tests passed. Targeted standard and community lint passed
+  in all three. Disposable runs used synthetic data, a hidden desktop and
+  disabled background throttling with Electron 43.8.4; the Obsidian version
+  was not captured. A previous pop-out run produced a PDF.js
+  `injectLinkAnnotations` error; the same case passed twice afterward, without
+  establishing the error's cause.
+- After the synthetic fixture fix, the three required disposable preview specs
+  and the PDF++ copy-output spec passed (24 tests); the pixel regression and
+  synthetic rectangle-crop case passed separately (2 tests).
+- Rebuilt artifacts: Steady Links `main.js` SHA-256
+  `aadcbbf5c66a4f67359f5c5d34e64dda512c7d355d38fa61dd0216dde5880176`;
+  HTML++ `main.js` SHA-256
+  `afcefbcfa1f1bfbdcd149d22d9a946862b85eadb0bef9f399df826d5edac047a`.
+  No real-vault or mobile verification or plugin reload was performed.
 
 - Stage 12 is complete and user-verified. The new
   [`pdf-annotator/PLAN.md`](pdf-annotator/PLAN.md) is keyboard-peek Stage 13;
-  Stage 13.0's inventory, scope decisions and six actual PDF++ copy outputs are
-  recorded. All copied ranges independently resolve to the intended visible
-  `.textLayerNode[data-idx]` text in both paths, but the test does not prove the
-  viewer rendered or navigated to that exact selection. The user chose to keep
-  the Stage 13.0 gate open; see the plan before starting Stage 13.1.
+  Stage 13.0's inventory, decisions, six actual PDF++ copy outputs and
+  constrained-viewport range navigation are recorded. Both disposable paths
+  pass; painted highlight appearance and the user's vault were not tested.
+  Stage 13.1 is in progress.
 - The previous multi-format Stage 13 is now Stage 14. The user decided Stage 13
   precedes HTML++ Phase 16, which remains separately gated for equation/graph
   capture and should be reassessed after Stage 13.

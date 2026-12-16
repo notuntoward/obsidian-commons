@@ -123,7 +123,14 @@ decisions, incomplete work and verification gates.
   honest.
 
 - [x] **DECIDED 2026-12-14:** snapshot-preview console-noise policy: clear console noise without changing the captured file structure (preview-only option b). See `keyboard-peek/CHECKLIST.md` Stage 9.
-- [ ] Complete Stage 13.0's rendered-target gate: six PDF++ copy-output goldens resolve to the intended text in both paths, but actual selection rendering/navigation remains unverified. See [`pdf-annotator/PLAN.md`](pdf-annotator/PLAN.md) before Stage 13.1. Do not run the full inventory check before its gate. The former multi-format Stage 13 is now Stage 14. Stage tracking for Stages 1-12 is in [`keyboard-peek/CHECKLIST.md`](keyboard-peek/CHECKLIST.md).
+- [x] Complete Stage 13.0's rendered-target check: six PDF++ copy-output goldens navigate to their rendered character ranges in both disposable paths. See [`pdf-annotator/PLAN.md`](pdf-annotator/PLAN.md) for limitations before Stage 13.1. The former multi-format Stage 13 is now Stage 14. Stage tracking is in [`keyboard-peek/CHECKLIST.md`](keyboard-peek/CHECKLIST.md).
+- [x] Reproduce selection failures before repairing sparse text-item IDs, complete-range preview outlines, trusted editor hover and click arrival flashes (including PDF++ reused tabs). All 38 strengthened disposable selection cases and 68 focused commons tests pass; preservation evidence is recorded in [`HANDOFF.md`](HANDOFF.md).
+- [x] Reproduce and repair split-token contour seams, clipped page/XYZ previews, search links requiring Enter and missing rectangle arrival flashes. Correct the manual selection-link item IDs; final focused app coverage and the intermittent ownership-transfer worker error are recorded in [`HANDOFF.md`](HANDOFF.md).
+- [x] Repair scrollbar-aware rectangle fitting, class-only HTML highlight colors, PDF annotation arrival flashing and Watchword's unchanged-info readiness handling. Add painted competing-highlight/arrival checks and actual iframe seek/play assertions; see [`HANDOFF.md`](HANDOFF.md).
+- [x] User verified all of notes 03 and 05 on 2026-12-16: rectangle readability/all four outline edges and keyboard embeds, HTML/PDF highlight colors/dimming and flashes, and real Watchword timestamp playback.
+- [x] Record the user's manual repair-batch acceptance ("All tests pass", with notes 03 and 05 explicitly confirmed; note 04's combinations were already accepted). This is user-reported evidence, not an itemized automated re-run of notes 01/02.
+- [x] Run Stage 13.1's authorized validation gate: commons 909 tests and all 12 required consumer checks passed; HTML++ 206 browser tests, Watchword 23 browser tests and the final 26 preview/HTML arrival cases passed. See [`HANDOFF.md`](HANDOFF.md) for reused checks and corrected failures.
+- [ ] Carry real-device mobile verification forward; preserve existing support and do not claim mobile parity from desktop tests.
 
 ## Release gate
 

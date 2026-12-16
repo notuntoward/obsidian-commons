@@ -7,7 +7,7 @@
 import { setIcon } from 'obsidian';
 import { centerScrollRect, type ClientRectLike } from '../geometry';
 import { createOutlineOverlay, type OutlineOverlay } from '../search';
-import { joinedOutlinePath } from '../search/match-geometry';
+import { joinedOutlinePath, mergeLineBoxes } from '../search/match-geometry';
 import { outlineSchemeFor, PREVIEW_OUTLINE_HALO, PREVIEW_OUTLINE_INK, type PreviewOutlineScheme } from './backdrop';
 
 export interface PreviewLine {
@@ -165,7 +165,7 @@ export const PREVIEW_OUTLINE_PAD_Y = 1.5;
 /** One rounded polygon around the whole target, joined line to line like a browser outline. */
 export function previewOutlinePath(lines: readonly PreviewLine[]): string {
     if (!lines.length) return '';
-    const padded = lines.map((line) => ({
+    const padded = mergeLineBoxes(lines).map((line) => ({
         left: line.left - PREVIEW_OUTLINE_PAD_X,
         right: line.right + PREVIEW_OUTLINE_PAD_X,
         top: line.top - PREVIEW_OUTLINE_PAD_Y,

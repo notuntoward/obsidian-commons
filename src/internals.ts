@@ -880,14 +880,63 @@ export function getPdfEmbedDocument(component: unknown): unknown {
     return pdfField(pdfField(child, 'pdfViewer'), 'pdfDocument');
 }
 
-const pdfEmbedComponents = new WeakMap<HTMLElement, unknown>();
+/** Observe direct viewer navigation, which PDF++ uses when reusing a PDF tab. */
+export function patchPdfViewApplySubpath(view: unknown, handler: (subpath: string) => void): (() => void) | null {
+    try {
+        const viewer = pdfField(view, 'viewer');
+        const child = pdfField(viewer, 'child') ?? pdfField(view, 'child');
+        if (!child || typeof child !== 'object') return null;
+        const original = pdfField(child, 'applySubpath');
+        if (typeof original !== 'function') return null;
+        const own = Object.getOwnPropertyDescriptor(child, 'applySubpath');
+        let active = true;
+        const patched = function (this: unknown, ...args: unknown[]): unknown {
+            const result: unknown = Reflect.apply(original, this, args);
+            if (active && typeof args[0] === 'string') {
+                try {
+                    handler(args[0]);
+                } catch (error) {
+                    console.error('commons/pdf: direct subpath handler failed', error);
+                }
+            }
+            return result;
+        };
+        if (!Reflect.set(child, 'applySubpath', patched)) return null;
+        return () => {
+            active = false;
+            try {
+                if (Reflect.get(child, 'applySubpath') !== patched) return;
+                if (own) Object.defineProperty(child, 'applySubpath', own);
+                else Reflect.deleteProperty(child, 'applySubpath');
+            } catch (error) {
+                console.error('commons/pdf: restoring direct subpath handler failed', error);
+            }
+        };
+    } catch (error) {
+        console.error('commons/pdf: installing direct subpath handler failed', error);
+        return null;
+    }
+}
+
+const PDF_EMBED_COMPONENTS_KEY = Symbol.for('notuntoward.commons.pdfEmbedComponents.v1');
+
+function pdfEmbedComponents(doc: Document): WeakMap<HTMLElement, unknown> {
+    let components = Reflect.get(doc, PDF_EMBED_COMPONENTS_KEY) as WeakMap<HTMLElement, unknown> | undefined;
+    if (!components) {
+        components = new WeakMap();
+        if (!Reflect.set(doc, PDF_EMBED_COMPONENTS_KEY, components)) throw new Error('Cannot index PDF embeds');
+    }
+    return components;
+}
 
 /** Remember a PDF embed component created by Obsidian's embed factory. */
 export function rememberPdfEmbedComponent(component: unknown): void {
     try {
         const containerEl = (component as { containerEl?: HTMLElement } | null | undefined)?.containerEl;
         const ownerWindow = containerEl?.ownerDocument.defaultView;
-        if (containerEl && ownerWindow && containerEl instanceof ownerWindow.HTMLElement) pdfEmbedComponents.set(containerEl, component);
+        if (containerEl && ownerWindow && containerEl instanceof ownerWindow.HTMLElement) {
+            pdfEmbedComponents(containerEl.ownerDocument).set(containerEl, component);
+        }
     } catch {
         // Best effort; a component without a container is simply not indexed.
     }
@@ -901,7 +950,7 @@ export function getPdfEmbedComponentFor(root: HTMLElement): unknown {
     try {
         const own = root.matches('.pdf-embed, .internal-embed.pdf-embed') ? root : null;
         const el = own ?? root.querySelector<HTMLElement>('.pdf-embed, .internal-embed.pdf-embed');
-        return el ? pdfEmbedComponents.get(el) : undefined;
+        return el ? pdfEmbedComponents(el.ownerDocument).get(el) : undefined;
     } catch {
         return undefined;
     }

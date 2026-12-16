@@ -32,6 +32,7 @@ export * from './surface';
 export * from './session';
 export * from './header';
 export * from './native-hover';
+export * from './link-providers';
 
 
 export const DEFAULT_KEYBOARD_PEEK_DELAY_MS = 400;

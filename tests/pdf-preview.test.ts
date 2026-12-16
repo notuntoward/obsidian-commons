@@ -203,6 +203,47 @@ describe('PDF preview helpers', () => {
         ]);
     });
 
+    it.each([false, true])('resolves sparse text-item IDs independently of selected markup (PDF++: %s)', (pdfPlus) => {
+        const page = document.createElement('div');
+        const layer = document.createElement('div');
+        layer.className = 'textLayer';
+        page.appendChild(layer);
+        const spans = ['HEADER', 'office', 'MULTILINE FIRST', 'MULTILINE LAST'].map((text, index) => {
+            const span = document.createElement('span');
+            span.className = 'textLayerNode';
+            span.dataset.idx = String([0, 10, 14, 15][index]);
+            span.textContent = text;
+            layer.appendChild(span);
+            return span;
+        });
+        const partial = document.createElement('span');
+        partial.className = 'selected';
+        partial.textContent = 'MULTILINE FIRST';
+        spans[2].replaceChildren(partial);
+        partial.getBoundingClientRect = () => new DOMRect(10, 50, 100, 15);
+        const range = document.createRange();
+        Object.defineProperty(range, 'getClientRects', { value: () => [new DOMRect(10, 50, 100, 15), new DOMRect(10, 75, 100, 15)] });
+        const createRange = vi.spyOn(document, 'createRange').mockReturnValue(range);
+        if (pdfPlus) (window as unknown as { pdfPlus: unknown }).pdfPlus = { lib: {} };
+        const handle = {
+            pdfViewer: { currentPageNumber: 1, getPageView: () => ({ div: page, textLayer: { div: layer, textDivs: spans } }) },
+            scrollContainer: page,
+        } as unknown as PdfViewerHandle;
+        try {
+            const target = findPdfPreviewTarget(handle, '#page=1&selection=14,0,15,14');
+            expect(target?.spans).toEqual(spans.slice(2));
+            expect(range.startContainer).toBe(partial.firstChild);
+            expect(range.endContainer).toBe(spans[3].firstChild);
+            expect(range.endOffset).toBe(14);
+            expect(target?.fragments).toHaveLength(2);
+            const word = findPdfPreviewTarget(handle, '#page=1&selection=10,0,10,6');
+            expect(word?.spans).toEqual([spans[1]]);
+            expect(range.startContainer).toBe(spans[1].firstChild);
+        } finally {
+            createRange.mockRestore();
+        }
+    });
+
     it('uses the selected character range instead of a stale selected span', () => {
         const page = document.createElement('div');
         const layer = document.createElement('div');
@@ -278,6 +319,29 @@ describe('PDF rectangle targets', () => {
         const handle = rectHandle({ width: 300, height: 450, convertToViewportRectangle: () => [120, 300, 480, 620] });
         const target = findPdfPreviewTarget(handle, '#page=2&rect=60,180,540,420');
         expect(target?.fragments.map(({ left, top, width, height }) => [left, top, width, height])).toEqual([[340, 650, 720, 640]]);
+    });
+
+    it('measures text inside a rectangle for readable zoom without including outside text', () => {
+        const handle = rectHandle({ width: 600, height: 900, convertToViewportRectangle: () => [120, 300, 480, 620] });
+        const layer = document.createElement('div');
+        layer.className = 'textLayer';
+        const inside = document.createElement('span');
+        inside.style.fontSize = '18px';
+        inside.getBoundingClientRect = () => new DOMRect(240, 400, 100, 18);
+        const outside = document.createElement('span');
+        outside.style.fontSize = '48px';
+        outside.getBoundingClientRect = () => new DOMRect(240, 100, 100, 48);
+        layer.append(inside, outside);
+        handle.scrollContainer.append(layer);
+        document.body.append(handle.scrollContainer);
+        try {
+            const target = findPdfPreviewTarget(handle, '#page=2&rect=60,180,540,420');
+            expect(target?.spans).toEqual([inside]);
+            expect(target?.fontPx).toBe(18);
+            expect(target?.fragments).toHaveLength(1);
+        } finally {
+            handle.scrollContainer.remove();
+        }
     });
 
     it('falls back to a page preview when the rectangle cannot be mapped', () => {

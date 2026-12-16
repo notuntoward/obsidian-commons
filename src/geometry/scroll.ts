@@ -57,9 +57,17 @@ export function centerScrollRect(
     // A document scrolling element reports the whole document as its bounding
     // rect; its visible viewport is the window, not the document box.
     const isDocumentScroller = !!doc && (scroller === doc.scrollingElement || scroller === doc.documentElement || scroller === doc.body);
+    const bounds = scroller.getBoundingClientRect();
     const viewport = isDocumentScroller && win
         ? { left: 0, top: 0, right: win.innerWidth, bottom: win.innerHeight, width: win.innerWidth, height: win.innerHeight }
-        : scroller.getBoundingClientRect();
+        : {
+            left: bounds.left + scroller.clientLeft,
+            top: bounds.top + scroller.clientTop,
+            right: bounds.left + scroller.clientLeft + scroller.clientWidth,
+            bottom: bounds.top + scroller.clientTop + scroller.clientHeight,
+            width: scroller.clientWidth,
+            height: scroller.clientHeight,
+        };
     const { dx, dy } = centerScrollDelta(target, viewport, options);
     if (typeof scroller.scrollBy === 'function') {
         scroller.scrollBy({ left: dx, top: dy, behavior: 'instant' });

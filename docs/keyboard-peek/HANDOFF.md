@@ -1,6 +1,60 @@
 # Keyboard Peek-Then-Pin Handoff
 
-## 2026-12-15 — Stage 13.0 rendered-target gate remains open
+## 2026-12-16 — Stage 13.1 desktop checkpoint validated; Stage 13.2 next
+
+- The user accepted the manual repair batch, explicitly including all of notes
+  03 and 05; note 04's ownership/settings combinations were already accepted.
+  Rectangle fitting, highlight colors/dimming and flashes, keyboard embeds and
+  real Watchword timestamp playback are no longer waiting on that re-check.
+- Full gate: commons 909 tests; all 12 impact-required consumer checks pass.
+  HTML++ has 301 unit tests and 206 browser tests, Steady Links 1,322 units,
+  and Watchword 761 units and 23 browser tests. The final affected disposable
+  preview/HTML arrival run passes 26 cases. Broader app results and remaining
+  intermittent PDF.js errors are in the root handoff; do not erase them.
+- The gate caught stale workspace mocks/old navigation expectations and a
+  normal-reader color regression from preview CSS. Fixed the fixtures without
+  changing runtime behavior, and restricted canonical stylesheet insertion to
+  snapshot previews; existing full-reader saved-color tests remain unchanged
+  and pass. All consumer units were rechecked after the shared mock change.
+- All original checkouts remain on `commons-adoption`. Only commons, HTML++,
+  Steady Links and Watchword have task changes. No tags, release dependency
+  flips, manifest/settings migrations or vault relinking are involved.
+- Real-device mobile verification is still open; support is not dropped and
+  full mobile parity is not claimed. The next ready desktop task is Stage
+  13.2, not Stage 14 or direct PDF writing. Use [`NEXT-SESSION.md`](NEXT-SESSION.md)
+  as the fresh-session prompt.
+
+## Stage 13.1 — Initial shared ownership checkpoint (historical)
+
+- Steady Links' Markdown and PDF keyboard targets now use distinct providers
+  from commons; HTML++ registers a PDF fallback. Shared preview ownership gives
+  Steady Links precedence while enabled, including when its PDF keyboard or
+  readable-preview setting is disabled; HTML++ controls the fallback otherwise.
+  Shared navigation and rectangle embeds remain installed until their last
+  consumer unloads, preserving existing crops during owner changes.
+- Commons typecheck and 63 focused tests passed; Steady Links typecheck and
+  71 focused tests passed; HTML++ typecheck and 47 disposable tests passed.
+  The disposable runs used synthetic data, a hidden desktop and disabled
+  background throttling; Electron was 43.8.4 and the Obsidian version was not
+  captured. One earlier pop-out run hit a PDF.js `injectLinkAnnotations` error;
+  two subsequent runs passed, and the cause remains unknown.
+- Steady Links and HTML++ production bundles were rebuilt in their original
+  checkouts; their hashes are recorded in `../HANDOFF.md`. These do not establish
+  a result in the user's vault or on mobile. Full commons and consumer gates
+  await user verification; no reload, commit or push was performed.
+
+## 2026-12-15 — Stage 13.0 rendered-target navigation verified
+
+- In HTML++'s disposable test, a page-only control leaves all six targets
+  outside a constrained viewport; each PDF++-copied link then brings its
+  character-range fragments into view in both PDF++ with Steady Links and stock
+  Obsidian with both disabled. The competing repeated phrase stays offscreen.
+- `npm run test:obsidian -- pdf-plus-copy-golden` passed (1 test, six cases in
+  both paths); HTML++ `npm run typecheck` passed. This does not verify painted
+  highlight appearance or the user's vault. Stage 13.1 had not started at this
+  historical checkpoint.
+
+## 2026-12-15 — Stage 13.0 rendered-target gate remains open (historical)
 
 - Six real PDF++ copy outputs resolve to the intended visible text-layer nodes
   in combined and stock disposable paths. The test does not establish that the

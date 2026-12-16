@@ -3,6 +3,7 @@ import { getNativePdfView, hasNativePdfViewer } from '../internals';
 export interface PdfEventBus {
     on?: (name: string, handler: (event: unknown) => void) => void;
     off?: (name: string, handler: (event: unknown) => void) => void;
+    dispatch?: (name: string, event: Record<string, unknown>) => void;
 }
 
 export interface ResolvedPdfView {

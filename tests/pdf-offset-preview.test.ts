@@ -1,9 +1,36 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { rememberPdfEmbedComponent } from '../src/internals';
-import { createPdfPreviewController } from '../src/pdf';
+import { createPdfPreviewController, createPdfPreviewEnhancer } from '../src/pdf';
 
 afterEach(() => {
     vi.useRealTimers();
+});
+
+it('cleans up a pending shared PDF preview when its owner closes', async () => {
+    vi.useFakeTimers();
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    try {
+        const win = root.ownerDocument.defaultView;
+        if (!win) throw new Error('Expected the preview owner window');
+        const enhancer = createPdfPreviewEnhancer({
+            path: 'example.pdf',
+            subpath: '#page=2',
+            sourceEl: root,
+            win,
+            autoReadable: () => true,
+        });
+        enhancer.enhance(root);
+        expect(root.classList.contains('commons-pdf-preview-pending')).toBe(true);
+        expect(vi.getTimerCount()).toBe(1);
+        enhancer.destroy();
+        expect(vi.getTimerCount()).toBe(0);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(root.classList.contains('commons-pdf-preview-pending')).toBe(false);
+        expect(root.querySelector('.commons-preview-path')).toBeNull();
+    } finally {
+        root.remove();
+    }
 });
 
 it('waits for delayed selection geometry before settling the preview', async () => {
@@ -92,14 +119,14 @@ it('centers the mapped XYZ offset in a native PDF preview on start, zoom, and re
         await started;
         expect(root.classList.contains('commons-pdf-preview-pending')).toBe(false);
         expect(root.classList.contains('commons-pdf-preview-enhanced')).toBe(true);
-        expect([scroller.scrollLeft, scroller.scrollTop]).toEqual([500, 700]);
+        expect([scroller.scrollLeft, scroller.scrollTop]).toEqual([500, 550]);
         expect(controller!.zoom('in')).toEqual({ percent: 115 });
         expect(scroller.scrollLeft).toBeCloseTo(560);
-        expect(scroller.scrollTop).toBeCloseTo(790);
+        expect(scroller.scrollTop).toBeCloseTo(640);
         await vi.advanceTimersByTimeAsync(120);
         expect(controller!.zoom('reset')).toEqual({ percent: 100 });
         expect(scroller.scrollLeft).toBeCloseTo(500);
-        expect(scroller.scrollTop).toBeCloseTo(700);
+        expect(scroller.scrollTop).toBeCloseTo(550);
         await vi.advanceTimersByTimeAsync(120);
     } finally {
         controller?.destroy();

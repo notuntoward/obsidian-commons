@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin: Multi-Plugin Plan
 
-Status: Stages 1-12 are complete, including the user's Stage 12 verification; see `HANDOFF.md` for evidence. Stage 13 is the planned HTML++/PDF++ annotation integration; start with its scoping gate in [`../pdf-annotator/PLAN.md`](../pdf-annotator/PLAN.md). Release items remain open.
+Status: Stages 1-12 are complete, including the user's Stage 12 verification; see `HANDOFF.md` for evidence. Stage 13 is the HTML++/PDF++ annotation integration; Stage 13.0 and Stage 13.1's desktop checkpoint are validated, and Stage 13.2 is next. Real-device mobile verification and release items remain open. See [`../pdf-annotator/PLAN.md`](../pdf-annotator/PLAN.md).
 
 This initiative is separate from the main commons-adoption phases. It adds a reusable keyboard peek/pin/scroll service to commons, with independent providers in HTML++, Steady Links, and Watchword. For Stage 13, checkpoints follow the continuity rule in the integration plan: do not stop merely because a stage ends; continue authorized work unless a user action, explicit gate or other blocker requires a pause.
 
@@ -324,9 +324,9 @@ Make every PDF++-formatted PDF link usable in stock Obsidian: opening the link n
 
 **End-of-stage user step:** with PDF++ disabled or uninstalled, try `page`, `selection`, `annotation`, `rect` and `offset` links from a real note (source mode and reading view) and from the keyboard peek, including one pop-out window; report any format that does not land on its target.
 
-## Stage 13 — HTML and PDF annotation integration (not started)
+## Stage 13 — HTML and PDF annotation integration (in progress)
 
-The [staged integration plan](../pdf-annotator/PLAN.md) covers the user's requested HTML++/PDF++ merge, including preview ownership, backlink annotations, shared UI and a separately gated direct-PDF-writing evaluation. Stage 13.0 inventories parity and records user decisions before gated implementation. Preserve the existing Stage 12 results throughout.
+The [staged integration plan](../pdf-annotator/PLAN.md) covers the user's requested HTML++/PDF++ merge, including preview ownership, backlink annotations, shared UI and a separately gated direct-PDF-writing evaluation. Stage 13.0 inventoried parity, recorded user decisions and verified rendered-target navigation in disposable tests. Preserve the existing Stage 12 results throughout.
 
 ## Stage 14 — Multi-format annotation providers and upstream sync (not started)
 

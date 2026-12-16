@@ -43,6 +43,16 @@ describe('computePreviewScale', () => {
 });
 
 describe('createPreviewFocus', () => {
+    it('merges adjacent PDF tokens on the same baseline before tracing the boundary', () => {
+        const split = [
+            previewLineOf({ left: 20, top: 30, right: 68, bottom: 46 }),
+            previewLineOf({ left: 68, top: 32, right: 110, bottom: 46 }),
+        ];
+        expect(previewOutlinePath(split)).toBe(previewOutlinePath([
+            previewLineOf({ left: 20, top: 30, right: 110, bottom: 46 }),
+        ]));
+    });
+
     it('draws the outline in the overlay-local space anchored at the target origin', () => {
         const host = document.createElement('div');
         document.body.appendChild(host);

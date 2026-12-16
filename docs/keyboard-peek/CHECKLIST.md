@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin Checklist
 
-Plan status: Stages 1-10 complete (Stage 10 confirmed by the user 2026-12-15). Stage 11 is next: unified HTML-style PDF previews. The user says the existing PDF++ PDF-to-Markdown preview need not be preserved, but no default switch is authorized yet. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
+Plan status: Stages 1-12 and Stage 13.0 are complete; Stage 13.1's desktop checkpoint is validated. Stage 13.2 is next: native PDF selection links and copy workflow. Real-device mobile verification remains open; no support change is authorized. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
 
 ## Planning
 
@@ -122,7 +122,10 @@ Complete 2026-12-16; user verified the final fixes. Evidence: newest `HANDOFF.md
 
 ## Stage 13 — HTML and PDF annotation integration
 
-- [ ] Stage 13.0 scope, decisions and six PDF++ copy goldens are recorded; actual rendered-target verification remains open. See [`../pdf-annotator/PLAN.md`](../pdf-annotator/PLAN.md) before Stage 13.1.
+- [x] Stage 13.0 scope, decisions, six PDF++ copy goldens and disposable rendered-target navigation are recorded. See [`../pdf-annotator/PLAN.md`](../pdf-annotator/PLAN.md) for limitations before Stage 13.1.
+- [x] Validate Stage 13.1's desktop shared PDF ownership and settings precedence: user acceptance, commons full gate, all 12 required consumers and browser/app preservation checks passed on 2026-12-16.
+- [ ] Complete real-device mobile verification before claiming mobile parity; preserve existing mobile behavior meanwhile.
+- [ ] Implement Stage 13.2's PDF++-compatible selection-to-link/copy workflow, starting with the simplest native selection and adding the six golden edge cases incrementally.
 
 ## Stage 14 — Multi-format annotation providers and upstream sync
 
