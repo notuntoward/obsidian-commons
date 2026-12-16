@@ -8,9 +8,22 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
-## Stage 12 manual-test candidate (2026-12-15)
+## HTML++ and PDF++ integration planned
 
-- Stock PDF++-style previews have focused fixes and a rebuilt Steady Links artifact; the user must verify them manually before the full inventory check. See `keyboard-peek/HANDOFF.md` and `keyboard-peek/NEXT-SESSION.md` for exact evidence, limitations and artifact identity.
+- Stage 12 is complete and user-verified. The new
+  [`pdf-annotator/PLAN.md`](pdf-annotator/PLAN.md) is keyboard-peek Stage 13;
+  Stage 13.0's inventory, scope decisions and six actual PDF++ copy outputs are
+  recorded. All copied ranges independently resolve to the intended visible
+  `.textLayerNode[data-idx]` text in both paths, but the test does not prove the
+  viewer rendered or navigated to that exact selection. The user chose to keep
+  the Stage 13.0 gate open; see the plan before starting Stage 13.1.
+- The previous multi-format Stage 13 is now Stage 14. The user decided Stage 13
+  precedes HTML++ Phase 16, which remains separately gated for equation/graph
+  capture and should be reassessed after Stage 13.
+
+## Stage 12 manual-test candidate (2026-12-15; historical)
+
+- This earlier candidate was superseded by the completed, user-verified Stage 12. See `keyboard-peek/HANDOFF.md` for its final evidence and artifact identity.
 
 ## Stage 11 prototype and Stage 12 planned (2026-12-15)
 

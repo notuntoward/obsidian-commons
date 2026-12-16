@@ -120,6 +120,10 @@ Complete 2026-12-16; user verified the final fixes. Evidence: newest `HANDOFF.md
 - [x] Layer separation: standard PDF reading imports nothing PDF++-specific; PDF++ link-format parsing sits in one module with a `PDF_PLUS_COMPAT_VERSION` constant. File location follows the pending resolver-location decision.
 - [x] Golden fixtures: real PDF++ link strings (`selection`, `rect`, `annotation` with `42R`, `color`) plus malformed, unknown-key and `search=` inputs as unit fixtures.
 
-## Stage 13 — Multi-format annotation providers and upstream sync
+## Stage 13 — HTML and PDF annotation integration
 
-- [ ] Not started. Deferred items and the user-gated start are in `PLAN.md` "Stage 13". Suggestions not adopted are listed at the end of that section.
+- [ ] Stage 13.0 scope, decisions and six PDF++ copy goldens are recorded; actual rendered-target verification remains open. See [`../pdf-annotator/PLAN.md`](../pdf-annotator/PLAN.md) before Stage 13.1.
+
+## Stage 14 — Multi-format annotation providers and upstream sync
+
+- [ ] Former Stage 13, deferred until Stage 13 is evaluated. Reassess overlap and scope with the user; see `PLAN.md` "Stage 14".

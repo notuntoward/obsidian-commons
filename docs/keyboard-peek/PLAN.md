@@ -1,8 +1,8 @@
 # Keyboard Peek-Then-Pin: Multi-Plugin Plan
 
-Status: Stages 1-9 are complete in code and disposable-profile verification (Stage 9 on 2026-12-14, including the snapshot-noise decision and the PDF++ matrix). Stage 10 is complete (user confirmed 2026-12-15) after the PDF and HTML preview regression fixes recorded in `HANDOFF.md`. Release items remain open. Stage 11 (a unified HTML-style PDF preview) is next; start from `NEXT-SESSION.md`.
+Status: Stages 1-12 are complete, including the user's Stage 12 verification; see `HANDOFF.md` for evidence. Stage 13 is the planned HTML++/PDF++ annotation integration; start with its scoping gate in [`../pdf-annotator/PLAN.md`](../pdf-annotator/PLAN.md). Release items remain open.
 
-This initiative is separate from the main commons-adoption phases. It adds a reusable keyboard peek/pin/scroll service to commons, with independent providers in HTML++, Steady Links, and Watchword. One stage is completed per session.
+This initiative is separate from the main commons-adoption phases. It adds a reusable keyboard peek/pin/scroll service to commons, with independent providers in HTML++, Steady Links, and Watchword. For Stage 13, checkpoints follow the continuity rule in the integration plan: do not stop merely because a stage ends; continue authorized work unless a user action, explicit gate or other blocker requires a pause.
 
 ## Goal and standalone behavior
 
@@ -10,7 +10,7 @@ This initiative is separate from the main commons-adoption phases. It adds a reu
 - Steady Links alone provides keyboard previews for standard Markdown links. HTML++ may keep a lower-priority Markdown fallback so its current standalone behavior is preserved.
 - Watchword alone provides keyboard previews for its timestamp links.
 - Each consumer bundles commons; no consumer imports another consumer. Commons is not itself a runtime plugin, so an installed consumer must register each provider.
-- PDF/PDF++ support is not assumed. Stage 6 gathers runtime evidence; Stage 7 implements only the modes demonstrated to produce a usable preview surface.
+- PDF/PDF++ support was evidence-gated in Stages 6-7 and extended through Stage 12. Stage 13 must preserve those verified modes.
 
 ## Shared interaction contract
 
@@ -41,7 +41,7 @@ At each stage end, update this folder's checklist, handoff, and exact next-sessi
 
 Preview changes additionally run the disposable `obsidian-html-plus-plus` preview specs as part of the stage exit criteria; see [`../testing.md`](../testing.md), "Required disposable runs for preview changes".
 
-**End-of-stage user step.** Every stage's final report ends with one of three items, and the item is recorded in that stage's `CHECKLIST.md` under a `USER` line:
+**End-of-stage user step.** The following historical rule describes the completed keyboard-peek stages. For Stage 13, use the integration plan's checkpoint and continuity rules instead; do not invent user actions or stop at a checkpoint without a genuine gate. When a stage's final report is needed, record one of these items in that stage's tracking:
 
 1. **Decision:** a choice only the user can make, with the options, the recommended default, and what happens if the user says nothing. The next stage proceeds with the default.
 2. **Suggested test:** a manual check on the user's own setup (keymap, notes, PDF++ settings, or library), with exact steps and what to report back. Use it only where the check needs data or settings the AI should not or cannot access.
@@ -324,18 +324,22 @@ Make every PDF++-formatted PDF link usable in stock Obsidian: opening the link n
 
 **End-of-stage user step:** with PDF++ disabled or uninstalled, try `page`, `selection`, `annotation`, `rect` and `offset` links from a real note (source mode and reading view) and from the keyboard peek, including one pop-out window; report any format that does not land on its target.
 
-## Stage 13 — Multi-format annotation providers and upstream sync (not started)
+## Stage 13 — HTML and PDF annotation integration (not started)
 
-Deferred from the 2026-12-15 external review because each item is a new subsystem, a new cross-repository extraction or new infrastructure, not a change needed to make Stage 12 links land. Start only after Stage 12 is complete and the user chooses to continue. Open the stage with a user-gated scoping discussion, as Stage 12 did.
+The [staged integration plan](../pdf-annotator/PLAN.md) covers the user's requested HTML++/PDF++ merge, including preview ownership, backlink annotations, shared UI and a separately gated direct-PDF-writing evaluation. Stage 13.0 inventories parity and records user decisions before gated implementation. Preserve the existing Stage 12 results throughout.
 
-- *Annotation provider interface:* a normalized annotation model (`id`, `format`, `page`, target, `color`, `source`) and an `AnnotationProvider` contract. Extract it only when a second annotation format is actually being added, so the abstraction is shaped by two real formats rather than one.
-- *Second format, chosen by the user:* candidates named in the review are Zotero, XFDF, Hypothes.is and a sidecar JSON. Pick at most one for this stage.
-- *Backlink index:* scan `metadataCache.resolvedLinks` to find notes that link to a PDF and parse their subpaths. This is a PDF-to-note feature, which Stage 12 excludes.
+## Stage 14 — Multi-format annotation providers and upstream sync (not started)
+
+This was formerly Stage 13. It remains deferred until Stage 13 is evaluated; reassess its scope against what that stage actually delivers. The earlier external-review ideas below are candidates, not an instruction to duplicate work from Stage 13. Begin with a user-gated scoping discussion before adding another format or infrastructure.
+
+- *Annotation provider interface:* a normalized annotation model (`id`, `format`, `page`, target, `color`, `source`) and an `AnnotationProvider` contract. Reassess after Stage 13; extract only where multiple real formats need a shared contract.
+- *Additional format, chosen by the user:* candidates named in the review are Zotero, XFDF, Hypothes.is and a sidecar JSON. Pick at most one for this stage.
+- *Backlink index:* Stage 13 now owns PDF-to-note backlink discovery. Reuse its resulting implementation rather than building a second index.
 - *Watch for changes:* an optional `watch` hook so annotations refresh when the source changes.
-- *Shared highlight layer:* move the highlight and outline overlay from `obsidian-incremental-search/src/pdf` into commons, after reading those files and confirming they are reusable. Cross-repository extraction needs its own impact check.
+- *Shared highlight layer:* reassess reusable geometry after Stage 13. Incremental Search's PDF highlighting is tied to native find; do not move its search controller or cleanup module as though either were a general annotation layer.
 - *Text-anchor target:* a `text-anchor` target kind shared with `obsidian-html-plus-plus`, added only when a format needs it.
 - *Upstream watch:* a scheduled GitHub Action that checks `ryotaushio/obsidian-pdf-plus` format files and opens an issue on change. It adds CI to a repository, so it needs the user's approval, and it should come after the PDF++ adapter exists to be checked against.
-- *Standalone reader plugin:* whether the multi-format work lives in a new plugin or in Steady Links is a user decision at Stage 13 start. Either way, shared code stays in commons, not copied into a new plugin.
+- *Standalone reader plugin:* decide the owner of any further format at Stage 14 scoping, taking the Stage 13 combined plugin into account. Shared code stays in commons when it has multiple real consumers.
 
 **Suggestions considered and not adopted** (recorded so they are not re-proposed without new evidence):
 

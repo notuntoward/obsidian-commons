@@ -31,6 +31,7 @@ developers' work are out of scope.
 | D13 | Bot-PR and Obsidian community-rule maintenance is a manual, dry-run-safe inventory operation composed from independent `bot-prs`, `community-review` and `maintain` commands | GitHub detection is free and deterministic; local LLM repair is invoked only for selected failures, with no hosted-agent cost or recursive CI |
 | D14 | Saver's YouTube links/captions, stored-transcript format and literature-note finder move to `commons/youtube` and `commons/litnote` before Saver splits into Dialog Saver, Zotero Literature Notes and Watchword | the future plugins read and write the same notes; one copy keeps formats and hashes identical. Only code used by at least two of them, with no plugin settings or UI state, moves |
 | D15 | Shared keyboard peek/pin/scroll mechanics are a separate multi-consumer initiative in `docs/keyboard-peek/`; commons owns provider arbitration and generic sessions, while consumers own target detection and rendering | HTML++, Steady Links, and Watchword can use the same bundled service without cross-plugin imports; PDF/PDF++ support is gated on observed behavior |
+| D16 | Plan HTML++/PDF++ integration as keyboard-peek Stage 13 in `docs/pdf-annotator/`; retain the prior multi-format work as Stage 14 | coordinate preview ownership, annotation compatibility and independent HTML++ Phase 16 gates without assuming an engine or feature exclusions |
 
 ## How a work session goes (any AI, any IDE)
 
@@ -161,6 +162,8 @@ the log, update `CHECKLIST.md`, `AGENTS.md`, and the global rule if affected, an
 tell the user. Never leave the docs describing a workflow nobody follows.
 
 ## Decision log
+
+- HTML++/PDF++ integration is inserted after completed keyboard-peek Stage 12. The previous Stage 13 becomes Stage 14; the integration plan records checkpoints, open decisions and the unchanged HTML++ Phase 16 gate (D16).
 
 - 2026-11-22: Split Watchword (video/transcript UI) from Saver using the plugin template, with a private repository and `main` baseline plus `commons-adoption`. Preserve serialized panes and note formats, import preferences explicitly, and use public workspace events for cross-bundle transcript overwrite approvals and note-open folding. Shared-format tests now live with commons.
 

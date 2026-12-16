@@ -1,8 +1,8 @@
-# Next Session: Stage 13 — Multi-format annotation providers (not started)
+# Next Session: Stage 13.0 — HTML and PDF annotation integration
 
-Stage 12 is complete (2026-12-16). Stock Obsidian follows page, selection, annotation, rect and offset PDF links from source clicks, reading-view clicks, keyboard peeks and pop-outs, with search-only links falling back to page 1; PDF++-installed behavior is preserved. The user verified the final fixes. See the newest entries in `HANDOFF.md`, `PLAN.md` (Stage 12 decisions) and `CHECKLIST.md`.
+Stage 12 is complete (2026-12-16). Stage 13.0's scope, decisions and six real PDF++ UI-generated copy-output goldens are recorded in [`../pdf-annotator/PLAN.md`](../pdf-annotator/PLAN.md). The user chose to keep its rendered-target gate open.
 
-Stage 13 is deferred and needs its own user-gated scoping discussion before any edit or probe, as Stage 12 did. Read `PLAN.md` (Stage 13) first; read `../testing.md` before touching preview code. The stage covers a normalized annotation provider model, one additional annotation format, and possibly upstream format watching; pick at most one format with the user.
+Next: verify actual rendered selection targets in both disposable viewer paths, using constrained geometry that distinguishes correct navigation from an already-visible target. The goldens' parsed indices resolve to the intended text, but that is not proof of actual viewer navigation. Read `../testing.md` before changing preview code. The former multi-format Stage 13 is now deferred as Stage 14; reassess overlap only after Stage 13.
 
 ## State at handoff (2026-12-15)
 

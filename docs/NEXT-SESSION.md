@@ -1,6 +1,9 @@
 # Start a commons-suite session
 
 For the keyboard peek initiative, use [`keyboard-peek/NEXT-SESSION.md`](keyboard-peek/NEXT-SESSION.md) as the stage-specific start prompt.
+For HTML++/PDF++ annotation integration, start at
+[`pdf-annotator/PLAN.md`](pdf-annotator/PLAN.md) Stage 13.0. Its rendered-target
+gate remains open; prepare Stage 13.1 but do not bypass that gate.
 
 Start in the original `obsidian-commons` checkout and read:
 

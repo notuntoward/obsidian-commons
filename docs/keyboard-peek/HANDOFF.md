@@ -1,5 +1,20 @@
 # Keyboard Peek-Then-Pin Handoff
 
+## 2026-12-15 — Stage 13.0 rendered-target gate remains open
+
+- Six real PDF++ copy outputs resolve to the intended visible text-layer nodes
+  in combined and stock disposable paths. The test does not establish that the
+  viewer actually rendered or scrolled to the precise selection; the user chose
+  to keep this gate open. See `../pdf-annotator/PLAN.md` for evidence and next
+  steps. Stage 13.1 has not started.
+
+## 2026-12-15 — Stage 13.0 scope decided; golden outputs pending
+
+- Reviewed PDF++ 0.40.31 at tag commit `6a3218b9c506076b405438489e614bc9e22b833b`, its README, settings, link-copy and palette source, plus release/source evidence for 0.40.30 and 0.39.26. The older 0.39.26 link-copy source uses a different text-layer index base from 0.40.30/0.40.31.
+- The user selected the initial required scope (link following, Markdown backlink highlights, selection-to-link/copy, colors and rectangle links); search is separate investigation. Markdown-backed annotations are first, direct PDF writes remain separately gated, PDF++ coexists per feature, Steady Links and mobile behavior are preserved through equivalence tests, settings and IDs/names stay unchanged, and Stage 13 precedes HTML++ Phase 16.
+- Recorded the decisions and proposed matrix in `../pdf-annotator/PLAN.md`. Current Stage 12 link strings are parser fixtures; disposable app specs exercise PDF++ previews/navigation, not PDF++-generated selection-copy output. Real UI-generated PDF++ goldens for the specified text-layer edge cases remain unverified; Stage 13.1 is still gated on that evidence.
+- This checkpoint changed documentation only in obsidian-commons. The inspected Steady Links checkout was clean; HTML++ had pre-existing local edits in `docs/HANDOFF.md` and `docs/RECOVERY_PLAN.md`, which were left untouched. No tests or builds were run.
+
 ## 2026-12-16 — Stage 12 complete
 
 - Final user-reported issues reproduced and fixed: PDF++-installed selection previews lost readable zoom because PDF++ text layers lack `textDivs` and their selection indices can address different items. Stock spans stay index-authoritative; PDF++ uses its `.selected` spans (locked by unit tests for both shapes).
