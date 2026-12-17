@@ -82,6 +82,13 @@ decisions, incomplete work and verification gates.
 
 ## Remaining library work
 
+- [ ] Resolve remaining Stage 13.3 evidence gaps: the desktop checkpoint and
+  latest paint were accepted and the affected full gates passed. Disposable
+  tests cover reopening, reload, zoom/rotation, overlap, simultaneous views and
+  stock selection interaction. Virtualization, mobile parity and selection
+  coexistence with PDF++ remain unverified; note creation and sidebar work were
+  deferred to Stage 13.4.
+
 - [x] Accept numeric SingleFile highlight IDs as well as existing eight-character IDs in HTML++ annotation subpaths.
 - [x] Add Obsidian mock coverage for `MenuItem.setDisabled()` and `setWarning()` used by HTML++ menus.
 - [x] Add owner-window `writeClipboardItemsIn` for image clipboard writes, preserving the existing text clipboard API and permission-error propagation.

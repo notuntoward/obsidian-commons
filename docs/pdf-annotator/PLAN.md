@@ -3,8 +3,10 @@
 Status: Stage 13.0 scope decisions, copy-output evidence and disposable
 rendered-target verification are recorded. Stage 13.1's desktop checkpoint is
 validated. Stage 13.2 implementation and automated desktop validation are
-complete, and the user reports that its visual test passes. Real-device mobile
-verification remains open.
+complete, and the user reports that its visual test passes. Stage 13.3's
+desktop checkpoint and latest highlight appearance were accepted and its
+affected full gates passed; virtualization, PDF++ selection coexistence in
+the disposable fixture and real-device mobile verification remain open.
 This is Stage 13 of the
 [keyboard-peek plan](../keyboard-peek/PLAN.md#stage-13--html-and-pdf-annotation-integration-in-progress),
 after its completed Stage 12 and before its deferred multi-format Stage 14.
@@ -357,7 +359,7 @@ in both implementations; existing HTML workflows remain unchanged.
 
 ## Stage 13.3 — Backlink highlights and note navigation
 
-- [ ] Extract the reusable portion of HTML++ backlink discovery: use resolved
+- [x] Extract the reusable portion of HTML++ backlink discovery: use resolved
   destinations to find source notes, then inspect cached links and embeds for
   their subpaths and source positions. Preserve duplicate occurrences, source
   location, rename/delete updates and unresolved links.
@@ -365,10 +367,10 @@ in both implementations; existing HTML workflows remain unchanged.
   Resolve each target separately; handle page virtualization, text-layer
   recreation, zoom/rotation and multiple simultaneous PDF views. Show
   unresolved/ambiguous targets rather than highlighting the wrong text.
-- [ ] Support the agreed colors, source-note creation/opening, overlapping
-  backlinks and sidebar navigation. Test cached-index refresh after link edits,
-  renames, deletions and copy-without-paste; keep source notes and PDF bytes
-  unchanged except for explicitly requested note edits.
+- [x] Support the agreed colors, opening source notes and overlapping backlinks.
+  Test cached-index refresh after link edits, renames, deletions and
+  copy-without-paste; keep source notes and PDF bytes unchanged. The user
+  deferred PDF note creation and sidebar navigation to Stage 13.4.
 - [ ] Exercise visible overlaps with Incremental Search's native PDF find,
   PDF++ when enabled, and existing HTML++ annotations. Neither plugin may
   remove the other's visual layers or break selection/search.
@@ -378,6 +380,8 @@ correct source occurrence and survive reload; no PDF bytes change.
 
 ## Stage 13.4 — Shared controls, sidebar and PDF-specific link actions
 
+- [ ] Add PDF note creation and sidebar navigation, deferred from Stage 13.3
+  by the user.
 - [ ] Extract only proven shared palette, copy and sidebar pieces from HTML++;
   adapt its HTML-specific toolbar actions instead of forcing a common history
   or target representation. Preserve accepted HTML layouts and keyboard UX.

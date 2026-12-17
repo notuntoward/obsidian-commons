@@ -27,6 +27,8 @@ export { registerPdfFeatureOwner, registerPdfSharedFeature } from './ownership';
 export { installPdfSubpathNavigation } from './navigation';
 export { installReadingPdfPreview } from './reading-preview';
 export type { ReadingPdfPreviewOptions } from './reading-preview';
+export { discoverPdfBacklinks, installPdfBacklinkHighlights } from './backlinks';
+export type { PdfBacklinkHighlightOptions, PdfBacklinkOccurrence, PdfBacklinks, PdfBacklinkStatus } from './backlinks';
 
 import type { PdfTextSelection } from './pdf-plus-format';
 
@@ -209,7 +211,7 @@ function textPoint(element: HTMLElement, offset: number): { node: Node; offset: 
     return null;
 }
 
-function selectionGeometry(pageView: PageViewLike, selection: readonly [number, number, number, number]): { spans: HTMLElement[]; fragments: DOMRect[] } | null {
+function selectionGeometry(pageView: PageViewLike, selection: readonly [number, number, number, number], indexedOnly = false): { spans: HTMLElement[]; fragments: DOMRect[] } | null {
     let [startIndex, startOffset, endIndex, endOffset] = selection;
     if (![startIndex, startOffset, endIndex, endOffset].every((value) => Number.isInteger(value) && value >= 0)) return null;
     if (startIndex > endIndex || (startIndex === endIndex && startOffset > endOffset)) {
@@ -220,6 +222,7 @@ function selectionGeometry(pageView: PageViewLike, selection: readonly [number, 
     // Text-item IDs include non-rendered items (for example line breaks), so
     // they are not offsets into either the DOM spans or textDivs.
     const items = Array.from(layer?.querySelectorAll<HTMLElement>('.textLayerNode[data-idx]') ?? []);
+    if (indexedOnly && !items.length) return null;
     const spans = items.length
         ? items.filter((item) => Number(item.dataset.idx) >= startIndex && Number(item.dataset.idx) <= endIndex)
         : spansInPage(pageView).slice(startIndex, endIndex + 1);
@@ -287,7 +290,7 @@ function rectRegion(pageView: PageViewLike, rect: readonly [number, number, numb
 }
 
 /** Locate the linked selection, annotation or rectangle in a rendered preview page. */
-export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string): PdfPreviewTarget | null {
+export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string, options?: { indexedSelectionOnly?: boolean }): PdfPreviewTarget | null {
     const parsed = parsePdfSubpath(subpath);
     const page = parsed.page ?? handle.pdfViewer.currentPageNumber;
     if (!page) return null;
@@ -330,10 +333,11 @@ export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string): 
     }
 
     if (parsed.selection) {
-        const selected = selectionGeometry(pageView, parsed.selection);
+        const selected = selectionGeometry(pageView, parsed.selection, options?.indexedSelectionOnly);
         if (selected) {
             return { page, fragments: selected.fragments, spans: selected.spans, painted: null, section: null, fontPx: fontPxOf(selected.spans), kind: 'selection' };
         }
+        if (options?.indexedSelectionOnly) return null;
     }
 
     if (parsed.rect) {

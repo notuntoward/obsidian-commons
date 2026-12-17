@@ -8,6 +8,102 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-12-16 — Stage 13.3 desktop checkpoint accepted
+
+- The user accepted the lighter PDF backlink highlight. The prior full gates
+  predated the paint fix; after acceptance, commons `npm run check` passed 916
+  tests, and impact-selected builds passed for Incremental Search (575 tests),
+  Steady Links (1,322) and HTML++ (302). HTML++ browser tests passed 206; the
+  final disposable preview/backlink run passed 26.
+- The first parallel full run hit two five-second test timeouts in commons and
+  HTML++; both full gates passed when rerun sequentially. The current HTML++
+  bundle fingerprint is verified at
+  `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`, SHA-256
+  `83b24e23327b03abca7075c151bd6f8e42ef0267a5f9717a0c8f32ff5ff14203`.
+  Incremental Search and Steady Links were rebuilt in their original checkouts.
+- The accepted desktop checkpoint does not prove page virtualization, mobile
+  parity or PDF++ selection coexistence in the disposable fixture. Keep those
+  gaps visible when continuing with Stage 13.4. No commit, push or release was
+  requested.
+
+## 2026-12-17 — PDF backlink paint acceptance pending
+
+- The user reported that highlighted text still looked washed out. A stronger
+  painted-pixel regression reproduced the issue: dark glyphs brightened by
+  about 48 luminance levels. The overlay now uses a lighter tint and layer-level
+  multiply blending; the regression requires glyph brightening below 12.
+- Focused commons PDF tests passed 60 cases, community lint for the changed
+  source passed, and typecheck passed. The two backlink and three required
+  preview disposable-app specs passed 26 cases with PDF++ on and off.
+- The rebuilt HTML++ artifact is
+  `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`, SHA-256
+  `83b24e23327b03abca7075c151bd6f8e42ef0267a5f9717a0c8f32ff5ff14203`.
+  The full checks recorded below predate this paint change. User verification
+  of the same PDF highlight is pending before the full commons and consumer
+  gates and Stage 13.3 completion.
+- PDF++'s independent layer blocked text selection in the disposable fixture;
+  virtualization and mobile parity also remain unverified. PDF note creation
+  and the sidebar were deferred by the user to Stage 13.4.
+
+## 2026-12-16 — Stage 13.3 final interaction checks
+
+- The user confirmed the original PDF highlight repairs work, and then
+  confirmed both text selection over a highlight and the overlapping-source
+  chooser work after the final interaction changes. The user indicated another
+  prompt would follow; do not assume its contents or close outstanding feedback.
+- Click-through overlays preserve stock PDF text selection. Double-clicking an
+  overlapping highlight offers the existing HTML++-style source menu. A
+  disposable test verifies both source occurrences, two simultaneous PDF
+  views, link edits, source rename/deletion, and painted Incremental Search
+  coexistence; zoom/rotation, plugin reload and unchanged PDF bytes are covered
+  by the backlink paint test.
+- With PDF++ 0.40.31 enabled, its own backlink layer intercepted text selection
+  even with HTML++ disabled in the disposable fixture. Its layer was not
+  modified; PDF++ selection coexistence remains an explicit limitation.
+- Commons `npm run check` passed 916 tests; the three impact-selected consumer
+  builds passed: Incremental Search 575, Steady Links 1,322 and HTML++ 302
+  tests. HTML++ browser tests passed 206; the disposable preview/backlink suite
+  passed 26. The verified HTML++ bundle SHA-256 is
+  `59315d522161cdf6603c4aa2e36de3f1ac0819bc9943846c62d378dd8c8742f2`.
+- The user chose to defer PDF note creation and the PDF sidebar to Stage 13.4.
+  PDF writes, tags, release and vault-link changes remain unauthorized.
+
+## 2026-12-17 — Stage 13.3 PDF backlink rendering follow-up
+
+- The user reported opaque, displaced backlink highlights, a missing arrival
+  flash, and non-durable selection links. Double-clicking and duplicate links
+  navigated to the correct Markdown occurrence.
+- The user clarified that "not durable" means deleting the Markdown link also
+  removes the PDF highlight. That is the current backlink-derived storage
+  model, and the user confirmed that removing it with the last link is desired.
+- Backlink paint is translucent and positioned relative to its actual overlay
+  layer. The viewer observer starts before viewer readiness, ignores its own
+  mutations, and removes its layer on disposal. Saved selections require indexed
+  text geometry instead of guessing from PDF++'s transient `.selected` spans.
+- Focused commons PDF tests passed 25 cases and typecheck passed. HTML++'s
+  disposable Obsidian suite passed 25 cases, including stock and PDF++ 0.40.31
+  checks of painted glyphs, alignment, PDF reopen, plugin reload, unchanged
+  fixture bytes and the painted, fading arrival flash. The user's missing flash
+  did not reproduce in this fixture; the actual user-session outcome remains
+  unverified.
+- The HTML++ artifact at `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`
+  has SHA-256 `2c8cc8b350c80d0862bf76cf34cd5265d143cb1a7d35ee6c2b0c4c62f71dbdaa`.
+  Full commons and consumer gates are deferred until user verification.
+  Zoom/rotation, overlap, simultaneous views, selection interaction and
+  broader lifecycle/coexistence still need evidence.
+
+## 2026-12-16 — Stage 13.3 PDF backlink discovery foundation
+
+- Commons now exports cached-Markdown backlink discovery and a dedicated PDF
+  backlink overlay installer. Discovery preserves duplicate occurrences,
+  source locations and unresolved or ambiguous target status; the overlay
+  resolves each selection independently without relying on PDF++ transient
+  `.selected` markup.
+- HTML++ installs the overlay on PDF views and exposes source-note navigation
+  for resolved backlinks. The first focused regressions cover duplicate
+  occurrences and independent painted glyph coverage; lifecycle, coexistence
+  and real-app acceptance remain open.
+
 ## 2026-12-16 — Stage 13.2 PDF selection copy workflow validated
 
 - Commons now exports `capturePdfTextSelection` and

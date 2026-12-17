@@ -63,7 +63,7 @@ describe('PDF++ format golden fixtures', () => {
     });
 
     it.each([
-        ['#page=3&selection=1,0,5,12&color=yellow', { page: 3, selection: [1, 0, 5, 12] }],
+        ['#page=3&selection=1,0,5,12&color=yellow', { page: 3, selection: [1, 0, 5, 12], color: 'yellow' }],
         ['#page=2&rect=100,200,300,400', { page: 2, rect: [100, 200, 300, 400] }],
         ['#page=1&annotation=42R', { page: 1, annotation: '42R' }],
         ['#page=2&rect=60,180,540,420&width=300', { page: 2, rect: [60, 180, 540, 420] }],
@@ -71,7 +71,7 @@ describe('PDF++ format golden fixtures', () => {
         ['#search=Exact&phrase=true&caseSensitive=true&matchDiacritics=false&entireWord=true&highlightAll=false', {
             search: 'Exact', searchOptions: { phraseSearch: true, caseSensitive: true, matchDiacritics: false, entireWord: true, highlightAll: false },
         }],
-        ['#page=2&unknown=value&color=yellow&width=300', { page: 2 }],
+        ['#page=2&unknown=value&color=yellow&width=300', { page: 2, color: 'yellow' }],
         ['page=4&offset=-1.5,300,1.25', { page: 4, offset: { left: -1.5, top: 300, zoom: 1.25 } }],
     ])('parses %s', (input, expected) => {
         expect(parsePdfSubpath(input)).toEqual(expected);

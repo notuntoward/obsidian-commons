@@ -1,0 +1,391 @@
+import type { App, LinkCache, TFile, WorkspaceLeaf } from 'obsidian';
+import { parseLinktext } from 'obsidian';
+import { setTimeoutIn } from '../windows';
+import { resolvePdfViewerForView, findPdfPreviewTarget, type PdfViewerHandle } from './index';
+import { parsePdfSubpath } from './pdf-plus-format';
+
+export type PdfBacklinkStatus = 'resolved' | 'unresolved' | 'ambiguous';
+
+export interface PdfBacklinkOccurrence {
+    sourcePath: string;
+    targetPath: string;
+    subpath: string;
+    reference: LinkCache;
+    occurrence: number;
+    matchCount: number;
+    status: PdfBacklinkStatus;
+}
+
+export interface PdfBacklinks {
+    resolved: PdfBacklinkOccurrence[];
+    unresolved: PdfBacklinkOccurrence[];
+    ambiguous: PdfBacklinkOccurrence[];
+}
+
+interface CachedLinkSource {
+    links?: LinkCache[];
+    embeds?: LinkCache[];
+}
+
+function textCandidateName(path: string): string {
+    const name = path.split('/').pop() ?? path;
+    return name.toLowerCase();
+}
+
+function looksLikeTarget(candidate: string, target: TFile): boolean {
+    const normalized = candidate.split('#')[0]?.trim().toLowerCase() ?? '';
+    if (!normalized) return false;
+    const targetName = textCandidateName(target.path);
+    const targetBase = targetName.replace(/\.pdf$/i, '');
+    const candidateName = textCandidateName(normalized);
+    const candidateBase = candidateName.replace(/\.pdf$/i, '');
+    return candidateName === targetName || candidateBase === targetBase;
+}
+
+function pdfFilesInVault(app: App): TFile[] {
+    try {
+        const vault = app.vault as unknown as { getFiles?: () => TFile[]; getMarkdownFiles?: () => TFile[] };
+        if (typeof vault.getFiles === 'function') {
+            return vault.getFiles().filter((file) => file.extension?.toLowerCase() === 'pdf');
+        }
+    } catch {
+        // A host without getFiles can still resolve direct Markdown destinations.
+    }
+    return [];
+}
+
+/** Discover saved Markdown/embedded PDF selections for one target PDF. */
+export function discoverPdfBacklinks(app: App, target: TFile): PdfBacklinks {
+    const resolved: PdfBacklinkOccurrence[] = [];
+    const unresolved: PdfBacklinkOccurrence[] = [];
+    const ambiguous: PdfBacklinkOccurrence[] = [];
+    const pdfFiles = pdfFilesInVault(app);
+    let sourceFiles: TFile[] = [];
+    try {
+        sourceFiles = typeof app.vault.getMarkdownFiles === 'function' ? app.vault.getMarkdownFiles() : [];
+    } catch {
+        sourceFiles = [];
+    }
+    for (const source of sourceFiles) {
+        let cache: CachedLinkSource | null;
+        try {
+            cache = app.metadataCache.getFileCache(source);
+        } catch {
+            cache = null;
+        }
+        if (!cache) continue;
+        const links = [...(cache.links ?? []), ...(cache.embeds ?? [])]
+            .sort((a, b) => a.position.start.offset - b.position.start.offset);
+        for (const [linkIndex, reference] of links.entries()) {
+            let parsed: ReturnType<typeof parseLinktext>;
+            try {
+                if (typeof parseLinktext === 'function') {
+                    parsed = parseLinktext(reference.link);
+                } else {
+                    const hash = reference.link.indexOf('#');
+                    parsed = hash >= 0
+                        ? { path: reference.link.slice(0, hash), subpath: reference.link.slice(hash) }
+                        : { path: reference.link, subpath: '' };
+                }
+            } catch {
+                continue;
+            }
+            const subpath = parsed.subpath?.startsWith('#') ? parsed.subpath : '';
+            if (!subpath) continue;
+            const pdfSubpath = parsePdfSubpath(subpath);
+            if (!pdfSubpath.selection && !pdfSubpath.annotation && !pdfSubpath.rect) continue;
+
+            let destination: TFile | null = null;
+            try {
+                destination = app.metadataCache.getFirstLinkpathDest(parsed.path, source.path);
+            } catch {
+                destination = null;
+            }
+            if (destination?.path === target.path) {
+                const matches = links.filter((other) =>
+                    other.link === reference.link && other.displayText === reference.displayText);
+                resolved.push({
+                    sourcePath: source.path,
+                    targetPath: target.path,
+                    subpath,
+                    reference,
+                    occurrence: links.slice(0, linkIndex).filter((other) =>
+                        other.link === reference.link && other.displayText === reference.displayText).length,
+                    matchCount: matches.length,
+                    status: 'resolved',
+                });
+                continue;
+            }
+            if (!looksLikeTarget(parsed.path, target)) continue;
+            const matches = pdfFiles.filter((file) =>
+                textCandidateName(file.path) === textCandidateName(parsed.path) ||
+                textCandidateName(file.path).replace(/\.pdf$/i, '') === textCandidateName(parsed.path).replace(/\.pdf$/i, ''));
+            const status: PdfBacklinkStatus = matches.length > 1 ? 'ambiguous' : 'unresolved';
+            const occurrence = {
+                sourcePath: source.path,
+                targetPath: target.path,
+                subpath,
+                reference,
+                occurrence: links.slice(0, linkIndex).filter((other) =>
+                    other.link === reference.link && other.displayText === reference.displayText).length,
+                matchCount: links.filter((other) =>
+                    other.link === reference.link && other.displayText === reference.displayText).length,
+                status,
+            };
+            (status === 'ambiguous' ? ambiguous : unresolved).push(occurrence);
+        }
+    }
+    return { resolved, unresolved, ambiguous };
+}
+
+export interface PdfBacklinkHighlightOptions {
+    getColor?: (occurrence: PdfBacklinkOccurrence) => string;
+    onStatus?: (backlinks: PdfBacklinks) => void;
+    onActivate?: (occurrences: PdfBacklinkOccurrence[], event: MouseEvent) => void;
+}
+
+function removeLeafLayers(leaf: WorkspaceLeaf): void {
+    const view = leaf.view as unknown as { containerEl?: HTMLElement };
+    const root = view.containerEl;
+    root?.querySelectorAll<HTMLElement>('.commons-pdf-backlink-layer').forEach((element) => element.remove());
+}
+
+function installBacklinkStyles(doc: Document): void {
+    if (doc.querySelector('style[data-commons-pdf-backlinks]')) return;
+    const style = doc.createElement('style');
+    style.setAttribute('data-commons-pdf-backlinks', '');
+    style.textContent = `
+.commons-pdf-backlink-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    mix-blend-mode: multiply;
+}
+.commons-pdf-backlink-highlight {
+    position: absolute;
+    opacity: 0.16;
+    border-radius: 2px;
+    pointer-events: none;
+}`;
+    (doc.head ?? doc.documentElement).appendChild(style);
+}
+
+/** Install independent, resolved backlink spans on every live PDF view. */
+export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighlightOptions = {}): () => void {
+    const observers = new Map<HTMLElement, MutationObserver>();
+    const activations = new Map<HTMLElement, (event: MouseEvent) => void>();
+    const occurrences = new WeakMap<HTMLElement, PdfBacklinkOccurrence>();
+    const refreshTimers = new Set<() => void>();
+    let disposed = false;
+
+    const observe = (container: HTMLElement, leaf: WorkspaceLeaf): void => {
+        if (observers.has(container)) return;
+        const Observer = container.ownerDocument.defaultView?.MutationObserver;
+        if (!Observer) return;
+        const activate = (event: MouseEvent): void => {
+            const element = event.target instanceof container.ownerDocument.defaultView!.Element ? event.target : null;
+            const page = element?.closest('.page');
+            if (!page || !options.onActivate) return;
+            const highlights = page.querySelectorAll<HTMLElement>('.commons-pdf-backlink-highlight');
+            const matches = new Set<PdfBacklinkOccurrence>();
+            for (const highlight of highlights) {
+                const rect = highlight.getBoundingClientRect();
+                if (event.clientX < rect.left || event.clientX > rect.right ||
+                    event.clientY < rect.top || event.clientY > rect.bottom) continue;
+                const occurrence = occurrences.get(highlight);
+                if (!occurrence) continue;
+                matches.add(occurrence);
+            }
+            if (!matches.size) return;
+            event.preventDefault();
+            event.stopPropagation();
+            options.onActivate([...matches], event);
+        };
+        container.addEventListener('dblclick', activate, true);
+        activations.set(container, activate);
+        const observer = new Observer((mutations) => {
+            const isOwnedNode = (node: Node): boolean => {
+                const element = node.nodeType === 1 ? node as Element : node.parentElement;
+                return !!element?.closest(
+                    '.commons-pdf-backlink-layer, .commons-pdf-backlink-highlight, .commons-pdf-backlink-status, .commons-target-outline-layer',
+                );
+            };
+            if (mutations.every((mutation) => isOwnedNode(mutation.target) ||
+                (mutation.type === 'childList' &&
+                    (mutation.addedNodes.length > 0 || mutation.removedNodes.length > 0) &&
+                    [...mutation.addedNodes, ...mutation.removedNodes].every(isOwnedNode)))) return;
+            const win = container.ownerDocument.defaultView;
+            if (disposed || !win) return;
+            const cancel = setTimeoutIn(win, () => {
+                refreshTimers.delete(cancel);
+                if (!disposed) paintLeaf(leaf);
+            }, 50);
+            refreshTimers.add(cancel);
+        });
+        observer.observe(container, { childList: true, subtree: true, characterData: true });
+        observers.set(container, observer);
+    };
+
+    const removeStatus = (leaf: WorkspaceLeaf): void => {
+        const view = leaf.view as unknown as { containerEl?: HTMLElement };
+        view.containerEl?.querySelectorAll<HTMLElement>('.commons-pdf-backlink-status').forEach((element) => element.remove());
+    };
+
+    const paintLeaf = (leaf: WorkspaceLeaf): void => {
+        if (disposed) return;
+        const view = leaf.view as unknown as { containerEl?: HTMLElement; file?: TFile };
+        const container = view.containerEl;
+        const file = view.file;
+        if (!container || !file || file.extension?.toLowerCase() !== 'pdf') {
+            removeLeafLayers(leaf);
+            return;
+        }
+        observe(container, leaf);
+        installBacklinkStyles(container.ownerDocument);
+        removeLeafLayers(leaf);
+        removeStatus(leaf);
+        const backlinks = discoverPdfBacklinks(app, file);
+        options.onStatus?.(backlinks);
+        if (backlinks.unresolved.length || backlinks.ambiguous.length) {
+            const status = container.ownerDocument.createElement('div');
+            status.className = 'commons-pdf-backlink-status';
+            status.dataset.status = backlinks.ambiguous.length ? 'ambiguous' : 'unresolved';
+            status.setAttribute('aria-label', 'PDF backlink target status');
+            status.textContent = backlinks.ambiguous.length
+                ? `${backlinks.ambiguous.length} ambiguous PDF backlink target${backlinks.ambiguous.length === 1 ? '' : 's'}`
+                : `${backlinks.unresolved.length} unresolved PDF backlink target${backlinks.unresolved.length === 1 ? '' : 's'}`;
+            container.append(status);
+        }
+        const resolved = resolvePdfViewerForView(view);
+        if (!resolved) return;
+        const handle: PdfViewerHandle = {
+            pdfViewer: resolved.pdfViewer as PdfViewerHandle['pdfViewer'],
+            scrollContainer: resolved.containerEl.querySelector<HTMLElement>('.pdf-viewer-container') ?? resolved.containerEl,
+        };
+        for (const occurrence of backlinks.resolved) {
+            let target;
+            try {
+                target = findPdfPreviewTarget(handle, occurrence.subpath, { indexedSelectionOnly: true });
+            } catch {
+                target = null;
+            }
+            if (!target?.fragments.length) continue;
+            const pageNumber = target.page;
+            let pageView;
+            try {
+                pageView = handle.pdfViewer.getPageView?.(pageNumber - 1);
+            } catch {
+                pageView = undefined;
+            }
+            const page = pageView?.div;
+            if (!page) continue;
+            const pageRect = page.getBoundingClientRect();
+            if (!(pageRect.width > 1 && pageRect.height > 1)) continue;
+            let layer = page.querySelector<HTMLElement>(':scope > .commons-pdf-backlink-layer');
+            if (!layer) {
+                layer = page.ownerDocument.createElement('div');
+                layer.className = 'commons-pdf-backlink-layer';
+                page.append(layer);
+            }
+            const color = options.getColor?.(occurrence) ?? 'rgba(255, 214, 10, 0.42)';
+            const layerRect = layer.getBoundingClientRect();
+            const originLeft = layerRect.width > 0 ? layerRect.left : pageRect.left + page.clientLeft;
+            const originTop = layerRect.height > 0 ? layerRect.top : pageRect.top + page.clientTop;
+            const scaleX = layerRect.width > 0 && layer.clientWidth > 0 ? layer.clientWidth / layerRect.width : 1;
+            const scaleY = layerRect.height > 0 && layer.clientHeight > 0 ? layer.clientHeight / layerRect.height : 1;
+            for (const fragment of target.fragments) {
+                const highlight = page.ownerDocument.createElement('span');
+                highlight.className = 'commons-pdf-backlink-highlight';
+                highlight.dataset.source = occurrence.sourcePath;
+                highlight.dataset.subpath = occurrence.subpath;
+                highlight.style.left = `${(fragment.left - originLeft) * scaleX}px`;
+                highlight.style.top = `${(fragment.top - originTop) * scaleY}px`;
+                highlight.style.width = `${fragment.width * scaleX}px`;
+                highlight.style.height = `${fragment.height * scaleY}px`;
+                highlight.style.backgroundColor = color;
+                occurrences.set(highlight, occurrence);
+                layer.append(highlight);
+            }
+        }
+
+    };
+
+    const refreshAll = (): void => {
+        if (disposed) return;
+        let leaves: WorkspaceLeaf[] = [];
+        try {
+            leaves = app.workspace.getLeavesOfType('pdf');
+        } catch {
+            leaves = [];
+        }
+        for (const leaf of leaves) paintLeaf(leaf);
+    };
+
+    const references: Array<{ offref?: (ref: unknown) => void; ref: unknown }> = [];
+    const register = (event: string, handler: () => void): void => {
+        try {
+            const workspaceEvents = app.workspace as unknown as { on: (name: string, callback: () => void) => unknown; offref: (ref: never) => void };
+            const ref = workspaceEvents.on(event, handler);
+            references.push({ ref, offref: (value) => workspaceEvents.offref(value as never) });
+        } catch {
+            // Hosts without a workspace event remain refreshable through app metadata events.
+        }
+    };
+    register('layout-change', refreshAll);
+    register('active-leaf-change', refreshAll);
+    try {
+        const metadataEvents = app.metadataCache as unknown as { on: (name: string, callback: () => void) => unknown; offref: (ref: never) => void };
+        const metadataChanged = metadataEvents.on('changed', refreshAll);
+        references.push({ ref: metadataChanged, offref: (value) => metadataEvents.offref(value as never) });
+    } catch {
+        // Metadata refresh is optional on older mock hosts.
+    }
+    try {
+        const metadataEvents = app.metadataCache as unknown as { on: (name: string, callback: () => void) => unknown; offref: (ref: never) => void };
+        const metadataResolved = metadataEvents.on('resolved', refreshAll);
+        references.push({ ref: metadataResolved, offref: (value) => metadataEvents.offref(value as never) });
+    } catch {
+        // Metadata refresh is optional on older mock hosts.
+    }
+    try {
+        const vaultEvents = app.vault as unknown as { on: (name: string, callback: () => void) => unknown; offref: (ref: never) => void };
+        const renamed = vaultEvents.on('rename', refreshAll);
+        references.push({ ref: renamed, offref: (value) => vaultEvents.offref(value as never) });
+    } catch {
+        // Vault rename events are optional on hosts without the event.
+    }
+    try {
+        const vaultEvents = app.vault as unknown as { on: (name: string, callback: () => void) => unknown; offref: (ref: never) => void };
+        const deleted = vaultEvents.on('delete', refreshAll);
+        references.push({ ref: deleted, offref: (value) => vaultEvents.offref(value as never) });
+    } catch {
+        // Vault delete events are optional on hosts without the event.
+    }
+
+    refreshAll();
+    return () => {
+        disposed = true;
+        for (const observer of observers.values()) observer.disconnect();
+        observers.clear();
+        for (const [container, activate] of activations) container.removeEventListener('dblclick', activate, true);
+        activations.clear();
+        for (const cancel of refreshTimers) cancel();
+        refreshTimers.clear();
+        for (const { ref, offref } of references) {
+            try {
+                offref?.(ref);
+            } catch {
+                // Best-effort cleanup.
+            }
+        }
+        try {
+            for (const leaf of app.workspace.getLeavesOfType('pdf')) {
+                removeLeafLayers(leaf);
+                removeStatus(leaf);
+            }
+        } catch {
+            // Host is already unloading.
+        }
+    };
+}

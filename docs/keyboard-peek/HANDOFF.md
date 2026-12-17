@@ -1,5 +1,19 @@
 # Keyboard Peek-Then-Pin Handoff
 
+## 2026-12-16 — Stage 13.3 desktop checkpoint accepted; Stage 13.4 next
+
+- The user accepted saved PDF backlink navigation, overlapping-source choice,
+  selection interaction and the lighter final highlight. Commons passed 916
+  tests; the three affected consumer builds passed, HTML++ browser tests passed
+  206, and the final disposable preview/backlink run passed 26.
+- Page virtualization, real-device mobile parity and PDF++ selection
+  coexistence in the disposable fixture remain unverified. The user reported
+  that selection worked in their test, but PDF++'s independent layer blocked
+  the disposable fixture even with HTML++ disabled.
+- PDF note creation and sidebar navigation were deferred to Stage 13.4.
+  Start with [`NEXT-SESSION.md`](NEXT-SESSION.md). The user requested that
+  existing Stage 13.3 changes be committed and pushed before implementation.
+
 ## 2026-12-16 — Stage 13.2 validated; Stage 13.3 next
 
 - PDF selection copy and its command-palette repair passed the desktop gate:

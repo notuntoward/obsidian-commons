@@ -7,6 +7,7 @@ export interface PdfSubpath {
     rect?: [number, number, number, number];
     offset?: { left: number; top: number; zoom?: number };
     search?: string;
+    color?: string;
     searchOptions?: Partial<Record<'phraseSearch' | 'caseSensitive' | 'matchDiacritics' | 'entireWord' | 'highlightAll', boolean>>;
 }
 
@@ -53,6 +54,8 @@ export function parsePdfSubpath(subpath: string): PdfSubpath {
         result.offset = offset.length === 3 ? { left, top, zoom } : { left, top };
     }
     const search = params.get('search');
+    const color = params.get('color');
+    if (color) result.color = color;
     if (search) {
         result.search = search;
         for (const [parameter, option] of [
