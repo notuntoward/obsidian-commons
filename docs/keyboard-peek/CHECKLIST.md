@@ -1,6 +1,6 @@
 # Keyboard Peek-Then-Pin Checklist
 
-Plan status: Stages 1-12 and Stage 13.0 are complete; Stage 13.1's desktop checkpoint is validated. Stage 13.2 is next: native PDF selection links and copy workflow. Real-device mobile verification remains open; no support change is authorized. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
+Plan status: Stages 1-12, Stage 13.0 and Stage 13.1's desktop checkpoint are validated. Stage 13.2's desktop gate and user-reported visual test passed; Stage 13.3 is next. Real-device mobile verification remains open; no support change is authorized. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
 
 ## Planning
 
@@ -125,7 +125,8 @@ Complete 2026-12-16; user verified the final fixes. Evidence: newest `HANDOFF.md
 - [x] Stage 13.0 scope, decisions, six PDF++ copy goldens and disposable rendered-target navigation are recorded. See [`../pdf-annotator/PLAN.md`](../pdf-annotator/PLAN.md) for limitations before Stage 13.1.
 - [x] Validate Stage 13.1's desktop shared PDF ownership and settings precedence: user acceptance, commons full gate, all 12 required consumers and browser/app preservation checks passed on 2026-12-16.
 - [ ] Complete real-device mobile verification before claiming mobile parity; preserve existing mobile behavior meanwhile.
-- [ ] Implement Stage 13.2's PDF++-compatible selection-to-link/copy workflow, starting with the simplest native selection and adding the six golden edge cases incrementally.
+- [x] Implement and validate Stage 13.2's PDF++-compatible selection-to-link/copy workflow, including six golden edge cases and user-reported visual acceptance.
+- [ ] Implement Stage 13.3's PDF backlink highlights and note navigation; see [`../pdf-annotator/PLAN.md`](../pdf-annotator/PLAN.md#stage-133--backlink-highlights-and-note-navigation).
 
 ## Stage 14 — Multi-format annotation providers and upstream sync
 

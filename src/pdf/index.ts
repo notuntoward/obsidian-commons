@@ -19,13 +19,64 @@ import { parsePdfSubpath } from './pdf-plus-format';
 export { isPdfView } from './native';
 export type { ResolvedPdfView } from './native';
 export { parsePdfSubpath, PDF_PLUS_COMPAT_VERSION } from './pdf-plus-format';
-export type { PdfSubpath } from './pdf-plus-format';
+export { buildPdfSelectionSubpath } from './pdf-plus-format';
+export type { PdfSubpath, PdfTextSelection } from './pdf-plus-format';
 export { createPdfPreviewEnhancer, openPdfLink } from './preview-enhancer';
 export type { PdfPreviewEnhancer, PdfPreviewEnhancerOptions } from './preview-enhancer';
 export { registerPdfFeatureOwner, registerPdfSharedFeature } from './ownership';
 export { installPdfSubpathNavigation } from './navigation';
 export { installReadingPdfPreview } from './reading-preview';
 export type { ReadingPdfPreviewOptions } from './reading-preview';
+
+import type { PdfTextSelection } from './pdf-plus-format';
+
+function textLayerItemAt(node: Node): HTMLElement | null {
+    const element = node.nodeType === Node.ELEMENT_NODE
+        ? node as Element
+        : node.parentElement;
+    return element?.closest<HTMLElement>('.textLayerNode[data-idx]') ?? null;
+}
+
+function textOffsetInItem(item: HTMLElement, node: Node, offset: number): number | null {
+    if (!item.isConnected || !item.contains(node)) return null;
+    try {
+        const range = item.ownerDocument.createRange();
+        range.selectNodeContents(item);
+        range.setEnd(node, offset);
+        return range.toString().length;
+    } catch {
+        return null;
+    }
+}
+
+/** Capture one ordinary native-PDF text-layer selection as a PDF++-compatible range. */
+export function capturePdfTextSelection(selection: Selection | null): PdfTextSelection | null {
+    if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return null;
+    let range: Range;
+    try {
+        range = selection.getRangeAt(0);
+    } catch {
+        return null;
+    }
+    const startItem = textLayerItemAt(range.startContainer);
+    const endItem = textLayerItemAt(range.endContainer);
+    if (!startItem || !endItem) return null;
+    const startPage = startItem.closest<HTMLElement>('.page[data-page-number]');
+    const endPage = endItem.closest<HTMLElement>('.page[data-page-number]');
+    if (!startPage || startPage !== endPage) return null;
+    const startIndex = Number(startItem.dataset.idx);
+    const endIndex = Number(endItem.dataset.idx);
+    const page = Number(startPage.dataset.pageNumber);
+    if (!Number.isInteger(startIndex) || !Number.isInteger(endIndex) ||
+        !Number.isInteger(page) || page < 1) return null;
+    const startOffset = textOffsetInItem(startItem, range.startContainer, range.startOffset);
+    const endOffset = textOffsetInItem(endItem, range.endContainer, range.endOffset);
+    if (startOffset === null || endOffset === null) return null;
+    if (startIndex > endIndex || (startIndex === endIndex && startOffset > endOffset)) return null;
+    const text = selection.toString().replace(/\s+/g, ' ').trim();
+    if (!text) return null;
+    return { page, range: [startIndex, startOffset, endIndex, endOffset], text };
+}
 
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 10;

@@ -130,6 +130,8 @@ decisions, incomplete work and verification gates.
 - [x] User verified all of notes 03 and 05 on 2026-12-16: rectangle readability/all four outline edges and keyboard embeds, HTML/PDF highlight colors/dimming and flashes, and real Watchword timestamp playback.
 - [x] Record the user's manual repair-batch acceptance ("All tests pass", with notes 03 and 05 explicitly confirmed; note 04's combinations were already accepted). This is user-reported evidence, not an itemized automated re-run of notes 01/02.
 - [x] Run Stage 13.1's authorized validation gate: commons 909 tests and all 12 required consumer checks passed; HTML++ 206 browser tests, Watchword 23 browser tests and the final 26 preview/HTML arrival cases passed. See [`HANDOFF.md`](HANDOFF.md) for reused checks and corrected failures.
+- [x] Stage 13.2 desktop automated gate passed: the seven disposable PDF-copy cases, all six PDF++ output/navigation goldens, commons `npm run check`, all three required consumer builds and HTML++'s 206 browser tests. Coverage includes command-palette range collapse, clipboard denial, stale selections, closed auto-paste targets and light/dark pop-out keyboard use; see [`HANDOFF.md`](HANDOFF.md).
+- [x] Record user-reported visual acceptance: "This passes my visual test." The report did not itemize window or theme coverage; main/pop-out and light/dark behavior was also exercised in the disposable app.
 - [ ] Carry real-device mobile verification forward; preserve existing support and do not claim mobile parity from desktop tests.
 
 ## Release gate

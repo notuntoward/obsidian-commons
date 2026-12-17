@@ -8,6 +8,38 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-12-16 — Stage 13.2 PDF selection copy workflow validated
+
+- Commons now exports `capturePdfTextSelection` and
+  `buildPdfSelectionSubpath`. Capture requires a connected native PDF text-layer
+  item, keeps sparse `data-idx` IDs and character offsets, rejects stale or
+  cross-page ranges, and emits `#page=&selection=&color=` subpaths.
+- HTML++ reuses its existing copy presets and adds `{{page}}` and
+  `{{selection}}` variables. Native PDF views without PDF++ get a fallback
+  four-color copy palette and keyboard format menu; PDF++ keeps its existing
+  palette coexistence. A command copies the active PDF selection. Clipboard
+  denial, stale selections and missing/closed Markdown targets show visible
+  notices; copying does not write PDF bytes or create an annotation.
+- No PDF file writes or backlink rendering were added. Copy success explicitly
+  distinguishes a copied link from a durable saved backlink, and existing
+  HTML copy/auto-paste behavior is unchanged.
+- User found that HTML++'s command-palette action lost the live browser
+  selection, although the popup copy control worked. The command now consumes
+  the last validated selection snapshot; the disposable regression clears the
+  range, invokes the actual command-palette item and verifies the clipboard.
+- Final validation passed: commons `npm run check` (70 test files, 912 tests),
+  all three required consumer builds (Incremental Search 575 tests, Steady
+  Links 1,322, HTML++ 302), HTML++ `npm run test:browser` (206 tests), and the
+  seven disposable PDF-copy integration tests. These cover command-palette
+  range collapse, clipboard denial, stale selections, closed auto-paste targets,
+  light/dark pop-out keyboard use, and all six PDF++ output/navigation goldens.
+- HTML++'s built `main.js` fingerprint was verified at
+  `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`. The user confirmed
+  the command, popup copy, auto-paste and unchanged PDF in their earlier test.
+  The agent did not open a real vault for validation. The user subsequently
+  reported: "This passes my visual test." The report did not itemize window
+  or theme coverage; mobile parity is not claimed.
+
 ## 2026-12-16 — Stage 13.1 desktop validation gate passed
 
 - User acceptance: "All tests pass", followed by explicit confirmation that all

@@ -1,5 +1,17 @@
 # Keyboard Peek-Then-Pin Handoff
 
+## 2026-12-16 — Stage 13.2 validated; Stage 13.3 next
+
+- PDF selection copy and its command-palette repair passed the desktop gate:
+  commons 912 tests, three required consumer builds, HTML++ 206 browser tests
+  and seven disposable PDF-copy cases including six PDF++ goldens. The user
+  reported: "This passes my visual test." See [`../HANDOFF.md`](../HANDOFF.md).
+- Stage 13.2 changed both commons and HTML++; inspect current Git status and
+  publication state in the new session and preserve any uncommitted work.
+- Stage 13.3 is saved-link-backed PDF highlights and source-note navigation;
+  use [`NEXT-SESSION.md`](NEXT-SESSION.md). PDF-file writes remain separately
+  gated, and real-device mobile verification remains open.
+
 ## 2026-12-16 — Stage 13.1 desktop checkpoint validated; Stage 13.2 next
 
 - The user accepted the manual repair batch, explicitly including all of notes

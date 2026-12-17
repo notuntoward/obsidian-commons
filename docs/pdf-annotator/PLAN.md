@@ -2,7 +2,9 @@
 
 Status: Stage 13.0 scope decisions, copy-output evidence and disposable
 rendered-target verification are recorded. Stage 13.1's desktop checkpoint is
-validated; Stage 13.2 is next. Real-device mobile verification remains open.
+validated. Stage 13.2 implementation and automated desktop validation are
+complete, and the user reports that its visual test passes. Real-device mobile
+verification remains open.
 This is Stage 13 of the
 [keyboard-peek plan](../keyboard-peek/PLAN.md#stage-13--html-and-pdf-annotation-integration-in-progress),
 after its completed Stage 12 and before its deferred multi-format Stage 14.
@@ -339,14 +341,14 @@ previews are unchanged. No new annotation features in this stage.
 
 ## Stage 13.2 — PDF++-compatible selection links and copy workflow
 
-- [ ] Add PDF selection-to-link creation on the native PDF view, using actual
+- [x] Add PDF selection-to-link creation on the native PDF view, using actual
   PDF++ golden outputs and verifying reciprocal navigation with PDF++ enabled
   and absent. Preserve page, index/offset, color, encoding and template
   semantics; handle unsupported or ambiguous selections visibly.
-- [ ] Reuse HTML++ copy-preset formatting where compatible; add PDF-specific
+- [x] Reuse HTML++ copy-preset formatting where compatible; add PDF-specific
   fields without changing existing HTML templates or copy/auto-paste behavior.
   Verify clipboard denial and stale or missing target editors.
-- [ ] Offer the agreed palette and copy controls without mutating PDFs. Make
+- [x] Offer the agreed palette and copy controls without mutating PDFs. Make
   clear that a copied link becomes a durable backlink highlight only when
   saved in a note. Verify multiple windows, dark/light themes and keyboard use.
 

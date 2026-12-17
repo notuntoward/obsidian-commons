@@ -10,6 +10,18 @@ export interface PdfSubpath {
     searchOptions?: Partial<Record<'phraseSearch' | 'caseSensitive' | 'matchDiacritics' | 'entireWord' | 'highlightAll', boolean>>;
 }
 
+export interface PdfTextSelection {
+    page: number;
+    range: [number, number, number, number];
+    text: string;
+}
+
+export function buildPdfSelectionSubpath(selection: PdfTextSelection, color: string): string {
+    const [startIndex, startOffset, endIndex, endOffset] = selection.range;
+    const safeColor = /^[a-z][a-z0-9_-]*$/i.test(color) ? color : "yellow";
+    return `#page=${selection.page}&selection=${startIndex},${startOffset},${endIndex},${endOffset}&color=${safeColor}`;
+}
+
 function numericTuple(value: string | null, lengths: readonly number[]): number[] | null {
     if (!value) return null;
     const parts = value.split(',').map((part) => part.trim());

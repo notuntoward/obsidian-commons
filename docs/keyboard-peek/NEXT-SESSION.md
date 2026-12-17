@@ -1,109 +1,95 @@
-# Next session: Stage 13.2 - PDF selection links and copy workflow
+# Next session: Stage 13.3 - PDF backlink highlights
 
 ## Start here
 
-Continue the HTML++/PDF++ integration at **Stage 13.2**, not Stage 14.
-Stage 13.0 and Stage 13.1's desktop checkpoint are validated. Implement the next
-ready copy-workflow work; do not repeat already accepted preview repairs.
+Implement **Stage 13.3** from
+[`../pdf-annotator/PLAN.md`](../pdf-annotator/PLAN.md#stage-133--backlink-highlights-and-note-navigation).
+Stage 13.2's desktop implementation, automated gate and user-reported visual
+test passed; see [`../HANDOFF.md`](../HANDOFF.md). Real-device mobile parity
+remains unverified. Do not redo accepted preview or copy work.
 
-Read the exact root `AGENTS.md` in every checkout you use. Work in the original
-repositories under `C:\Users\scott\repos`, on `commons-adoption`; print cwd,
-Git root and branch before work. Do not create another checkout, switch branches,
-search for vaults or change vault links/settings. Preserve unrelated dirty work.
-Use direct Git Bash, never PowerShell or a PowerShell-backed runner.
+Read each affected checkout's exact root and applicable nested `AGENTS.md` or
+`AGENT.md`. Use original checkouts under `C:\Users\scott\repos` on
+`commons-adoption`; print cwd, Git root and branch before work. Use direct
+Git Bash, never PowerShell. Inspect current status and preserve any uncommitted
+changes; do not assume earlier work was committed or pushed.
 
-Read only the relevant current material:
+Read the relevant sections of the PDF plan: outcome, cross-stage invariants,
+the 13.0 decision table and Stage 13.3. Read the newest
+[`HANDOFF.md`](HANDOFF.md), [`../HANDOFF.md`](../HANDOFF.md) and
+[`../CHECKLIST.md`](../CHECKLIST.md) entries. Consult
+[`../testing.md`](../testing.md) for debugging or app-level discrepancies and
+[`../LINK-FORMATS.md`](../LINK-FORMATS.md) if link formats change.
 
-1. [`../pdf-annotator/PLAN.md`](../pdf-annotator/PLAN.md): outcome/boundaries,
-   recorded 13.0 decisions, cross-stage invariants, and Stage 13.2.
-2. The newest entries in [`HANDOFF.md`](HANDOFF.md) and
-   [`../HANDOFF.md`](../HANDOFF.md), plus [`CHECKLIST.md`](CHECKLIST.md).
-3. [`../testing.md`](../testing.md) before debugging or changing previews;
-   [`../LINK-FORMATS.md`](../LINK-FORMATS.md) for changed link formats.
+## Deliverable and boundaries
 
-## Deliverable
+- Discover saved Markdown links and embeds to PDFs using resolved destinations
+  and cached subpaths/source positions. Preserve duplicate occurrences,
+  unresolved targets and updates after edits, renames and deletion.
+- Paint independent, colored PDF backlink highlights from saved links, one
+  resolved selection per occurrence. Survive text-layer virtualization and
+  recreation, zoom/rotation, simultaneous views and reload; visibly report
+  ambiguous or unresolved targets rather than highlighting the wrong text.
+- Support overlapping backlinks, source occurrence navigation, the agreed
+  sidebar and note workflows. Investigate the exact note-creation behavior:
+  the plan does not equate copy/auto-paste with creating a note. Ask if a
+  consequential user-facing choice remains undecided.
+- Test coexistence with Incremental Search's native PDF find, PDF++ enabled
+  and absent, and existing HTML++ annotations. Preserve each plugin's layers,
+  selection and search. Do not identify every backlink by PDF++'s transient
+  `.selected` span.
+- The exit requires the correct painted selection and source occurrence after
+  reload, with unchanged PDF bytes. Copying without saving a Markdown link
+  must not produce a durable backlink.
 
-Without requiring PDF++, select text in Obsidian's native PDF view and use the
-agreed palette/copy controls to create a PDF++-compatible link. Pasting the link
-into a note and following it must reveal the exact selected text, with PDF++
-enabled and absent. Preserve page, sparse text-item IDs, character offsets,
-color, escaping and copy-preset/template semantics. Unsupported or stale
-selections must produce visible feedback, not a wrong or success-shaped link.
+No PDF-file writes, direct annotation engine, plugin renaming, settings or ID
+migration, disabling PDF++, vault relinking, dependency pinning, tag, release
+or Stage 14 work is authorized by this handoff. Preserve Steady Links behavior,
+existing settings precedence, previews, selection-copy controls and HTML
+annotation behavior. Preserve current mobile support without claiming parity.
 
-Reuse compatible HTML++ copy-preset formatting and controls; add PDF-specific
-fields without changing existing HTML templates, copying or auto-paste.
-Cover denied clipboard access and missing/stale destination editors. Copying
-alone does not create a durable backlink highlight: the link must be saved in
-a note. Backlink rendering is Stage 13.3, not part of this deliverable.
+## First steps and evidence
 
-**No PDF-file writes.** Direct annotation engines/writing are separately gated
-in Stages 13.5/13.6. No plugin renaming, ID/settings migration, PDF++ disabling,
-tag/release, dependency flip or Stage 14 infrastructure is authorized here.
+1. Run `node scripts/inventory.mjs impact` before and after source or contract
+   changes. Inspect the affected sibling instructions and findings only when
+   required by the impact report or the task.
+2. Read HTML++'s `src/view/html-view.ts` `refreshBacklinks` and
+   `openBacklink`, `src/view/annotation-sidebar.ts`, and their existing tests
+   before designing shared discovery. Inspect `commons/src/pdf/index.ts`,
+   `pdf-plus-format.ts`, and existing ownership/navigation adapters for
+   selection resolution and lifecycle. Reuse platform and commons facilities;
+   keep undocumented Obsidian accesses in guarded commons internals.
+3. Begin with a synthetic PDF and two saved link occurrences in disposable
+   notes. Add a focused regression before the implementation, verify its
+   expected pre-fix failure, and assert painted glyph coverage and exact source
+   occurrence through the real user interaction. Then add duplicate, overlap,
+   unresolved, lifecycle and coexistence cases without weakening the first.
+4. Use the existing HTML++ disposable Obsidian harness with synthetic data,
+   isolated profile/vault and loopback automation; verify the loaded artifact,
+   runtime and fixture limitations. Never automate against a personal vault.
+   Assert persisted note and PDF bytes, the actual paint layers and navigation,
+   not merely a CSS class, saved state or a success notice.
+5. Run focused tests during iteration. Commons `AGENTS.md` gates the full
+   `npm run check` and impact-selected consumer checks until the user verifies
+   the implementation or explicitly requests the full gate. Build and verify
+   affected consumer artifacts in their original checkouts; report browser/app
+   tests, skipped cases and real-app acceptance separately.
+6. Update the checklist and newest-first handoffs. Publication needs separate
+   authorization. Continue authorized work rather than pausing at an arbitrary
+   checkpoint.
 
-## Begin with the smallest real case
+## Useful existing evidence
 
-1. Run `node scripts/inventory.mjs impact` before changing source/contracts.
-2. Inspect Obsidian/PDF.js's available selection APIs and existing adapters;
-   keep undocumented Obsidian access in `src/internals.ts`. Inspect existing
-   HTML++ selection/copy code before introducing another formatter or palette.
-3. Start with one ordinary single-line selection and a real copy gesture.
-   Add a focused regression that fails without the new workflow. Capture its
-   actual clipboard payload, not a generated constant or internal state only.
-4. Open that original payload through the normal link gesture in both native
-   and PDF++ paths. Use a constrained viewport and competing text so a
-   page-only jump cannot pass. Assert exact selected text, visible glyphs and
-   painted arrival behavior. Verify that copying did not modify PDF bytes.
-5. Add complexity incrementally: second repeated occurrence, `office`
-   ligature, split-font tokens, multiline and rotated text. Preserve every
-   simpler passing case. Use the existing six copy goldens as compatibility
-   evidence; do not regenerate or weaken them to fit an implementation.
-6. Exercise multiple windows, light/dark themes and keyboard controls. Preserve
-   Steady Links alone and PDF++ coexistence. Use focused tests and fast bundles
-   during iteration, with exact artifact verification in the original repos.
-7. Give the user a concrete synthetic manual batch with exact expected phrases
-   and visible pass/fail signs. Full commons/consumer gates remain subject to
-   root `AGENTS.md`: user verification first, or an explicit full-gate request.
-   Continue independent authorized work without inventing checkpoint pauses.
-8. Update the checklist and newest-first handoff. Publication of new Stage
-   13.2 work needs its own user authorization.
-
-## Code and evidence pointers
-
-- `commons/src/pdf/index.ts`: target geometry, sparse item IDs, scrolling,
-  readable zoom, arrival flashes and rectangle embeds.
-- `commons/src/pdf/{ownership,navigation,reading-preview,preview-enhancer}.ts`
-  and `src/keyboard-peek/link-providers.ts`: shared ownership and providers.
-- `commons/src/links/syntax.ts`, `src/links/formats.json`, and
-  `src/pdf/pdf-plus-format.ts`: owned syntax and PDF++ compatibility.
-- `obsidian-html-plus-plus/src/view/html-view.ts`: existing HTML selection,
-  palette, copy presets and saved-note workflows; read relevant ranges only.
-- `obsidian-html-plus-plus/tests/obsidian-app/pdf-plus-copy-golden.spec.ts`:
-  six real PDF++ 0.40.31 UI-copy outputs and reciprocal native navigation.
-- The same test folder's `pdf-selection-preview.spec.ts`,
-  `pdf-reported-regressions.spec.ts` and `fixtures/build-synthetic-pdf.ts`:
-  exact glyph/contour checks and deterministic PDFs.
-- Its `harness.ts` and `README.md`: isolated temporary vault/profile, verified
-  production artifacts, loopback automation and owned-process cleanup.
-  Never automate regressions in the user's real vault.
-
-## Accepted baseline and remaining limitations
-
-Steady Links' PDF keyboard/reading settings take precedence while it is loaded;
-HTML++ supplies the fallback. Navigation and rectangle embeds are reference
-counted across independently bundled consumers. Preserve opt-outs and both
-plugin load/unload orders. `search=` links now dispatch PDF.js find without
-requiring Enter; the former page-1-only fallback is no longer the baseline.
-
-The user accepted the manual repair batch, explicitly including notes 03/05,
-and ownership/settings note 04. Full gate: commons 909 tests; all 12 required
-consumers pass. HTML++: 301 units/206 browser cases; Steady Links: 1,322 units;
-Watchword: 761 units/23 browser cases. Final preview/HTML arrival app run:
-26 passed. Source bundles were verified; no further source changes were
-needed for publication. Find current commit tips with Git rather than
-treating old hashes in historical entries as the current checkout.
-
-Real-device mobile verification is still open; preserve current support and
-do not claim mobile parity from desktop/emulation results. Earlier intermittent
-PDF.js worker/injection errors did not recur in the final preservation runs
-but remain unexplained. Do not suppress them or claim they were fixed.
-General PDF-preview startup performance was not benchmarked against Stage 11.
+- `obsidian-html-plus-plus/tests/view/navigation.test.ts` exercises HTML
+  backlink discovery, source navigation and overlaps;
+  `tests/playwright/annotation-sidebar.spec.ts` covers sidebar interactions.
+- `obsidian-html-plus-plus/tests/obsidian-app/pdf-plus-copy-golden.spec.ts`
+  tests seven PDF-copy scenarios and six PDF++ 0.40.31 interoperability
+  goldens. Its synthetic fixtures and `harness.ts` are starting points, not
+  proof of the new overlay behavior.
+- Stage 13.2's full gate passed: commons 912 tests; Incremental Search 575,
+  Steady Links 1,322 and HTML++ 302 unit tests in their builds; HTML++ 206
+  browser tests and seven disposable PDF-copy cases. These are historical
+  results for unchanged inputs, not a validation of Stage 13.3.
+- Earlier intermittent PDF.js worker/injection errors remain unexplained.
+  Do not suppress them or claim they were fixed.
