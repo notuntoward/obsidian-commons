@@ -15,8 +15,8 @@
   hypothesis caused the prior delay. The latest combined preview run had one
   `Transport destroyed` failure; its focused rerun passed.
 - The newest actual-PDF investigation supersedes the earlier assertions that
-  the performance/arrival bugs were fixed. Read the newest
-  [`../HANDOFF.md`](../HANDOFF.md) entry first.
+  the performance/arrival bugs were fixed. Read the recent performance
+  entries in [`../HANDOFF.md`](../HANDOFF.md) first.
 - Backlink geometry/repaint is now page-local. Hidden-tab preset calculation
   uses the destination page's dimensions; sustained arrival is verified on the
   supplied 101-page PDF in isolation, not in Main. Both plugins were rebuilt;
@@ -57,9 +57,9 @@ embeds support native image-width syntax. Its persisted PDF output mode routes
 every PDF link action either to the clipboard or into the last open Markdown
 note at the cursor; it never does both and does not create a new note. The
 focused test results, known failures and verified artifacts are in the recent
-[`HANDOFF.md`](../HANDOFF.md) entry. Commons is checkpointed by the commit
-containing this handoff; its consumer checkouts still have uncommitted work. Do not
-repeat accepted work: document-only two-page views, native TOC reveal, annotation
+[`HANDOFF.md`](../HANDOFF.md) entry. Commons and both consumer changes are
+checkpointed locally. Do not repeat accepted work: document-only two-page
+views, native TOC reveal, annotation
 Copy format, armed/live colors, justified contours, late rectangle layout,
 painted preview colors/dimming, and source-note tab reuse/reference flash.
 The newest arrival repair is verified in isolation, not accepted in Main.
@@ -77,8 +77,8 @@ Read each affected checkout's exact root and applicable nested `AGENTS.md` or
 `AGENT.md`. Use original checkouts under `C:\Users\scott\repos` on
 `commons-adoption`; print cwd, Git root and branch before work. Use direct
 Git Bash, never PowerShell. The Stage 13.3 commits were published before this
-stage; the user authorized a Commons checkpoint commit, not a push, tag, release
-or consumer commits.
+stage; the Stage 13.4 commits are local checkpoints, not authorization to push,
+tag or release.
 
 Read the plan's outcome, invariants, decision table and Stage 13.4; then read
 the newest [`HANDOFF.md`](HANDOFF.md), [`../HANDOFF.md`](../HANDOFF.md) and
@@ -138,17 +138,16 @@ no full gate is authorized yet.
 
 ## Preserved checkout state
 
-All three original checkouts were on `commons-adoption` during this work.
-Verify branch, HEAD, staged and dirty status on first use; the user authorized
-only the Commons checkpoint, so do not commit or discard consumer work.
+All three original checkouts were clean on `commons-adoption` after their
+Stage 13.4 commits. Verify branch, HEAD, staged and dirty status on first use;
+do not discard later work.
 
 | Checkout under `C:\Users\scott\repos` | HEAD checkpoint | Preserved changes |
 | --- | --- | --- |
-| `obsidian-commons` | Commit containing this handoff; parent `0896cf89c0ec` | Stage 13.4 source, tests and docs in the requested checkpoint |
-| `obsidian-html-plus-plus` | `bf712f369605` | Stage 13.4 source, styles and tests, including untracked PDF toolbar and three app-spec files |
-| `obsidian-steady-links` | `a343a488e3ee` | PDF-provider hold delay source change and ignored rebuilt root `main.js` |
+| `obsidian-commons` | `ab08961` plus this handoff update | Stage 13.4 source, tests and docs |
+| `obsidian-html-plus-plus` | `7fd928e6e54c` | Stage 13.4 source, styles and tests |
+| `obsidian-steady-links` | `0b64e954b54a` | PDF-provider hold delay; ignored rebuilt root `main.js` |
 
-Preserve the untracked files as implementation, not disposable diagnostics.
 Do not clean/reset the worktrees or switch branches. The temporary real-PDF
 performance probe and native-control/phase logs were removed from the checkout;
 the diagnostic script is retained only in session storage. No dependencies were
@@ -223,7 +222,7 @@ or automate the real vault to reproduce the disposable tests.
    app cases passed across three commands (5 arrival, 36 remaining preview/UI,
    1 live-color case), including all three required preview specs. Exact
    selectors and limitations remain in the earlier root handoff entry. These
-   are historical checks, not verification of the latest repairs. The newest
+   are historical checks, not verification of the latest repairs. A recent
    entry records the latest 8 targeted backlink tests, combined preview run,
    earlier failing arrival console assertion and incomplete stock-thumbnail
    comparison. None is a full Commons/consumer gate or HTML++ full

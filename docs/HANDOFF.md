@@ -8,6 +8,16 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-12-18 — Stage 13.4 consumer checkpoints
+
+- At the user's request to commit everything, HTML++ was committed as
+  `7fd928e6e54c` and Steady Links as `0b64e954b54a`, both on
+  `commons-adoption`. The Commons source checkpoint is `ab08961`.
+- These are local checkpoints, not a claim that scrolling is fixed or the
+  full review gates passed. No repository was pushed. See
+  [`keyboard-peek/NEXT-SESSION.md`](keyboard-peek/NEXT-SESSION.md) for the
+  next investigation and the remaining user-review gate.
+
 ## 2026-12-18 — Scrolling still laggy; checkpoint requested
 
 - The user reports that scrolling remains laggy despite the inconclusive
