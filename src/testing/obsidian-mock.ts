@@ -383,6 +383,10 @@ export class MockWorkspace {
         return Promise.resolve();
     }
 
+    openLinkText(_linktext: string, _sourcePath: string): Promise<void> {
+        return Promise.resolve();
+    }
+
     containerEl: { ownerDocument: { defaultView: unknown } } = {
         ownerDocument: { defaultView: globalThis.window },
     };

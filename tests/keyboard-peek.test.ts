@@ -142,6 +142,16 @@ describe('keyboard-peek', () => {
     }
 
     describe('Mod hold delay', () => {
+        it('supports a shorter provider-specific hold delay', () => {
+            const p = makeProvider();
+            track(registerKeyboardPeekProvider(app, p.provider, { delayMs: 150 }));
+            keydown(document, 'Control');
+            vi.advanceTimersByTime(149);
+            expect(p.open).not.toHaveBeenCalled();
+            vi.advanceTimersByTime(2);
+            expect(p.open).toHaveBeenCalledTimes(1);
+        });
+
         it('opens the peek after the hold delay and not before', () => {
             const p = makeProvider();
             track(registerKeyboardPeekProvider(app, p.provider));

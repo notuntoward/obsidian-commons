@@ -7,6 +7,13 @@ const line = (top: number, bottom: number, lineTop: number, lineBottom: number):
 });
 
 describe('match geometry', () => {
+	it('does not retrace overlapping line edges inside a joined outline', () => {
+		const first = { left: 20, right: 200, top: 10, bottom: 30 };
+		const second = { left: 0, right: 80, top: 26, bottom: 46 };
+		expect(joinedOutlinePath([first, second])).toBe(joinedOutlinePath([
+			{ ...first, bottom: 28 }, { ...second, top: 28 },
+		]));
+	});
 	it('merges touching boxes on one line but keeps separate lines apart', () => {
 		const merged = mergeLineBoxes([
 			{ left: 0, right: 10, top: 0, bottom: 10 },

@@ -17,6 +17,40 @@ export interface PdfTextSelection {
     text: string;
 }
 
+export interface PdfViewPosition {
+    page: number;
+    left: number;
+    top: number;
+    zoom: number;
+}
+
+export function buildPdfRectSubpath(
+    page: number,
+    rect: readonly [number, number, number, number],
+): string | null {
+    if (!Number.isInteger(page) || page < 1 || !rect.every(Number.isFinite)) return null;
+    const [x1, y1, x2, y2] = rect;
+    const left = Math.min(x1, x2);
+    const top = Math.min(y1, y2);
+    const right = Math.max(x1, x2);
+    const bottom = Math.max(y1, y2);
+    if (left === right || top === bottom) return null;
+    return `#page=${page}&rect=${left},${top},${right},${bottom}`;
+}
+
+export function buildPdfPageSubpath(page: number): string | null {
+    if (!Number.isInteger(page) || page < 1) return null;
+    return `#page=${page}`;
+}
+
+export function buildPdfViewSubpath(position: Omit<PdfViewPosition, 'zoom'> & { zoom?: number }): string | null {
+    const { page, left, top, zoom } = position;
+    if (!Number.isInteger(page) || page < 1 ||
+        ![left, top].every(Number.isFinite) ||
+        (zoom !== undefined && (!Number.isFinite(zoom) || zoom <= 0))) return null;
+    return `#page=${page}&offset=${left},${top}${zoom === undefined ? '' : `,${zoom}`}`;
+}
+
 export function buildPdfSelectionSubpath(selection: PdfTextSelection, color: string): string {
     const [startIndex, startOffset, endIndex, endOffset] = selection.range;
     const safeColor = /^[a-z][a-z0-9_-]*$/i.test(color) ? color : "yellow";

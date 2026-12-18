@@ -165,7 +165,7 @@ export const PREVIEW_OUTLINE_PAD_Y = 1.5;
 /** One rounded polygon around the whole target, joined line to line like a browser outline. */
 export function previewOutlinePath(lines: readonly PreviewLine[]): string {
     if (!lines.length) return '';
-    const padded = mergeLineBoxes(lines).map((line) => ({
+    const padded = mergeLineBoxes(lines, undefined, Number.POSITIVE_INFINITY).map((line) => ({
         left: line.left - PREVIEW_OUTLINE_PAD_X,
         right: line.right + PREVIEW_OUTLINE_PAD_X,
         top: line.top - PREVIEW_OUTLINE_PAD_Y,

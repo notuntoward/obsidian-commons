@@ -86,8 +86,38 @@ decisions, incomplete work and verification gates.
   latest paint were accepted and the affected full gates passed. Disposable
   tests cover reopening, reload, zoom/rotation, overlap, simultaneous views and
   stock selection interaction. Virtualization, mobile parity and selection
-  coexistence with PDF++ remain unverified; note creation and sidebar work were
-  deferred to Stage 13.4.
+  coexistence with PDF++ remain unverified. PDF-file writes remain deferred;
+  Stage 13.4 implements Markdown note output and sidebar navigation.
+
+- [ ] Obtain user review of Stage 13.4 before its full gates. The persisted PDF
+  output mode routes page, view, outline, rectangle, text-selection and annotation links
+  exclusively to the clipboard or the cursor in the last open Markdown note;
+  it does not create notes, and PDF-file writes remain deferred. Review the
+  native hierarchical TOC/thumbnails sidebar, single-row HTML-style toolbar,
+  combined Links/format menu, annotation Copy format, and existing-tab reuse
+  for PDF and HTML. Latest repairs cover TOC reveal, one-motion warm/cold
+  arrivals, justified contours, live color retention, late rectangle preview
+  fitting, native embed width syntax and final painted preview colors/dimming.
+  Earlier repairs retain document-only two-page views, pop-out palette lifetime
+  and saved-highlight source-tab reuse/flash.
+  Right-click or double-click the mark to edit its saved link in that note.
+  Exact-PDF profiling additionally repaired cross-page backlink repaint and
+  hidden-tab/unequal-page-width arrival. Commons' 72 targeted tests and all
+  23 required preview cases pass; the new sustained-arrival case still
+  intermittently reports a PDF.js layer-rendering error, also observed with
+  unified preview disabled. Main scrolling remains laggy; the user reports
+  substantially faster previews. After a missing blue highlight was reported
+  following Ctrl+Enter/Enter, a later screenshot showed no mark while HTML++
+  was disabled. With HTML++ subsequently enabled, a live probe found a blue
+  overlay at the target. After restart and repeating the keyboard sequence,
+  the user confirmed it remains visible. Screenshot-free live traces identify
+  costly PDF.js style recalculation but not its cause. The disposable
+  1.15.0 app creates a matching overlay; Main is 1.15.1. Duplicate PDF tabs no
+  longer all refresh on a focus change; focused
+  tests pass, but the latest combined preview run has one transport failure.
+  Do not call the focused batch or Stage 13.4 complete.
+  Full Commons/consumer gates and HTML++ full build/browser suite remain
+  review-gated. See [`HANDOFF.md`](HANDOFF.md).
 
 - [x] Accept numeric SingleFile highlight IDs as well as existing eight-character IDs in HTML++ annotation subpaths.
 - [x] Add Obsidian mock coverage for `MenuItem.setDisabled()` and `setWarning()` used by HTML++ menus.

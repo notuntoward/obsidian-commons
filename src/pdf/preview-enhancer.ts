@@ -2,7 +2,7 @@ import type { App, TFile, WorkspaceLeaf } from 'obsidian';
 import { minReadablePreviewPx, noteXHeightRatio, type PreviewControls } from '../keyboard-peek';
 import { createPreviewPathHeader } from '../preview-focus';
 import { setTimeoutIn } from '../windows';
-import { openFileInLeaf } from '../workspace';
+import { openPreviewFile } from '../workspace';
 import { createPdfPreviewController, parsePdfSubpath, preparePdfPreview, type PdfPreviewController } from './index';
 
 export interface PdfPreviewEnhancer {
@@ -98,14 +98,10 @@ export function openPdfLink(
     win: Window,
     options: { newLeaf: boolean; preferredLeaf?: WorkspaceLeaf | null },
 ): Promise<void> {
-    return openFileInLeaf(app, file, {
+    return openPreviewFile(app, file, {
         preferredWindow: win,
-        ...(options.newLeaf
-            ? { reuseExisting: false }
-            : {
-                reuseExisting: false,
-                ...(options.preferredLeaf ? { preferredLeaf: options.preferredLeaf } : {}),
-            }),
-        ...(subpath ? { eState: { subpath } } : {}),
+        newLeaf: options.newLeaf,
+        sourceLeaf: options.preferredLeaf,
+        subpath,
     }).then(() => undefined);
 }

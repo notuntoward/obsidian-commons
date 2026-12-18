@@ -3,6 +3,116 @@ import { MockApp, MockTFile } from '../src/testing/obsidian-mock';
 import { discoverPdfBacklinks, installPdfBacklinkHighlights } from '../src/pdf';
 
 describe('PDF backlink discovery and highlights', () => {
+    it('renders saved PDF backlink highlights at a legible opacity', () => {
+        const app = new MockApp();
+        const pdf = new MockTFile('sample.pdf', 'sample');
+        app.vault.getMarkdownFiles = () => [];
+        Reflect.set(app.metadataCache, 'getFirstLinkpathDest', () => pdf);
+        const container = document.createElement('div');
+        const view = { getViewType: () => 'pdf', file: pdf, containerEl: container };
+        Reflect.set(app.workspace, 'getLeavesOfType', () => [{ view }]);
+        document.body.append(container);
+        const dispose = installPdfBacklinkHighlights(app as never);
+        try {
+            const styles = document.querySelector<HTMLStyleElement>('style[data-commons-pdf-backlinks]');
+            expect(styles?.textContent).toContain('opacity: 0.32');
+            expect(styles?.textContent).not.toContain('opacity: 0.16');
+        } finally {
+            dispose();
+            container.remove();
+        }
+    });
+
+    it('caches backlink discovery across PDF render mutations', async () => {
+        const app = new MockApp();
+        const pdf = new MockTFile('sample.pdf', 'sample');
+        let discoveryCalls = 0;
+        app.vault.getMarkdownFiles = () => {
+            discoveryCalls++;
+            return [];
+        };
+        Reflect.set(app.metadataCache, 'getFirstLinkpathDest', () => pdf);
+        const container = document.createElement('div');
+        const view = { getViewType: () => 'pdf', file: pdf, containerEl: container };
+        Reflect.set(app.workspace, 'getLeavesOfType', () => [{ view }]);
+        document.body.append(container);
+        const dispose = installPdfBacklinkHighlights(app as never);
+        try {
+            container.append(document.createElement('div'));
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            expect(discoveryCalls).toBe(1);
+        } finally {
+            dispose();
+            container.remove();
+        }
+    });
+
+    it('refreshes only the newly active PDF when duplicate tabs are open', () => {
+        const app = new MockApp();
+        const pdf = new MockTFile('sample.pdf', 'sample');
+        const source = new MockTFile('source.md', 'source');
+        app.vault.getMarkdownFiles = () => [source];
+        Reflect.set(app.metadataCache, 'getFileCache', () => ({
+            links: [{
+                link: 'sample.pdf#page=1&selection=0,0,0,5',
+                original: '[[sample.pdf#page=1&selection=0,0,0,5]]',
+                displayText: '',
+                position: { start: { line: 0, col: 0, offset: 0 }, end: { line: 0, col: 40, offset: 40 } },
+            }],
+        }));
+        Reflect.set(app.metadataCache, 'getFirstLinkpathDest', () => pdf);
+        const createLeaf = () => {
+            const container = document.createElement('div');
+            const getPageView = vi.fn(() => null);
+            document.body.append(container);
+            return {
+                view: {
+                    getViewType: () => 'pdf', file: pdf, containerEl: container,
+                    viewer: { child: { pdfDocument: { numPages: 1 }, pdfViewer: { pdfViewer: {
+                        currentScale: 1, currentPageNumber: 1, getPageView, eventBus: { on: vi.fn(), off: vi.fn() },
+                    } } } },
+                },
+                getPageView,
+            };
+        };
+        const first = createLeaf();
+        const second = createLeaf();
+        Reflect.set(app.workspace, 'getLeavesOfType', () => [first, second]);
+        const dispose = installPdfBacklinkHighlights(app as never);
+        try {
+            first.getPageView.mockClear();
+            second.getPageView.mockClear();
+            app.workspace.trigger('active-leaf-change', second);
+            expect(first.getPageView, 'an inactive duplicate must not be rescanned').not.toHaveBeenCalled();
+            expect(second.getPageView, 'the newly active PDF must be refreshed').toHaveBeenCalled();
+        } finally {
+            dispose();
+            first.view.containerEl.remove();
+            second.view.containerEl.remove();
+        }
+    });
+
+    it('includes page-only references for PDF sidebar navigation', () => {
+        const app = new MockApp();
+        const pdf = new MockTFile('sample.pdf', 'sample');
+        const source = new MockTFile('page-note.md', 'page note');
+        app.vault.getMarkdownFiles = () => [source];
+        Reflect.set(app.metadataCache, 'getFileCache', () => ({
+            links: [{
+                link: 'sample.pdf#page=2',
+                original: '[[sample.pdf#page=2]]',
+                displayText: '',
+                position: { start: { line: 0, col: 0, offset: 0 }, end: { line: 0, col: 26, offset: 26 } },
+            }],
+        }));
+        Reflect.set(app.metadataCache, 'getFirstLinkpathDest', (path: string) => path === 'sample.pdf' ? pdf : null);
+
+        const backlinks = discoverPdfBacklinks(app as never, pdf as never);
+
+        expect(backlinks.resolved).toHaveLength(1);
+        expect(backlinks.resolved[0]?.subpath).toBe('#page=2');
+    });
+
     it('preserves duplicate resolved occurrences and reports unresolved targets', () => {
         const app = new MockApp();
         const pdf = new MockTFile('sample.pdf', 'sample');
@@ -36,7 +146,7 @@ describe('PDF backlink discovery and highlights', () => {
         expect(occurrences.unresolved[0]?.sourcePath).toBe(second.path);
     });
 
-    it('paints one independent overlay per resolved selection without reacting to its own DOM writes', async () => {
+    it('keeps saved highlights intact while unrelated PDF pages and sidebar controls render', async () => {
         const app = new MockApp();
         const pdf = new MockTFile('sample.pdf', 'sample');
         const source = new MockTFile('source.md', 'source');
@@ -66,13 +176,18 @@ describe('PDF backlink discovery and highlights', () => {
         layer.append(item);
         page.append(layer);
         page.getBoundingClientRect = () => new DOMRect(0, 0, 600, 800);
-        document.body.append(page);
+        const container = document.createElement('div');
+        const otherPage = document.createElement('div');
+        otherPage.className = 'page';
+        otherPage.dataset.pageNumber = '2';
+        container.append(page, otherPage);
+        document.body.append(container);
 
         const leaf = {
             view: {
                 getViewType: () => 'pdf',
                 file: pdf,
-                containerEl: page,
+                containerEl: container,
                 viewer: { child: { pdfDocument: { numPages: 1 }, pdfViewer: { pdfViewer: {
                     currentScale: 1,
                     currentPageNumber: 1,
@@ -96,11 +211,13 @@ describe('PDF backlink discovery and highlights', () => {
         });
 
         const onStatus = vi.fn();
+        const onActivate = vi.fn();
         let dispose = () => {};
         try {
             dispose = installPdfBacklinkHighlights(app as never, {
                 getColor: () => 'yellow',
                 onStatus,
+                onActivate,
             });
 
             expect(page.querySelectorAll('.commons-pdf-backlink-highlight')).toHaveLength(1);
@@ -108,6 +225,26 @@ describe('PDF backlink discovery and highlights', () => {
             await new Promise((resolve) => setTimeout(resolve, 100));
             expect(page.querySelectorAll('.commons-pdf-backlink-highlight')).toHaveLength(1);
             expect(onStatus).toHaveBeenCalledOnce();
+            const highlight = page.querySelector<HTMLElement>('.commons-pdf-backlink-highlight')!;
+            app.workspace.trigger('active-leaf-change', { view: { getViewType: () => 'markdown' } });
+            expect(page.querySelector('.commons-pdf-backlink-highlight'), 'switching to a note must not repaint PDF tabs').toBe(highlight);
+            expect(onStatus).toHaveBeenCalledOnce();
+            highlight.getBoundingClientRect = () => new DOMRect(20, 30, 50, 18);
+            container.append(document.createElement('button'));
+            otherPage.append(document.createElement('canvas'));
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            expect(page.querySelector('.commons-pdf-backlink-highlight'), 'unrelated rendering must not rebuild saved highlights').toBe(highlight);
+            expect(onStatus).toHaveBeenCalledOnce();
+            item.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 25, clientY: 35 }));
+            item.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 25, clientY: 35 }));
+            expect(onActivate, 'both double-click and right-click open the saved source link').toHaveBeenCalledTimes(2);
+            item.textContent = 'HELLO AGAIN';
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            expect(page.querySelectorAll('.commons-pdf-backlink-highlight')).toHaveLength(1);
+            expect(page.querySelector('.commons-pdf-backlink-highlight'), 'changed target text must refresh its geometry').not.toBe(highlight);
+            const updated = page.querySelector('.commons-pdf-backlink-highlight');
+            app.workspace.trigger('active-leaf-change', leaf);
+            expect(page.querySelector('.commons-pdf-backlink-highlight'), 'activating a PDF must restore its highlights').not.toBe(updated);
         } finally {
             dispose();
             if (originalGetClientRects) {
@@ -117,7 +254,7 @@ describe('PDF backlink discovery and highlights', () => {
             }
         }
         expect(page.querySelectorAll('.commons-pdf-backlink-layer'), 'disposal removes the owned overlay layer').toHaveLength(0);
-        page.remove();
+        container.remove();
     });
 
     it.each([

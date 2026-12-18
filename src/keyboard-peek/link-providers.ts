@@ -1,5 +1,5 @@
 import { MarkdownView, Notice, TFile, type App } from 'obsidian';
-import { getMainWindow, openFileInLeaf } from '../workspace';
+import { getMainWindow, openPreviewFile } from '../workspace';
 import { detectLinkAtCursor, isBareDomain, parseLinkDestination } from '../links';
 import { createPdfPreviewEnhancer, openPdfLink, parsePdfSubpath } from '../pdf';
 import { activeSourceView, cursorAnchorElement, openNativeHoverPreview } from './native-hover';
@@ -210,10 +210,10 @@ function createPeekProvider(
                     await openPdfLink(app, dest, candidate.subpath, win, { newLeaf });
                     return;
                 }
-                await openFileInLeaf(app, dest, {
+                await openPreviewFile(app, dest, {
                     preferredWindow: win,
-                    reuseExisting: false,
-                    ...(sourceLeaf ? { preferredLeaf: sourceLeaf } : {}),
+                    newLeaf,
+                    sourceLeaf,
                 });
             };
             const pdf = isPdf
@@ -224,7 +224,7 @@ function createPeekProvider(
                       win,
                       autoReadable: readableZoom,
                       unifiedChrome: unifiedPreview(),
-                      open: () => openPdfLink(app, dest, candidate.subpath, win, { newLeaf: true }),
+                      open: () => openPdfLink(app, dest, candidate.subpath, win, { newLeaf: false }),
                       onOpenError: (error: unknown) => {
                           if (options.onOpenError) options.onOpenError(error);
                           else new Notice('Could not open the PDF preview target: ' + String(error));

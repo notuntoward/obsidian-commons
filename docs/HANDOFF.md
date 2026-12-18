@@ -8,6 +8,361 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-12-18 — Scrolling still laggy; checkpoint requested
+
+- The user reports that scrolling remains laggy despite the inconclusive
+  style-rule comparison below. Do not treat the temporary improvement as a
+  fix. The requested checkpoint commit covers this Commons checkout only;
+  HTML++ and Steady Links still contain separate uncommitted Stage 13.4 work.
+- Resume with [`keyboard-peek/NEXT-SESSION.md`](keyboard-peek/NEXT-SESSION.md):
+  it records the exact PDF, the real/test mismatch, results, uncertainties,
+  possible next investigations and the review gate. Full validation and
+  publication were not authorized by the checkpoint request.
+
+## 2026-12-18 — Duplicate tabs and missing keyboard-arrival highlight
+
+- The user reports preview speed is now much better, but Ctrl+Enter then Enter
+  for the supplied blue selection briefly flashes and leaves no visible mark.
+  A read-only Main screenshot showed the target unhighlighted while other marks
+  were visible. A subsequent live probe and the saved enabled-plugin list
+  showed HTML++ was disabled at that time; that explains this observation, but
+  does not establish its state during the original report. The user enabled
+  HTML++, returned to page 10, and reran the read-only probe: it found one
+  matching indexed link and a blue overlay at the target, visible with opacity
+  0.32. After restarting Obsidian and repeating Ctrl+Enter then Enter, the user
+  confirmed that the blue highlight remains visible. This does not establish
+  why it disappeared originally. Main reports Obsidian 1.15.1; the isolated
+  harness reports 1.15.0.
+- The user reports scrolling is still laggy after restart. Main's DevTools
+  showed HTML++ timer handlers taking 482 and 651 ms, forced reflows of 472 and
+  635 ms, and wheel events delayed over two seconds by a busy main thread.
+  A screenshot-free 80-second Performance recording during user scrolling
+  attributed 11.37 seconds of active time to style recalculation; the
+  heaviest `getBoundingClientRect` stack ran through PDF.js
+  `_compareElementPositions`, `binarySearchFirstItem`, `moveElementInDOM`,
+  and `_appendElement`. This is evidence of expensive PDF.js element ordering,
+  not proof of which stylesheet or plugin caused the recalculation. In a second
+  trace, HTML++'s `.view-content:has(> .hpp-pdf-toolbar) .textLayer ::selection`
+  matched 3,516 of 3,587 recorded invalidations; matching an invalidated node
+  does not prove that the selector caused the invalidation.
+- A headless synthetic DOM comparison showed no consistent timing difference
+  between that selector, a sibling selector and no rule. A separate disposable
+  real-PDF comparison with the rule present, removed from CSSOM, and HTML++
+  disabled reported 98, 100 and 95 ms of style recalculation respectively.
+  Each scrolled from page 9 to 18 with the verified HTML++ bundle; this 1.15.0
+  hidden harness did not reproduce Main's seconds-long recalculation. These
+  controls do not establish the result in Main or justify a speculative fix.
+- In Main, the user temporarily disabled that one selection rule through
+  CSSOM and reported much faster scrolling; after restoring it and scrolling
+  again, they reported scrolling was still fast. Both console outcomes were
+  observed and the rule was restored. Warmed pages or other timing differences
+  remain possible, so this is not evidence that the rule caused the lag.
+  DevTools screenshot capture and selector-stat settings were restored.
+- A second disposable comparison also loaded PDF++ 0.40.31 and Steady Links.
+  Its initial page-nine wait failed because PDF++ opened page one; a bounded
+  probe established that condition. Explicitly selecting page nine allowed the
+  two comparisons to scroll to page 11: style recalculation was 143 ms with
+  HTML++ enabled versus 122 ms disabled, without console errors. This also did
+  not reproduce Main's delay. All disposable runs used synthetic notes and
+  isolated profiles; they did not reproduce the user's complete plugin/theme
+  environment.
+- The final vault audit completed successfully: only the user-authorized
+  community-plugin enablement differed from the pre-observation snapshot.
+  No new runtime change was made for scrolling. Since the lag persists, compare
+  equivalent cold page loads with and without the candidate rule; warmed pages
+  cannot distinguish it from the PDF.js/render-cache hypothesis.
+- The same keyboard path with the supplied PDF, Steady Links and PDF++ 0.40.31
+  in an isolated profile yields a correctly positioned blue backlink after the
+  flash with one and four PDF tabs. This establishes DOM geometry/style there,
+  not painted pixels or Main's outcome. It is not a fix for the reported loss.
+- The user suspected multiple open copies. Instrumented activation of four PDF
+  tabs showed one `getPageView` lookup in each of the three inactive copies.
+  `active-leaf-change` formerly called `refreshAll`, rebuilding all PDF overlays.
+  It now refreshes only the newly activated PDF; `layout-change`, metadata and
+  vault invalidations still refresh all, preserving other visible panes. After
+  the change, the same probe observed zero lookups in inactive copies. This
+  proves the unnecessary work is removed, not that it caused the earlier lag.
+  No warning or automatic tab closing was added.
+- Two focused regressions were verified failing specifically before the change:
+  switching to Markdown must not repaint a PDF, and activating one duplicate
+  must not rescan another. `tests/pdf-backlink.test.ts`: 8 passed; Commons
+  typecheck and changed-file normal/community lint passed.
+- HTML++ fast bundle: `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`,
+  SHA-256 `e836159881ee3b0d7b9632637026cac4ade2c2abe4353ad5c8bc11c94c191eb8`.
+  Its compiled active-leaf callback was inspected. Steady Links' artifact is
+  unchanged. The three required preview specs plus two disposable probes ran:
+  24 passed, one failed on `Transport destroyed`; its focused rerun passed,
+  but the combined run is not green. The earlier unequal-width arrival case's
+  intermittent PDF.js error also remains unresolved. Full gates and publication
+  remain explicitly review-gated.
+
+## 2026-12-18 — Measured PDF repaint and arrival repair; review still open
+
+- Used a local copy of the explicitly supplied 101-page PDF in the disposable
+  Obsidian 1.15.0 harness, with synthetic notes containing the supplied subpaths.
+  The original PDF hash remained unchanged. No personal settings were imported.
+  The harness used its normal hidden desktop and anti-throttling flags.
+- Backlink discovery caching did not address repeated geometry work: unrelated
+  page/sidebar mutations still destroyed every saved-highlight layer. Repaint now
+  coalesces affected pages only, retains other pages' layers and avoids retaining
+  canceled timer closures. The same three-reference wheel probe fell from 601
+  mutation records to 276; sampled plugin Range geometry work fell from 23 CPU
+  samples to 2. Frame times varied enough that this is not proof of smooth Main
+  scrolling or of eliminating the reported multi-second preview delay.
+- Reproduced the two-step written-annotation visit from a reading preview.
+  The hidden destination retained its old page-width scale; delayed activation
+  resize changed it after centering, removing the flash. This PDF also has
+  slightly unequal page widths. Preparation now waits for a visible container,
+  loads/selects the target page without scrolling, then recalculates its preset.
+  The exact-PDF frame probe retained one centered arrival through the later
+  resize. Flash duration is two seconds: 1.4 seconds held, then a 0.6-second fade.
+- Enhanced previews temporarily suppress the native annotation highlight and
+  its competing delayed scroll. Disposal restores the original method without
+  overwriting a later patch. Native behavior outside these previews is unchanged.
+- Why Stage 11 did not catch this: its uniform small PDF and source-link/final
+  geometry assertions did not cover a hidden, differently sized destination
+  opened from a native written-annotation preview, or assert sustained painted
+  opacity. The new synthetic three-page regression uses unequal widths, the
+  reading-preview Open button and frame-by-frame geometry/opacity. Its geometry
+  assertions and the related unit regressions failed before the repairs.
+- Final library commands: 72 tests pass across `pdf-backlink`, `pdf-subpath`,
+  `pdf-offset-preview` and `guardrails`; Commons typecheck and changed-runtime
+  normal/community lint pass. Both consumer typechecks and fast bundles pass.
+  All 23 cases in the three required preview specs pass. Do not describe the
+  whole focused batch as green: the new arrival case intermittently logs
+  PDF.js `injectLinkAnnotations` before render, despite passing its arrival and
+  duration assertions. The same error reproduced with unified preview disabled
+  (one of three native-preview controls). It remains visible in the test result;
+  no console-error filter was added. A speculative native-zoom alternative did
+  not fix it and was removed.
+- Exact-PDF probes with HTML++ and Steady Links: reading selection preview
+  about 1.45 seconds, fresh source-keyboard preview about 1.43 seconds; TOC reveal
+  selects a native entry. Thumbnail clicks completed in 460/386 ms, but those
+  pages were already partially rendered; this is not a cold-cache comparison.
+  The disabled-plugin diagnostic collected scrolling metrics, then failed
+  to find its expected sidebar menu. That driver failure leaves the stock
+  thumbnail comparison incomplete; it is not evidence of a stock product bug.
+  The temporary probe is removed from the checkout, retained in session storage.
+  The cleaned permanent arrival regression still fails its console assertion;
+  geometry/duration assertions pass. This does not reproduce the user's
+  5-6-second Main preview. The attempted read-only `vault=Main` CLI probe could not connect;
+  do not infer the live app's artifact, version or configuration from the
+  disposable instance. The vault audit reported zero changes; its command
+  runner timed out after printing that report.
+- Verified artifacts: HTML++ `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`
+  SHA-256 `753a5328c18e8bdef5e7fe508bfe67dfeed1c12efc47b77710d97fdc24886221`;
+  Steady Links `C:\Users\scott\repos\obsidian-steady-links\main.js`
+  SHA-256 `1ac22ec541aa89eecea34ae43cbf05b21f9198bd8e140d355ed6c3d8fffb1598`.
+  Both contain the preview-ownership fingerprint. All three original checkouts
+  remain on `commons-adoption`, uncommitted; none was published or reloaded in
+  Main during this investigation. Full Commons/consumer/build/browser gates and
+  publication still require user review. Stage 13.4 is not fully verified.
+
+## 2026-12-18 — Real-PDF feedback: navigation, repaint and contextual dimming
+
+- PDF backlink repaint mutations now debounce with a 16 ms quiet timer instead
+  of scheduling every observer delivery; discovery remains cached until metadata
+  or vault changes invalidate it.
+- PDF/keyboard preview hold time is provider-specific: PDF previews open after
+  150 ms rather than the shared 400 ms markdown hold.
+- Selection, annotation and rectangle navigation now flashes on the first
+  ready target instead of waiting for two identical geometry samples.
+- Preview page and offset targets dim contextual native/PDF++ highlights.
+  Selection previews dim every contextual annotation and use a page-local
+  grayscale/saturation backdrop; annotation previews preserve the target and dim
+  neighbors. The painted-pixel app regressions pass.
+- The stock synthetic invalid-page assignment was removed; 100 Commons focused
+  tests and both plugin typechecks pass. HTML++ and Steady Links bundles were
+  rebuilt and reloaded. Full gates remain pending real-vault review.
+
+## 2026-12-18 — Stage 13.4 feedback repairs: menu, contrast and PDF refresh cost
+
+- PDF toolbar headings now use Obsidian label menu items, so `Links` and
+  `Link format` render as headings with subordinate actions properly indented.
+- Saved PDF backlink highlights use 32% opacity instead of 16%, with a stronger
+  selection-preview fill; the PDF++ paint regression passes and keeps text readable.
+- Backlink discovery is cached per PDF path between metadata/PDF mutations;
+  metadata, layout, vault rename/delete and resolved events invalidate the cache.
+- PDF preview setup now starts from the requested page only when that page exists,
+  avoiding an invalid page-count jump in synthetic and stock PDF paths.
+- Verified targeted gates: Commons PDF backlink tests 7/7, HTML++ unit tests
+  44/44, both consumer typechecks, 26 of 29 combined disposable app cases and
+  the 3 affected reruns pass. Full Commons/consumer gates and HTML++ full build
+  remain pending user review; no commit or publication occurred.
+
+## 2026-12-18 — Stage 13.4 native toolbar, arrival and preview paint repairs
+
+- HTML++ now uses one native thumbnails/TOC sidebar and one toolbar row.
+  Shared HTML annotation controls sit beside native sidebar/page controls;
+  native magnifying-glass zoom controls remain at the end. Page/View actions
+  and format presets share the Links menu. TOC rows navigate normally;
+  their context menu outputs an exact destination through Note/Copy mode.
+  Reveal chooses and expands the nearest chapter, including before the first
+  TOC entry. Native annotation Copy now obeys the selected link format.
+- Colored text selections remain visible after output. Justified text uses a
+  continuous contour; late preview layout recenters/refits rectangle targets
+  unless the user has positioned the preview. Rectangle embeds accept native
+  image sizing, for example `![[sample.pdf#page=2&rect=60,180,540,420|240]]`.
+  The disposable regression verifies a 240-by-120 crop.
+- Saved selection previews use their link color, suppress the stock yellow
+  underpaint, and dim contextual native annotations even when the selection
+  overlaps no annotation. Screenshot-pixel regressions verify pink rather
+  than orange, preserved native target colors, and desaturated neighbors.
+  A temporary disposable copy of the supplied PDF/link confirmed this paint
+  path; source PDF/note hashes stayed unchanged. Derived context backlinks
+  were not reproduced by that diagnostic. Temporary diagnostics were removed.
+- Rich-link navigation prepares the target before centering/flashing instead
+  of first running native page navigation. Cold views are hooked at creation
+  and wait for PDF.js page creation. A trace caught negative viewport sizes
+  immediately after reactivating a hidden PDF tab: preparation now waits for
+  positive dimensions and resumes paused offscreen rendering. Rectangles wait
+  for the resized page to render before flashing. New hidden-layout/paused
+  regressions failed as expected before the fix. Warm annotation and cold
+  selection scroll regressions exposed intermediate jumps; the position case
+  is preservation coverage and also passed without its preparation optimization.
+- Final focused validation (exit 0): Commons `vitest run` selected 12 PDF,
+  geometry, preview, guardrail and workspace files (181 tests); HTML++
+  `vitest run tests/main.test.ts tests/view/hover-preview.test.ts` (44 tests).
+  The two-test link-format stewardship suite also passed, including the native
+  rectangle-width example. Both typechecks and changed-runtime normal/community lint passed.
+  The normal configured lint scope excludes the testing mock; an initial
+  explicit ignored-file warning was corrected by selecting runtime files.
+  No full build/check or consumer sweep was run.
+- Disposable Playwright validation: the five rectangle/one-scroll/cold-open
+  cases passed, followed by the remaining 36 cases across
+  `pdf-toolbar-review`, `pdf-preview-paint`, `pdf-page-view-copy`,
+  `pdf-backlink-paint`, `preview-zoom`, `pdf-annotation-link`, and
+  `pdf-unified-preview`. Both commands exited 0; the latter includes all three
+  required preview specs. The separate armed-color/pointer-palette regression
+  also passed, for 42 final app cases in total. Earlier failed app runs are not passing evidence.
+  The harness uses isolated synthetic vaults and disables background
+  throttling; this does not establish real-vault or mobile acceptance.
+- Verified production bundles (newer than their recorded build starts,
+  readiness-error and colored-selection literal fingerprints present):
+  `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`, mtime
+  `2026-12-18T06:54:16.077Z`, SHA-256
+  `794b86dadaac3cdb3f9d78e415dfd200052034941a31c265d7ddcb6b000f2ed7`;
+  `C:\Users\scott\repos\obsidian-steady-links\main.js`, mtime
+  `2026-12-18T06:54:15.578Z`, SHA-256
+  `078f2db38904c82fdfc85f2ecd4cfba33265a3ea3d48841c60d3de18e81116ed`.
+- Commons and HTML++ retain uncommitted Stage 13.4 source/tests/docs and new
+  source/test files; nothing is staged. Steady Links has no tracked changes,
+  only its ignored rebuilt artifact. All remain on `commons-adoption`;
+  nothing was committed, pushed or tagged. Reload HTML++ and Steady Links for
+  user review before the full Commons, 12 impact-required consumer gates and
+  HTML++ full build/browser suite. PDF-file writing remains deferred.
+- Session transition: [`keyboard-peek/NEXT-SESSION.md`](keyboard-peek/NEXT-SESSION.md)
+  records the immediate user-review checklist, original checkout tips, dirty
+  and untracked implementation, code entry points and validation-reuse limits.
+  All three branches and both bundle hashes were rechecked for this handoff.
+  Only documentation changed; no checks/builds were needlessly rerun, and no
+  new publication or full-gate authorization was inferred.
+
+## 2026-12-18 — Stage 13.4 second PDF review repairs
+
+- View capture starts at the first partly visible page, not PDF.js's
+  majority-visible current page. Preview and destination navigation restore
+  the saved origin even when zoom is unchanged; hidden tabs wait for a viewport.
+  Unified previews hide the native PDF sidebar and toolbar.
+- HTML++ color buttons arm before selection and preserve the chosen color.
+  Pointer mode offers the selection palette. Cached selections belong to a
+  specific leaf/file; document switches, outside clicks and wheel scrolling
+  dismiss them. A bounded event trace found passive PDF scrolling dismissed
+  the focused pop-out palette; keyboard focus now survives that layout event.
+  Both themes cover arrows, Enter, passive scroll and actual wheel dismissal.
+  Temporary diagnostics were removed.
+- Right-click or double-click a saved-link highlight to visit its source
+  Markdown note. Existing source tabs are reused and the reference flashes;
+  remove the saved link there to remove the derived PDF mark. PDF++ on/off
+  app tests assert the original source leaf, visible flash and unchanged PDF.
+- Focused Commons tests: 146 across nine files; the 56-test workspace file was
+  rerun after correcting a test-only type comparison. HTML++: 44 unit tests.
+  Both typechecks and changed-source normal/community lint passed.
+  The three required preview specs plus page/view and backlink specs reported
+  32 passed and persisted a passing Playwright result; the shell wrapper
+  nevertheless timed out, so this is not a successful command-exit gate.
+  The eight selected selection/popup app cases then passed with exit 0.
+  Commands use `node node_modules/vitest/vitest.mjs run` with the workspace,
+  workspace-link-reuse, pdf-view-link, pdf-outline, pdf-subpath, pdf-backlink,
+  pdf-reading-preview, pdf-preview and guardrails test files; HTML++ selects
+  `tests/main.test.ts` and `tests/view/hover-preview.test.ts`. App commands use
+  `node node_modules/@playwright/test/cli.js test --config playwright.obsidian.config.ts`.
+- Fast production bundles verified after final runtime edits:
+  `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`, built
+  `2026-12-18T04:40:50.849Z`, SHA-256
+  `cb58d8574c2bb9d4dfed1476a72cad3ded9695dc99838dc1b430b41c3c4b3c57`;
+  `C:\Users\scott\repos\obsidian-steady-links\main.js`, built
+  `2026-12-18T04:39:25.040Z`, SHA-256
+  `d9956b7f279596d17f6ad05b3fa23fc6ff56ad0677a70fcb8ed51aa8176e538b`.
+  Newer mtimes and changed toolbar/shared PDF string fingerprints were checked.
+- All three original checkouts remain on `commons-adoption`. Commons and
+  HTML++ have uncommitted Stage 13.4 source/tests/docs; Steady Links has only
+  its ignored rebuilt artifact, no tracked edits. Nothing was committed/pushed.
+  Reload HTML++ and Steady Links for real-app review. Full Commons,
+  impact-selected 12 consumer gates and HTML++ build/browser suite remain
+  gated on user verification. The isolated synthetic harness disables
+  background throttling and does not prove the personal-vault outcome.
+
+## 2026-12-17 — Stage 13.4 review repairs
+
+- The Pages pane has a bounded, scrollable thumbnail column. The outline is a
+  nested list: titles navigate to their XYZ destinations and separate buttons
+  output links using the selected PDF output mode. The toolbar reuses HTML++
+  controls and swatches, adds link format and zoom controls, and reports that
+  PDF-file writing is required for Add note.
+- Commons shares ordinary-link reuse and preview navigation for PDF and HTML:
+  an existing target wins over the source leaf; explicit new-tab requests still
+  open a new tab. Steady Links uses the same preview-session Enter/Mod+Enter
+  policy. Focused disposable tests cover ordinary links, pinned Enter and a
+  rectangle preview visit; the latter compares painted pixels before and after
+  fading both with and without Steady Links.
+- Commons focused tests passed (201 across nine files) and typecheck passed.
+  Changed-source lint and community lint passed. HTML++ focused unit tests
+  passed (44), as did typecheck and changed-source lint. Six disposable PDF
+  cases passed against the rebuilt artifact. Two PDF++ 0.40.31 existing-tab
+  hover-mode cases passed, including the deliberately unsupported
+  hover-to-open mode. Other PDF++ interactions and pop-out link reuse remain
+  unverified. The disposable harness disables background throttling; its
+  results do not prove the real-vault outcome.
+- Fast bundles were verified at
+  `C:\Users\scott\repos\obsidian-html-plus-plus\main.js` (SHA-256
+  `80b4008e30588b8c7d275c928495a9d15d2f1b8f5f5407d4b3ddb52af54b7828`)
+  and `C:\Users\scott\repos\obsidian-steady-links\main.js` (SHA-256
+  `ea9e4caa6f4321f120e19bc534c1b94d9569deafa04cad52f0c8cff3c720a909`).
+  An outline load now rejects a changed PDF; its regression fails without
+  that guard.
+  User review of the real toolbar and link behavior remains pending before full
+  Commons and impact-required consumer gates, HTML++ full build and browser
+  suite. No Stage 13.4 commit or push was made.
+
+## 2026-12-17 — Stage 13.4 focused implementation checkpoint
+
+- Commons maps PDF-space rectangle bounds through PDF.js viewport transforms
+  and uses the available embed width when `width=` is absent. It also rounds
+  captured rectangle coordinates to PDF++ precision, discovers page-only PDF
+  backlinks, and resolves PDF outline destinations.
+- Focused Commons PDF tests pass (86 across 9 files), the targeted guardrail
+  test passes (9), and Commons typecheck plus changed-file lint pass. An
+  unintended full Commons build/check ran before review and failed one
+  guardrail (927/928 tests): the outline resolver's local `document` name
+  matched the bare-global scan. Renaming it to `pdfDocument` fixed the targeted
+  guardrail. The full gate was not rerun and is not green evidence.
+- HTML++ lint, community-review lint and typecheck pass; `tests/main.test.ts`
+  passes 34 tests. The two focused disposable PDF specs pass all 13 tests,
+  including durable note insertion, output-mode exclusivity, outline menu,
+  navigation-only thumbnails, PDF++ rectangle/crop parity, and rectangle-mode
+  crosshair activation/reset.
+- The fast HTML++ bundle was rebuilt and verified at
+  `C:\Users\scott\repos\obsidian-html-plus-plus\main.js` (SHA-256
+  `846745e465375cf6c1ba04f54afc70c134fd5a3ebe9c341d031c51c533a12cc2`);
+  the fingerprint `PDF link output: write to note` is present.
+- Stage 13.4 routes every PDF link action exclusively to clipboard or the
+  cursor in the last open Markdown note and awaits the note save. It creates no
+  note; PDF-file writes remain deferred. User review is pending before the
+  full Commons and impact-required consumer gates, HTML++ full build and full
+  browser suite. No Stage 13.4 commit, push or release was made. Virtualization,
+  PDF++ selection coexistence and real-device mobile parity remain unverified.
+
 ## 2026-12-16 — Stage 13.3 desktop checkpoint accepted
 
 - The user accepted the lighter PDF backlink highlight. The prior full gates
@@ -42,8 +397,9 @@ Detailed history through 2026-11-15 remains in:
   of the same PDF highlight is pending before the full commons and consumer
   gates and Stage 13.3 completion.
 - PDF++'s independent layer blocked text selection in the disposable fixture;
-  virtualization and mobile parity also remain unverified. PDF note creation
-  and the sidebar were deferred by the user to Stage 13.4.
+  virtualization and mobile parity also remain unverified. The PDF link
+  note-output workflow and sidebar were deferred by the user to Stage 13.4;
+  PDF-file writes remain separately deferred.
 
 ## 2026-12-16 — Stage 13.3 final interaction checks
 
@@ -65,8 +421,9 @@ Detailed history through 2026-11-15 remains in:
   tests. HTML++ browser tests passed 206; the disposable preview/backlink suite
   passed 26. The verified HTML++ bundle SHA-256 is
   `59315d522161cdf6603c4aa2e36de3f1ac0819bc9943846c62d378dd8c8742f2`.
-- The user chose to defer PDF note creation and the PDF sidebar to Stage 13.4.
-  PDF writes, tags, release and vault-link changes remain unauthorized.
+- The user chose to defer the PDF link note-output workflow and the PDF
+  sidebar to Stage 13.4. PDF-file writes, tags, release and vault-link changes
+  remain unauthorized.
 
 ## 2026-12-17 — Stage 13.3 PDF backlink rendering follow-up
 

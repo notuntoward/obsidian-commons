@@ -1,22 +1,39 @@
 import type { App, WorkspaceLeaf } from 'obsidian';
 import { ownerWindow, setTimeoutIn } from '../windows';
-import { patchLeafSetEphemeralState, patchPdfViewApplySubpath } from '../internals';
-import { focusLeafAndWindow } from '../workspace';
+import { patchLeafSetEphemeralState, patchPdfViewApplySubpath, patchPdfViewFactory, preparePdfNavigationPage } from '../internals';
+import { focusLeafAndWindow, registerOpenLinkReuse } from '../workspace';
 import { isPdfView } from './native';
 import { parsePdfSubpath } from './pdf-plus-format';
-import { findPdfPreviewTarget, flashPdfTarget, resolvePdfViewerForView, scrollToPdfRect, type PdfViewerHandle } from './index';
+import {
+    findPdfPreviewTarget,
+    flashPdfTarget,
+    resolvePdfViewerForView,
+    scrollToPdfRect,
+    scrollToPdfViewPosition,
+    type PdfViewerHandle,
+} from './index';
+
+const PDF_PAGE_RENDER_FINISHED = 3;
+const PDF_PAGE_STABLE_CHECKS = 3;
 
 export function installPdfSubpathNavigation(app: App): () => void {
     const pending = new Map<WorkspaceLeaf, () => void>();
-    const viewerHooks = new Map<WorkspaceLeaf, () => void>();
+    const viewerHooks = new Map<WorkspaceLeaf, { view: unknown; dispose: () => void }>();
+    const preparedDestinations = new WeakMap<WorkspaceLeaf, { view: unknown; subpath: string }>();
     let disposed = false;
+    const stopLinkReuse = registerOpenLinkReuse(app, (file) => file.extension.toLowerCase() === 'pdf');
     const handle = (leaf: WorkspaceLeaf, subpath: string): void => {
         pending.get(leaf)?.();
         if (disposed) return;
         const view = leaf.view;
         if (!isPdfView(view)) return;
         const parsed = parsePdfSubpath(subpath);
-        if (!parsed.rect && !parsed.search && !parsed.selection && !parsed.annotation) return;
+        const prepared = preparedDestinations.get(leaf);
+        const nativeDeferred = prepared?.view === view && prepared.subpath === subpath;
+        const offset = parsed.offset;
+        const zoom = offset?.zoom;
+        const hasLinkedZoom = Boolean(offset && zoom !== undefined && Number.isFinite(zoom) && zoom > 0);
+        if (!parsed.rect && !parsed.search && !parsed.selection && !parsed.annotation && !offset) return;
         const target = view as unknown as { contentEl?: HTMLElement; file?: unknown };
         const win = ownerWindow(view.containerEl ?? target.contentEl);
         if (!win) return;
@@ -26,7 +43,10 @@ export function installPdfSubpathNavigation(app: App): () => void {
         let attempts = 0;
         let cancelled = false;
         let cancelFlash: (() => void) | null = null;
-        let previous = '';
+        let zoomRequested = false;
+        let offsetRequested = false;
+        let targetPage: number | null = parsed.page ?? null;
+        let pageReadyChecks = 0;
         const cancel = (): void => {
             if (cancelled) return;
             cancelled = true;
@@ -43,6 +63,14 @@ export function installPdfSubpathNavigation(app: App): () => void {
                 cancel();
             }
         }
+        function retry(message: string): void {
+            if (++attempts >= 120) {
+                console.error(message);
+                cancel();
+                return;
+            }
+            schedule(50);
+        }
         function tick(): void {
             cancelTimer = null;
             if (cancelled) return;
@@ -56,6 +84,81 @@ export function installPdfSubpathNavigation(app: App): () => void {
             try {
                 const resolved = resolvePdfViewerForView(view);
                 installViewerHook(leaf);
+                if (resolved && offset) {
+                    const pdfViewer = resolved.pdfViewer as PdfViewerHandle['pdfViewer'];
+                    const pageNumber = targetPage ?? Number(pdfViewer.currentPageNumber);
+                    targetPage = pageNumber;
+                    const isTargetPageReady = (): boolean => {
+                        const pageView = pdfViewer.getPageView?.(pageNumber - 1);
+                        return (nativeDeferred || offsetRequested || Number(pdfViewer.currentPageNumber) === pageNumber) &&
+                            pageView?.renderingState === PDF_PAGE_RENDER_FINISHED;
+                    };
+                    if (!isTargetPageReady()) {
+                        pageReadyChecks = 0;
+                        retry('commons/pdf: linked PDF page did not become ready');
+                        return;
+                    }
+                    pageReadyChecks++;
+                    if (!zoomRequested && pageReadyChecks < PDF_PAGE_STABLE_CHECKS) {
+                        schedule(50);
+                        return;
+                    }
+                    if (!zoomRequested) {
+                        zoomRequested = true;
+                        if (hasLinkedZoom && zoom !== undefined && (!Number.isFinite(pdfViewer.currentScale) ||
+                            Math.abs(pdfViewer.currentScale - zoom) >= 0.001)) {
+                            pdfViewer.currentScaleValue = String(zoom);
+                            pageReadyChecks = 0;
+                            if (!nativeDeferred && Number(pdfViewer.currentPageNumber) !== pageNumber) {
+                                pdfViewer.currentPageNumber = pageNumber;
+                            }
+                            if (nativeDeferred) {
+                                void preparePdfNavigationPage(view, pageNumber)?.catch((error: unknown) =>
+                                    console.error('commons/pdf: rendering the zoomed destination failed', error));
+                            }
+                            schedule(50);
+                            return;
+                        }
+                    }
+                    if (!isTargetPageReady() || (hasLinkedZoom && zoom !== undefined &&
+                        (!Number.isFinite(pdfViewer.currentScale) || Math.abs(pdfViewer.currentScale - zoom) >= 0.001))) {
+                        pageReadyChecks = 0;
+                        retry('commons/pdf: linked PDF view did not become ready');
+                        return;
+                    }
+                    if (!offsetRequested) {
+                        if (pageReadyChecks < PDF_PAGE_STABLE_CHECKS) {
+                            schedule(50);
+                            return;
+                        }
+                        const scrollContainer = resolved.containerEl.querySelector<HTMLElement>('.pdf-viewer-container') ?? resolved.containerEl;
+                        const bounds = scrollContainer.getBoundingClientRect();
+                        // Hidden tabs have no viewport; wait for activation, or cancel quietly if they stay hidden.
+                        if (!bounds.width || !bounds.height) {
+                            if (++attempts >= 120) cancel();
+                            else schedule(50);
+                            return;
+                        }
+                        if (!scrollToPdfViewPosition({ pdfViewer, scrollContainer }, {
+                            page: pageNumber,
+                            left: offset.left,
+                            top: offset.top,
+                            zoom: hasLinkedZoom && zoom !== undefined ? zoom : pdfViewer.currentScale,
+                        })) throw new Error('PDF viewer could not restore the linked PDF offset');
+                        offsetRequested = true;
+                        pageReadyChecks = 0;
+                        schedule(50);
+                        return;
+                    }
+                    if (pageReadyChecks < PDF_PAGE_STABLE_CHECKS) {
+                        schedule(50);
+                        return;
+                    }
+                    if (!parsed.search && !parsed.selection && !parsed.rect && !parsed.annotation) {
+                        cancel();
+                        return;
+                    }
+                }
                 if (resolved && parsed.search && resolved.eventBus?.dispatch) {
                     resolved.eventBus.dispatch('find', {
                         source: resolved.pdfViewer,
@@ -73,16 +176,26 @@ export function installPdfSubpathNavigation(app: App): () => void {
                     return;
                 }
                 if (resolved && (parsed.selection || parsed.rect || parsed.annotation)) {
-                    if (parsed.rect) scrollToPdfRect(resolved, subpath, { fit: true });
+                    if (parsed.rect) {
+                        const viewer = resolved.pdfViewer as PdfViewerHandle['pdfViewer'];
+                        const pageView = viewer.getPageView?.((parsed.page ?? viewer.currentPageNumber ?? 1) - 1);
+                        if (pageView?.renderingState !== undefined && pageView.renderingState !== PDF_PAGE_RENDER_FINISHED) {
+                            retry('commons/pdf: linked rectangle page did not finish rendering');
+                            return;
+                        }
+                        scrollToPdfRect(resolved, subpath, { fit: true, align: 'center' });
+                        if (pageView?.renderingState !== undefined && pageView.renderingState !== PDF_PAGE_RENDER_FINISHED) {
+                            retry('commons/pdf: linked rectangle zoom did not finish rendering');
+                            return;
+                        }
+                    }
                     const handle: PdfViewerHandle = {
                         pdfViewer: resolved.pdfViewer as PdfViewerHandle['pdfViewer'],
                         scrollContainer: resolved.containerEl.querySelector<HTMLElement>('.pdf-viewer-container') ?? resolved.containerEl,
                     };
                     const target = findPdfPreviewTarget(handle, subpath);
                     if (target && (target.kind === 'selection' || target.kind === 'rect' || target.kind === 'annotation')) {
-                        const sample = JSON.stringify(target.fragments.map((rect) => [rect.left, rect.top, rect.width, rect.height]));
-                        if (sample === previous) cancelFlash = flashPdfTarget(handle, subpath, cancel);
-                        previous = sample;
+                        cancelFlash = flashPdfTarget(handle, subpath, cancel);
                     }
                     if (cancelFlash) return;
                 }
@@ -91,36 +204,53 @@ export function installPdfSubpathNavigation(app: App): () => void {
                 cancel();
                 return;
             }
-            if (++attempts >= 120) {
-                console.error('commons/pdf: linked PDF target did not become ready');
-                cancel();
-                return;
-            }
-            schedule(50);
+            retry('commons/pdf: linked PDF target did not become ready');
         }
         pending.set(leaf, cancel);
         schedule(0);
     };
     let disposeHook: (() => void) | null = null;
-    function installViewerHook(leaf: WorkspaceLeaf): void {
-        viewerHooks.get(leaf)?.();
+    let disposeFactory: (() => void) | null = null;
+    function installViewerHook(leaf: WorkspaceLeaf, view: unknown = leaf.view): void {
+        const current = viewerHooks.get(leaf);
+        if (current?.view === view) return;
+        current?.dispose();
         viewerHooks.delete(leaf);
-        if (!isPdfView(leaf.view)) return;
-        const dispose = patchPdfViewApplySubpath(leaf.view, (subpath) => {
+        if (!isPdfView(view)) return;
+        const dispose = patchPdfViewApplySubpath(view, (subpath) => {
+            if (leaf.view !== view) return;
+            pending.get(leaf)?.();
+            preparedDestinations.delete(leaf);
             const parsed = parsePdfSubpath(subpath);
-            if (!parsed.selection && !parsed.rect && !parsed.search && !parsed.annotation) return;
+            if (!parsed.selection && !parsed.rect && !parsed.search && !parsed.annotation &&
+                !parsed.offset) return;
             focusLeafAndWindow(app, leaf);
-            handle(leaf, subpath);
+            const preparation = parsed.page && (parsed.selection || parsed.rect || parsed.annotation || parsed.offset)
+                ? preparePdfNavigationPage(view, parsed.page) : null;
+            if (preparation) {
+                const destination = { view, subpath };
+                preparedDestinations.set(leaf, destination);
+                void preparation.then(() => {
+                    if (!disposed && leaf.view === view && preparedDestinations.get(leaf) === destination) handle(leaf, subpath);
+                }).catch((error: unknown) => {
+                    console.error('commons/pdf: rendering the destination page failed', error);
+                });
+            } else handle(leaf, subpath);
+            return preparation ? true : undefined;
         });
-        if (dispose) viewerHooks.set(leaf, dispose);
+        if (dispose) viewerHooks.set(leaf, { view, dispose });
     }
     const tryInstall = (): void => {
         if (disposed) return;
-        disposeHook ??= patchLeafSetEphemeralState(app, handle);
+        disposeFactory ??= patchPdfViewFactory(app, installViewerHook);
+        disposeHook ??= patchLeafSetEphemeralState(app, (leaf, subpath) => {
+            installViewerHook(leaf);
+            handle(leaf, subpath);
+        });
         const leaves = app.workspace.getLeavesOfType('pdf');
-        for (const [leaf, dispose] of viewerHooks) {
+        for (const [leaf, hook] of viewerHooks) {
             if (!leaves.includes(leaf)) {
-                dispose();
+                hook.dispose();
                 viewerHooks.delete(leaf);
             }
         }
@@ -133,8 +263,10 @@ export function installPdfSubpathNavigation(app: App): () => void {
     return () => {
         if (disposed) return;
         disposed = true;
+        stopLinkReuse();
         disposeHook?.();
-        for (const dispose of viewerHooks.values()) dispose();
+        disposeFactory?.();
+        for (const hook of viewerHooks.values()) hook.dispose();
         viewerHooks.clear();
         app.workspace.offref(layoutRef);
         app.workspace.offref(activeRef);

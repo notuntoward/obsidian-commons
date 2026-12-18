@@ -1,4 +1,5 @@
 import type { App } from 'obsidian';
+import { getHighlightColor, HIGHLIGHT_PALETTE } from '../color';
 import { centerScrollRect, panPreviewHorizontally } from '../geometry';
 import {
     computePreviewScale,
@@ -11,20 +12,25 @@ import {
 } from '../preview-focus';
 import { elementsXHeightRatio, perceivedFontPx as adjustPerceivedFontPx } from '../preview-focus/xheight';
 import { installOutlineStyles } from '../search';
-import { getPdfEmbedComponentFor, getPdfEmbedDocument, getPdfViewContainer, patchPdfEmbedFactory } from '../internals';
+import { getPdfEmbedComponentFor, getPdfEmbedDocument, getPdfViewContainer, patchPdfEmbedFactory, suppressPdfAnnotationHighlight } from '../internals';
 import { resolveNativePdfView, type PdfEventBus, type ResolvedPdfView } from './native';
 import { hasPdfPlusBridge, resolvePdfPlusPreview, resolvePdfPlusView } from './pdf-plus-bridge';
-import { parsePdfSubpath } from './pdf-plus-format';
+import { buildPdfRectSubpath, parsePdfSubpath } from './pdf-plus-format';
+import type { PdfViewPosition } from './pdf-plus-format';
 
 export { isPdfView } from './native';
+export { getPdfAnnotationText as readPdfAnnotationText } from '../internals';
+export { revealPdfOutlinePage, setPdfSidebarView } from '../internals';
 export type { ResolvedPdfView } from './native';
 export { parsePdfSubpath, PDF_PLUS_COMPAT_VERSION } from './pdf-plus-format';
-export { buildPdfSelectionSubpath } from './pdf-plus-format';
-export type { PdfSubpath, PdfTextSelection } from './pdf-plus-format';
+export { buildPdfPageSubpath, buildPdfRectSubpath, buildPdfSelectionSubpath, buildPdfViewSubpath } from './pdf-plus-format';
+export type { PdfSubpath, PdfTextSelection, PdfViewPosition } from './pdf-plus-format';
 export { createPdfPreviewEnhancer, openPdfLink } from './preview-enhancer';
 export type { PdfPreviewEnhancer, PdfPreviewEnhancerOptions } from './preview-enhancer';
 export { registerPdfFeatureOwner, registerPdfSharedFeature } from './ownership';
 export { installPdfSubpathNavigation } from './navigation';
+export { readPdfOutlineLinks, readPdfOutlineLinkForElement } from './outline';
+export type { PdfOutlineLink } from './outline';
 export { installReadingPdfPreview } from './reading-preview';
 export type { ReadingPdfPreviewOptions } from './reading-preview';
 export { discoverPdfBacklinks, installPdfBacklinkHighlights } from './backlinks';
@@ -91,12 +97,14 @@ interface PdfViewportLike {
     height?: number;
         convertToViewportRectangle?: (rect: number[]) => number[];
         convertToViewportPoint?: (x: number, y: number) => number[];
+    convertToPdfPoint?: (x: number, y: number) => number[];
 }
 
 interface PageViewLike {
     div?: HTMLElement;
     textLayer?: { div?: HTMLElement; textDivs?: HTMLElement[] };
     viewport?: PdfViewportLike;
+    renderingState?: number;
 }
 
 interface PdfJsViewerLike {
@@ -104,6 +112,7 @@ interface PdfJsViewerLike {
     currentScaleValue?: string;
     currentPageNumber?: number;
     container?: HTMLElement | null;
+    pdfDocument?: { numPages?: number };
     eventBus?: PdfEventBus;
     getPageView?: (index: number) => PageViewLike | undefined;
 }
@@ -111,6 +120,147 @@ interface PdfJsViewerLike {
 export interface PdfViewerHandle {
     readonly pdfViewer: PdfJsViewerLike;
     readonly scrollContainer: HTMLElement;
+}
+
+/** Capture the first visible PDF page, which can precede PDF.js's current page. */
+export function capturePdfViewPosition(handle: PdfViewerHandle): PdfViewPosition | null {
+    let page = handle.pdfViewer.currentPageNumber;
+    const zoom = handle.pdfViewer.currentScale;
+    if (!Number.isInteger(page) || !page || !Number.isFinite(zoom) || zoom <= 0) return null;
+    const scrollRect = handle.scrollContainer.getBoundingClientRect();
+    const firstVisible = Array.from(handle.scrollContainer.querySelectorAll<HTMLElement>('.page[data-page-number]'))
+        .find((element) => {
+            const rect = element.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0 && intersects(rect, scrollRect);
+        });
+    const firstPage = Number(firstVisible?.dataset.pageNumber);
+    if (Number.isInteger(firstPage) && firstPage > 0) page = firstPage;
+
+    let pageView: PageViewLike | undefined;
+    try {
+        pageView = handle.pdfViewer.getPageView?.(page - 1);
+    } catch {
+        return null;
+    }
+    const element = pageView?.div;
+    const viewport = pageView?.viewport;
+    if (!element || !viewport?.width || !viewport.height || !viewport.convertToPdfPoint) return null;
+
+    const pageRect = element.getBoundingClientRect();
+    const pageLeft = pageRect.left + element.clientLeft;
+    const pageTop = pageRect.top + element.clientTop;
+    const pageWidth = element.clientWidth || pageRect.width;
+    const pageHeight = element.clientHeight || pageRect.height;
+    const scrollLeft = scrollRect.left + handle.scrollContainer.clientLeft;
+    const scrollTop = scrollRect.top + handle.scrollContainer.clientTop;
+    const scrollRight = scrollLeft + (handle.scrollContainer.clientWidth || scrollRect.width);
+    const scrollBottom = scrollTop + (handle.scrollContainer.clientHeight || scrollRect.height);
+    const visibleLeft = Math.max(pageLeft, scrollLeft);
+    const visibleTop = Math.max(pageTop, scrollTop);
+    if (!(pageWidth > 0) || !(pageHeight > 0) ||
+        visibleLeft >= Math.min(pageLeft + pageWidth, scrollRight) ||
+        visibleTop >= Math.min(pageTop + pageHeight, scrollBottom)) return null;
+
+    const x = Math.min(viewport.width, (visibleLeft - pageLeft) * viewport.width / pageWidth);
+    const y = Math.min(viewport.height, (visibleTop - pageTop) * viewport.height / pageHeight);
+    let point: number[];
+    try {
+        point = viewport.convertToPdfPoint(x, y);
+    } catch {
+        return null;
+    }
+    if (point.length < 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) return null;
+    return { page, left: point[0], top: point[1], zoom };
+}
+
+/** Scroll to a PDF user-space point at the top-left of the visible page viewport. */
+export function scrollToPdfViewPosition(handle: PdfViewerHandle, position: PdfViewPosition): boolean {
+    const { page, left, top } = position;
+    if (!Number.isInteger(page) || page < 1 || !Number.isFinite(left) || !Number.isFinite(top)) return false;
+    let pageView: PageViewLike | undefined;
+    try {
+        pageView = handle.pdfViewer.getPageView?.(page - 1);
+    } catch {
+        return false;
+    }
+    const element = pageView?.div;
+    const viewport = pageView?.viewport;
+    if (!element || !viewport?.width || !viewport.height || !viewport.convertToViewportPoint) return false;
+    let point: number[];
+    try {
+        point = viewport.convertToViewportPoint(left, top);
+    } catch {
+        return false;
+    }
+    if (point.length < 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) return false;
+
+    const pageRect = element.getBoundingClientRect();
+    const scrollRect = handle.scrollContainer.getBoundingClientRect();
+    const pageWidth = element.clientWidth || pageRect.width;
+    const pageHeight = element.clientHeight || pageRect.height;
+    if (!(pageWidth > 0) || !(pageHeight > 0) || !(scrollRect.width > 0) || !(scrollRect.height > 0)) return false;
+    const visibleLeft = scrollRect.left + handle.scrollContainer.clientLeft;
+    const visibleTop = scrollRect.top + handle.scrollContainer.clientTop;
+    const pointLeft = pageRect.left + element.clientLeft + point[0] * pageWidth / viewport.width;
+    const pointTop = pageRect.top + element.clientTop + point[1] * pageHeight / viewport.height;
+    handle.scrollContainer.scrollLeft = Math.max(0, handle.scrollContainer.scrollLeft + pointLeft - visibleLeft);
+    handle.scrollContainer.scrollTop = Math.max(0, handle.scrollContainer.scrollTop + pointTop - visibleTop);
+    return true;
+}
+
+/** Build a PDF++ rectangle link from a client-space rectangle on one rendered page. */
+export function capturePdfRectSubpath(
+    pageElement: HTMLElement,
+    viewport: Required<Pick<PdfViewportLike, 'width' | 'height' | 'convertToPdfPoint'>>,
+    clientRect: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>,
+): string | null {
+    const page = Number(pageElement.dataset.pageNumber);
+    const { width, height, convertToPdfPoint } = viewport;
+    if (!Number.isInteger(page) || page < 1 ||
+        !Number.isFinite(width) || !width ||
+        !Number.isFinite(height) || !height ||
+        ![clientRect.left, clientRect.top, clientRect.right, clientRect.bottom].every(Number.isFinite)) return null;
+
+    const bounds = pageElement.getBoundingClientRect();
+    const pageLeft = bounds.left + pageElement.clientLeft;
+    const pageTop = bounds.top + pageElement.clientTop;
+    const pageWidth = pageElement.clientWidth || bounds.width;
+    const pageHeight = pageElement.clientHeight || bounds.height;
+    if (!(pageWidth > 0) || !(pageHeight > 0)) return null;
+    const pageRight = pageLeft + pageWidth;
+    const pageBottom = pageTop + pageHeight;
+    const left = Math.max(pageLeft, Math.min(clientRect.left, clientRect.right));
+    const top = Math.max(pageTop, Math.min(clientRect.top, clientRect.bottom));
+    const right = Math.min(pageRight, Math.max(clientRect.left, clientRect.right));
+    const bottom = Math.min(pageBottom, Math.max(clientRect.top, clientRect.bottom));
+    if (!(right > left) || !(bottom > top)) return null;
+
+    const toViewportPoint = (x: number, y: number): [number, number] => [
+        (x - pageLeft) * width / pageWidth,
+        (y - pageTop) * height / pageHeight,
+    ];
+    const corners = [
+        toViewportPoint(left, top),
+        toViewportPoint(right, top),
+        toViewportPoint(left, bottom),
+        toViewportPoint(right, bottom),
+    ];
+    let points: number[][];
+    try {
+        points = corners.map(([x, y]) => convertToPdfPoint.call(viewport, x, y));
+    } catch {
+        return null;
+    }
+    if (points.some((point) => point.length < 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1]))) return null;
+    const xs = points.map(([x]) => x);
+    const ys = points.map(([, y]) => y);
+    const rect: [number, number, number, number] = [
+        Math.round(Math.min(...xs)),
+        Math.round(Math.min(...ys)),
+        Math.round(Math.max(...xs)),
+        Math.round(Math.max(...ys)),
+    ];
+    return buildPdfRectSubpath(page, rect);
 }
 
 function viewerElementFor(root: HTMLElement): HTMLElement | null {
@@ -409,10 +559,10 @@ export function preparePdfPreview(root: HTMLElement): void {
 function installPdfStyles(doc: Document): void {
     installOutlineStyles(doc);
     const existing = doc.querySelector<HTMLStyleElement>(`style[${STYLE_ATTRIBUTE}]`);
-    if (existing?.getAttribute('data-commons-pdf-style-version') === '2') return;
+    if (existing?.getAttribute('data-commons-pdf-style-version') === '4') return;
     const style = existing ?? doc.createElement('style');
     style.setAttribute(STYLE_ATTRIBUTE, '');
-    style.setAttribute('data-commons-pdf-style-version', '2');
+    style.setAttribute('data-commons-pdf-style-version', '4');
     style.textContent = `
 .${SPOTLIGHT_PAGE} .annotationLayer section.highlightAnnotation:not(.${TARGET_ITEM})::before {
   content: '';
@@ -422,8 +572,22 @@ function installPdfStyles(doc: Document): void {
   backdrop-filter: saturate(${PREVIEW_CONTEXT_HIGHLIGHT_STRENGTH});
 }
 .${SPOTLIGHT_PAGE} .pdf-plus-backlink:not(.${TARGET_ITEM}) { opacity: 0.45; }
+.${SPOTLIGHT_PAGE} .annotationLayer section.highlightAnnotation:not(.${TARGET_ITEM}) { opacity: 0.28 !important; }
+.${SPOTLIGHT_PAGE} .pdf-plus-backlink:not(.${TARGET_ITEM}) { opacity: 0.22 !important; }
+.commons-pdf-context-dim {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: grayscale(1) saturate(0.22);
+  mix-blend-mode: saturation;
+}
 .commons-pdf-preview-pending .pdf-viewer-container,
 .commons-pdf-preview-pending .pdf-container { visibility: hidden !important; opacity: 0 !important; }
+.commons-pdf-preview-pending .pdf-sidebar-container,
+.commons-pdf-preview-enhanced .pdf-sidebar-container,
+.commons-pdf-preview-pending .pdf-toolbar,
+.commons-pdf-preview-enhanced .pdf-toolbar { display: none !important; }
 .commons-pdf-link-flash .commons-target-outline {
   fill: rgba(255, 208, 0, 0.35);
   animation: none;
@@ -440,6 +604,13 @@ function installPdfStyles(doc: Document): void {
 /* Previews carry their own outline; hide the yellow focus box PDF++ draws. */
 .commons-pdf-preview-enhanced .annotationLayer .boundingRect {
   display: none;
+}
+.commons-pdf-preview-colored-selection .textLayer .mod-focused.selected {
+  background-color: transparent !important;
+}
+.commons-pdf-preview-colored-selection .commons-target-outline {
+  fill-opacity: 0.32;
+  mix-blend-mode: multiply;
 }
 `;
     if (!existing) (doc.head ?? doc.documentElement).appendChild(style);
@@ -484,7 +655,7 @@ export function flashPdfTarget(handle: PdfViewerHandle, subpath: string, onFinis
     if (!element) return null;
     element.classList.add('commons-pdf-link-flash');
     if (target.kind === 'rect') element.classList.add('commons-pdf-navigation-outline');
-    const animation = element.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1200, fill: 'forwards' });
+    const animation = element.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.7 }, { opacity: 0, offset: 1 }], { duration: 2000, fill: 'forwards' });
     let removed = false;
     const cleanup = (): void => {
         if (removed) return;
@@ -523,7 +694,18 @@ export function createPdfPreviewController(
     let scaleRevision = 0;
     let initial = true;
     let started = false;
+    let userPositioned = false;
+    let readableApplied = false;
     const releases: Array<() => void> = [];
+    const restoreNativeHighlight = suppressPdfAnnotationHighlight(getPdfEmbedComponentFor(root));
+    if (restoreNativeHighlight) releases.push(restoreNativeHighlight);
+    const markUserPosition = (): void => { userPositioned = true; };
+    handle.scrollContainer.addEventListener('wheel', markUserPosition, { passive: true });
+    handle.scrollContainer.addEventListener('pointerdown', markUserPosition);
+    releases.push(() => {
+        handle.scrollContainer.removeEventListener('wheel', markUserPosition);
+        handle.scrollContainer.removeEventListener('pointerdown', markUserPosition);
+    });
 
     const scale = (): number => handle.pdfViewer.currentScale;
 
@@ -542,12 +724,34 @@ export function createPdfPreviewController(
             page?.classList.remove(SPOTLIGHT_PAGE);
             return;
         }
+        const spotlightTarget = target;
         const candidates = Array.from(page.querySelectorAll<HTMLElement>('section[data-annotation-id], .pdf-plus-backlink'));
-        const fragments = target.fragments;
-        const section = target.section;
+        const fragments = spotlightTarget.fragments;
+        const section = spotlightTarget.section;
+        const pageOnly = spotlightTarget.kind === 'page' || spotlightTarget.kind === 'position';
         const spotlight = markPreviewHighlights(candidates, TARGET_ITEM, (element) =>
-            section ? element === section : fragments.some((rect) => intersectsPage(element.getBoundingClientRect(), rect)));
-        page.classList.toggle(SPOTLIGHT_PAGE, spotlight);
+            pageOnly || spotlightTarget.kind === 'selection'
+                ? false
+                : section ? element === section : fragments.some((rect) => intersectsPage(element.getBoundingClientRect(), rect)));
+        for (const candidate of candidates) {
+            const isTarget = candidate.classList.contains(TARGET_ITEM);
+            candidate.style.opacity = isTarget ? '1' : '0.28';
+        }
+        page.querySelectorAll<HTMLElement>('.commons-pdf-context-dim').forEach((element) => element.remove());
+        const pageRect = page.getBoundingClientRect();
+        for (const candidate of candidates) {
+            if (candidate.classList.contains(TARGET_ITEM)) continue;
+            const rect = candidate.getBoundingClientRect();
+            if (rect.width <= 1 || rect.height <= 1) continue;
+            const dim = page.ownerDocument.createElement('span');
+            dim.className = 'commons-pdf-context-dim';
+            dim.style.left = `${rect.left - pageRect.left - page.clientLeft}px`;
+            dim.style.top = `${rect.top - pageRect.top - page.clientTop}px`;
+            dim.style.width = `${rect.width}px`;
+            dim.style.height = `${rect.height}px`;
+            page.append(dim);
+        }
+        page.classList.toggle(SPOTLIGHT_PAGE, pageOnly || spotlight || (spotlightTarget.kind === 'selection' && candidates.length > 0));
     }
 
     function decorate(): void {
@@ -563,6 +767,13 @@ export function createPdfPreviewController(
             if (!page) return;
             focus ??= createPreviewFocus(page);
             focus.paint(lines, { scheme: 'light' });
+            const parsed = parsePdfSubpath(subpath);
+            const color = parsed.selection && HIGHLIGHT_PALETTE.find((entry) => entry.name === parsed.color)?.name;
+            const path = focus.element?.querySelector<SVGPathElement>('.commons-target-outline');
+            if (color && path) {
+                root.classList.add('commons-pdf-preview-colored-selection');
+                path.style.fill = getHighlightColor(color, doc.body.classList.contains('theme-dark') ? 'dark' : 'light');
+            }
             return;
         }
         if (target.painted) {
@@ -586,23 +797,8 @@ export function createPdfPreviewController(
         const current = findPdfPreviewTarget(handle, subpath) ?? target;
         const offset = parsePdfSubpath(subpath).offset;
         if (offset && current?.kind === 'position') {
-            try {
-                const pageView = handle.pdfViewer.getPageView?.(current.page - 1);
-                const viewport = pageView?.viewport;
-                const pageRect = pageView?.div?.getBoundingClientRect();
-                const point = viewport?.convertToViewportPoint?.(offset.left, offset.top);
-                if (pageRect && pageRect.width > 0 && pageRect.height > 0 && viewport && point?.length === 2 && point.every(Number.isFinite)) {
-                    const x = pageRect.left + point[0] * (viewport.width ? pageRect.width / viewport.width : 1);
-                    const y = pageRect.top + point[1] * (viewport.height ? pageRect.height / viewport.height : 1);
-                    const scroller = handle.scrollContainer;
-                    const bounds = scroller.getBoundingClientRect();
-                    scroller.scrollLeft = Math.max(0, scroller.scrollLeft + x - bounds.left);
-                    scroller.scrollTop = Math.max(0, scroller.scrollTop + y - bounds.top - bounds.height / 2);
-                    return;
-                }
-            } catch {
-                return;
-            }
+            scrollToPdfViewPosition(handle, { page: current.page, left: offset.left, top: offset.top, zoom: scale() });
+            return;
         }
         if (current && !current.fragments.length && current.pageEl) {
             try {
@@ -688,7 +884,7 @@ export function createPdfPreviewController(
             let previous = '';
             let stable = 0;
             for (let attempt = 0; attempt < 120; attempt++) {
-                await new Promise<void>((resolve) => win.setTimeout(resolve, 25));
+                await new Promise<void>((resolve) => win.setTimeout(resolve, 16));
                 if (destroyed) return;
                 target = findPdfPreviewTarget(handle, subpath);
                 if (!target || !scroller.clientWidth) continue;
@@ -697,29 +893,10 @@ export function createPdfPreviewController(
                     scroller.scrollLeft, target.fontPx, ...target.fragments.flatMap((rect) => [rect.left, rect.top, rect.width, rect.height])].join(',');
                 stable = sample === previous ? stable + 1 : 0;
                 previous = sample;
-                if (stable >= (target.fontPx === null && target.section?.matches('.highlightAnnotation') ? 10 : 2)) break;
+                if (stable >= (target.fontPx === null && target.section?.matches('.highlightAnnotation') ? 4 : 2)) break;
             }
             if (!target) return;
-            if (options.autoReadable && (target.kind === 'annotation' || target.kind === 'selection' || target.kind === 'rect')) {
-                const current = scale();
-                const region = target.kind === 'rect';
-                const pageWidth = target.section?.closest('.page')?.getBoundingClientRect().width;
-                const targetRatio = elementsXHeightRatio(target.spans);
-                const perceived = target.fontPx === null ? null
-                    : adjustPerceivedFontPx(target.fontPx, targetRatio, options.noteXHeightRatio ?? null);
-                const factor = computePreviewScale({ lines: linesOf(target.fragments), fontPx: perceived }, {
-                    minReadablePx: options.minReadablePx ?? 11,
-                    viewportWidth: scroller.clientWidth,
-                    fitWholeWidth: Boolean(target.section) || region,
-                    widthRatio: target.section || region ? 0.98 : undefined,
-                    ...(target.section && pageWidth ? { minimumFactor: Math.min(1, scroller.clientWidth / pageWidth) } : {}),
-                    ...((target.section && target.fontPx === null) || region
-                        ? { viewportHeight: scroller.clientHeight, maxGrow: MAX_SCALE / current }
-                        : {}),
-                });
-                baseScale = clampScale(current * factor);
-                await applyScale(baseScale, false);
-            }
+            await fitReadableTarget();
             if (destroyed) return;
             target = findPdfPreviewTarget(handle, subpath) ?? target;
             decorate();
@@ -732,13 +909,40 @@ export function createPdfPreviewController(
         }
     }
 
+    async function fitReadableTarget(): Promise<void> {
+        if (!options.autoReadable || readableApplied || userPositioned || !target ||
+            (target.kind !== 'annotation' && target.kind !== 'selection' && target.kind !== 'rect')) return;
+        const current = scale();
+        const scroller = handle.scrollContainer;
+        const region = target.kind === 'rect';
+        const pageWidth = target.section?.closest('.page')?.getBoundingClientRect().width;
+        const targetRatio = elementsXHeightRatio(target.spans);
+        const perceived = target.fontPx === null ? null
+            : adjustPerceivedFontPx(target.fontPx, targetRatio, options.noteXHeightRatio ?? null);
+        const factor = computePreviewScale({ lines: linesOf(target.fragments), fontPx: perceived }, {
+            minReadablePx: options.minReadablePx ?? 11,
+            viewportWidth: scroller.clientWidth,
+            fitWholeWidth: Boolean(target.section) || region,
+            widthRatio: target.section || region ? 0.98 : undefined,
+            ...(target.section && pageWidth ? { minimumFactor: Math.min(1, scroller.clientWidth / pageWidth) } : {}),
+            ...((target.section && target.fontPx === null) || region
+                ? { viewportHeight: scroller.clientHeight, maxGrow: MAX_SCALE / current } : {}),
+        });
+        readableApplied = true;
+        baseScale = clampScale(current * factor);
+        await applyScale(baseScale, false);
+    }
+
     const bus = handle.pdfViewer.eventBus;
-    const onRender = (event: unknown): void => {
+    const onRender = (): void => {
         if (destroyed || applying || initial) return;
-        const number = (event as { pageNumber?: number } | null)?.pageNumber;
-        if (number !== undefined && number !== target?.page) return;
         target = findPdfPreviewTarget(handle, subpath) ?? target;
-        decorate();
+        void fitReadableTarget().then(() => {
+            if (destroyed) return;
+            target = findPdfPreviewTarget(handle, subpath) ?? target;
+            if (!userPositioned) recenterFirst();
+            decorate();
+        }).catch((error: unknown) => console.error('commons/pdf: fitting the rendered preview failed', error));
     };
     if (bus?.on) {
         bus.on('textlayerrendered', onRender);
@@ -753,6 +957,7 @@ export function createPdfPreviewController(
         percent: () => Math.round(scale() * 100),
         zoom(action) {
             if (destroyed) return null;
+            userPositioned = true;
             const next = action === 'reset'
                 ? baseScale
                 : clampScale(scale() * (action === 'in' ? 1.15 : 1 / 1.15));
@@ -761,13 +966,14 @@ export function createPdfPreviewController(
         },
         pan(direction) {
             if (destroyed) return false;
+            userPositioned = true;
             return panPreviewHorizontally(handle.scrollContainer, direction);
         },
         start,
         destroy() {
             if (destroyed) return;
             destroyed = true;
-            root.classList.remove('commons-pdf-preview-enhanced', 'commons-pdf-preview-pending');
+            root.classList.remove('commons-pdf-preview-enhanced', 'commons-pdf-preview-pending', 'commons-pdf-preview-colored-selection');
             for (const release of releases.splice(0)) release();
             clearFocus();
             focus?.remove();
@@ -802,7 +1008,7 @@ export function scrollToPdfStart(view: ResolvedPdfView): boolean {
     }
 }
 
-export function scrollToPdfRect(view: ResolvedPdfView, subpath: string, options: { margin?: number; fit?: boolean; outline?: boolean } = {}): boolean {
+export function scrollToPdfRect(view: ResolvedPdfView, subpath: string, options: { margin?: number; fit?: boolean; outline?: boolean; align?: 'start' | 'center' } = {}): boolean {
     const margin = options.margin ?? 8;
     const parsed = parsePdfSubpath(subpath);
     if (!parsed.rect) return false;
@@ -836,7 +1042,7 @@ export function scrollToPdfRect(view: ResolvedPdfView, subpath: string, options:
                     scrollToPdfRect(view, subpath, { margin });
                     return false;
                 }
-                return scrollToPdfRect(view, subpath, { margin });
+                return scrollToPdfRect(view, subpath, { margin, align: options.align });
             }
         }
     }
@@ -863,6 +1069,14 @@ export function scrollToPdfRect(view: ResolvedPdfView, subpath: string, options:
     const regionTop = Math.min(y1, y2) * scaleY;
     const regionLeft = pageRect.left + Math.min(x1, x2) * scaleX;
     const regionRight = pageRect.left + Math.max(x1, x2) * scaleX;
+    if (options.align === 'center') {
+        centerScrollRect(container, {
+            left: regionLeft, right: regionRight,
+            top: pageRect.top + regionTop,
+            bottom: pageRect.top + Math.max(y1, y2) * scaleY,
+        });
+        return true;
+    }
     const target = container.scrollTop + (pageRect.top - containerRect.top) + regionTop - margin;
     container.scrollTop = Math.max(0, target);
     if (regionLeft < containerRect.left + margin || regionRight > containerRect.right - margin) {
@@ -947,7 +1161,8 @@ export interface PdfRectEmbedHost {
 }
 
 /**
- * Crop a stock PDF embed to a `rect=` region, honoring `width=` in pixels.
+ * Crop a stock PDF embed to a `rect=` region, using its available width unless
+ * `width=` sets an explicit pixel width.
  * Obsidian ignores both parameters for PDF embeds, and clipping PDF.js's own
  * viewer fights its renderer. Instead, the region is rendered once into a
  * plugin-owned canvas with PDF.js's page renderer (the same engine), sized
@@ -972,7 +1187,9 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
     const regionW = region.right - region.left;
     const regionH = region.top - region.bottom;
     if (!(regionW > 0) || !(regionH > 0)) return noop;
-    const width = subpathWidth(host.subpath ?? '');
+    const embed = host.containerEl.closest<HTMLElement>('.internal-embed');
+    const nativeWidth = Number(embed?.getAttribute('width'));
+    const width = Number.isFinite(nativeWidth) && nativeWidth > 0 ? nativeWidth : subpathWidth(host.subpath ?? '');
     const attempts = options.attempts ?? 200;
     const interval = options.intervalMs ?? 50;
     let cancelled = false;
@@ -985,7 +1202,6 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
         win.clearTimeout(timer);
         try { renderTask?.cancel?.(); } catch { /* ignore */ }
         canvas?.remove();
-        const embed = host.containerEl.closest<HTMLElement>('.internal-embed');
         embed?.classList.remove('commons-pdf-rect-embed');
         embed?.style.removeProperty('--commons-pdf-crop-w');
         embed?.style.removeProperty('--commons-pdf-crop-h');
@@ -999,7 +1215,11 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
         const pdfDocument = getPdfEmbedDocument(host) as { getPage?: (n: number) => Promise<unknown> } | undefined;
         if (!pdfDocument || typeof pdfDocument.getPage !== 'function') { running = false; return false; }
         let pdfPage: {
-            getViewport: (options: { scale: number }) => { width: number; height: number };
+            getViewport: (options: { scale: number }) => {
+                width: number;
+                height: number;
+                convertToViewportRectangle: (rect: number[]) => [number, number, number, number];
+            };
             render: (options: { canvasContext: CanvasRenderingContext2D; viewport: unknown; transform?: number[] }) => { promise: Promise<void>; cancel?: () => void };
         };
         try {
@@ -1009,13 +1229,24 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
             return false;
         }
         if (cancelled || host.containerEl.closest('.hover-popover') || !pdfPage?.getViewport) { running = false; return false; }
+        const pdfRect = [a1, b1, a2, b2];
         const base = pdfPage.getViewport({ scale: 1 });
-        const pageHeightPts = base.height || 842;
-        const cssW = Math.max(1, Math.round(width ?? regionW));
-        const cssH = Math.max(1, Math.round(cssW * (regionH / regionW)));
+        const [baseX1, baseY1, baseX2, baseY2] = base.convertToViewportRectangle(pdfRect);
+        const displayW = Math.abs(baseX2 - baseX1);
+        const displayH = Math.abs(baseY2 - baseY1);
+        if (!(displayW > 0) || !(displayH > 0)) { running = false; return false; }
+        const availableWidth = embed?.parentElement?.clientWidth ?? 0;
+        const cssW = Math.max(1, Math.round(width ?? (availableWidth || displayW)));
+        const cssH = Math.max(1, Math.round(cssW * (displayH / displayW)));
         const dpr = win.devicePixelRatio || 1;
-        const scale = (cssW / regionW) * dpr;
+        const scale = (cssW / displayW) * dpr;
         const viewport = pdfPage.getViewport({ scale });
+        const [x1, y1, x2, y2] = viewport.convertToViewportRectangle(pdfRect);
+        const cropLeft = Math.min(x1, x2);
+        const cropTop = Math.min(y1, y2);
+        const cropW = Math.abs(x2 - x1);
+        const cropH = Math.abs(y2 - y1);
+        if (!(cropW > 0) || !(cropH > 0)) { running = false; return false; }
         // Render the whole page offscreen, then copy the region; this avoids
         // PDF.js transform-origin ambiguities across versions.
         const off = host.containerEl.ownerDocument.createElement('canvas');
@@ -1035,18 +1266,18 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
         if (cancelled || host.containerEl.closest('.hover-popover')) { running = false; return true; }
         canvas = host.containerEl.ownerDocument.createElement('canvas');
         canvas.className = 'commons-pdf-rect-canvas';
-        canvas.width = Math.max(1, Math.round(regionW * scale));
-        canvas.height = Math.max(1, Math.round(regionH * scale));
+        canvas.width = Math.max(1, Math.round(cropW));
+        canvas.height = Math.max(1, Math.round(cropH));
         canvas.style.width = `${cssW}px`;
         canvas.style.height = `${cssH}px`;
         const context = canvas.getContext('2d');
         if (!context) { running = false; return false; }
         context.drawImage(
             off,
-            Math.round(region.left * scale),
-            Math.round((pageHeightPts - region.top) * scale),
-            canvas.width,
-            canvas.height,
+            cropLeft,
+            cropTop,
+            cropW,
+            cropH,
             0,
             0,
             canvas.width,
@@ -1056,7 +1287,6 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
         if (existing && existing !== canvas) existing.remove();
         canvas.dataset.rendered = String(Date.now());
         host.containerEl.appendChild(canvas);
-        const embed = host.containerEl.closest<HTMLElement>('.internal-embed');
         if (embed) {
             embed.classList.add('commons-pdf-rect-embed');
             embed.style.setProperty('--commons-pdf-crop-w', `${cssW}px`);

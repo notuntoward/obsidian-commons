@@ -43,6 +43,14 @@ describe('computePreviewScale', () => {
 });
 
 describe('createPreviewFocus', () => {
+    it('joins justified PDF tokens across word spaces on a single baseline', () => {
+        expect(previewOutlinePath([
+            previewLineOf({ left: 20, top: 30, right: 68, bottom: 46 }),
+            previewLineOf({ left: 76, top: 30, right: 110, bottom: 46 }),
+        ])).toBe(previewOutlinePath([
+            previewLineOf({ left: 20, top: 30, right: 110, bottom: 46 }),
+        ]));
+    });
     it('merges adjacent PDF tokens on the same baseline before tracing the boundary', () => {
         const split = [
             previewLineOf({ left: 20, top: 30, right: 68, bottom: 46 }),

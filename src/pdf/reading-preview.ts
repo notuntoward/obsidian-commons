@@ -99,7 +99,7 @@ function attach(
         win: owner,
         autoReadable: options.readableZoom,
         unifiedChrome: options.unifiedPreview(),
-        open: () => openPdfLink(app, file, subpath, owner, { newLeaf: true, preferredLeaf }),
+        open: () => openPdfLink(app, file, subpath, owner, { newLeaf: false, preferredLeaf }),
         onOpenError: options.onOpenError,
     });
     root.setAttribute('data-commons-pdf-preview', key);

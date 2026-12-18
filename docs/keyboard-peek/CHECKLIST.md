@@ -1,6 +1,14 @@
 # Keyboard Peek-Then-Pin Checklist
 
-Plan status: Stages 1-12, Stage 13.0 and the desktop checkpoints for Stages 13.1-13.3 are validated. Stage 13.3 retains the evidence gaps below; Stage 13.4 is next. Real-device mobile verification remains open; no support change is authorized. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
+Plan status: Stages 1-12, Stage 13.0 and the desktop checkpoints for Stages 13.1-13.3 are validated. Stage 13.3 retains the evidence gaps below; Stage 13.4 is in progress. Real-device mobile verification remains open; no support change is authorized. At each stage end, record tests and update `HANDOFF.md`, `NEXT-SESSION.md`, and the root commons pointers.
+
+Latest Stage 13.4 repairs consolidate native TOC/thumbnails and page/zoom
+controls into one toolbar row, fix annotation Copy format and TOC reveal,
+preserve live/preview colors with contextual dimming, support native rectangle
+embed widths, and stabilize rectangle previews and warm/cold arrivals.
+Focused unit and disposable app commands pass; user verification and full
+gates remain open. See the newest [`HANDOFF.md`](HANDOFF.md).
+PDF-file writing remains deferred.
 
 ## Planning
 
@@ -127,7 +135,22 @@ Complete 2026-12-16; user verified the final fixes. Evidence: newest `HANDOFF.md
 - [ ] Complete real-device mobile verification before claiming mobile parity; preserve existing mobile behavior meanwhile.
 - [x] Implement and validate Stage 13.2's PDF++-compatible selection-to-link/copy workflow, including six golden edge cases and user-reported visual acceptance.
 - [ ] Close Stage 13.3's remaining virtualization and PDF++ selection coexistence evidence gaps; its desktop checkpoint is accepted. See [`../pdf-annotator/PLAN.md`](../pdf-annotator/PLAN.md#stage-133--backlink-highlights-and-note-navigation).
-- [ ] Start Stage 13.4 shared controls, PDF notes and sidebar; see [`NEXT-SESSION.md`](NEXT-SESSION.md).
+- [x] Implement the shared HTML++/PDF toolbar with PDF page/view, outline browse/copy and rectangle embed-copy actions; focused unit and disposable PDF tests pass.
+- [x] Add a persisted PDF link output mode and toolbar toggle; route page,
+  view, outline, rectangle, text-selection and annotation links exclusively to the
+  clipboard or the cursor in the last open Markdown note. Do not create a new
+  note; PDF-file writes remain deferred.
+- [x] Compare PDF++ rectangle links and crop pixels across zoom, rotation and
+  crop boxes; validate native TOC/context-menu and thumbnail navigation in the disposable
+  app suite.
+- [x] Consolidate native PDF controls and verify TOC reveal, annotation Copy
+  format, painted preview colors/dimming, image-width embeds, late rectangle
+  fitting, justified contours and warm/cold target arrival regressions.
+- [ ] Obtain user review before the full Commons and required consumer gates.
+  Virtualization, PDF++ selection coexistence and real-device mobile parity
+  remain open. See [`NEXT-SESSION.md`](NEXT-SESSION.md).
+- [ ] Re-check the real-vault feedback batch: preview latency/scroll and zoom,
+  indented PDF menu headings, and stronger saved-link highlight contrast.
 
 ## Stage 14 — Multi-format annotation providers and upstream sync
 

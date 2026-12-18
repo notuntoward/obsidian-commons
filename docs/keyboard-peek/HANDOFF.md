@@ -1,5 +1,139 @@
 # Keyboard Peek-Then-Pin Handoff
 
+## 2026-12-18 — Duplicate PDF focus refresh and live discrepancy
+
+- The user confirms substantially faster previews, but the blue selection
+  disappears after Ctrl+Enter/Enter. A read-only Main screenshot confirms
+  the mark is absent; the isolated same-PDF keyboard probe produces a blue
+  overlay in both one- and four-tab cases. Main reports Obsidian 1.15.1;
+  the disposable instance reports 1.15.0. No live DOM diagnosis was obtained.
+- Focus changes used to rescan all PDF tabs; now only the newly active PDF
+  refreshes. The four-tab probe observed no lookups in the three inactive
+  tabs afterward. Two pre-fix regressions and 8 focused unit tests verify
+  this change; no claim that it fixes the missing highlight.
+- Latest combined preview/probe run: 24 pass, 1 `Transport destroyed` failure;
+  the failing case passes alone. The older PDF.js console failure remains open.
+  Full validation and publication remain user-review gated. See
+  [`../HANDOFF.md`](../HANDOFF.md) for the latest artifact hash and evidence.
+
+## 2026-12-18 — Actual-PDF profiling supersedes the earlier repair claims
+
+- Unrelated page/sidebar rendering rebuilt all saved highlights despite cached
+  discovery. Painting now touches affected pages only and retires canceled
+  timer ownership; a deterministic identity-preservation regression failed first.
+- The exact supplied PDF reproduced late page-width resize after preview-to-tab
+  arrival. Its pages have unequal widths, absent from Stage 11's small fixture.
+  Navigation now computes the target page's preset after activation, before
+  centering; the flash holds for 1.4 seconds and fades for 0.6 seconds.
+- Preview-owned highlighting suppresses the competing native highlight/scroll
+  only for the enhanced preview's lifetime, restoring it safely on disposal.
+- Exact-PDF arrival/opacity checks pass; isolated selection previews took about
+  1.4 seconds. Main's 5-6-second delay and scrolling are not established fixed.
+  Commons' 72 targeted tests and 23 required preview cases pass, but the new
+  unequal-width app regression still exposes an intermittent PDF.js
+  `injectLinkAnnotations` error, reproduced with unified preview disabled too.
+- See the newest [`../HANDOFF.md`](../HANDOFF.md) for measurements, artifact
+  hashes, control failures and the unavailable live CLI probe. Full gates,
+  publication and Stage 13.4 acceptance remain pending user review.
+
+## 2026-12-18 — Real-PDF repaint and preview repair
+
+- PDF preview hold delay is now 150 ms.
+- Backlink paint mutations debounce and metadata/vault changes invalidate
+  backlink discovery cache.
+- PDF target navigation flashes when the first ready target appears rather
+  than after repeated identical samples.
+- Selection/page/offset previews dim contextual native annotations, and
+  selection/annotation painted-pixel regressions pass.
+- HTML++ and Steady Links artifacts were rebuilt and reloaded; no full gate or
+  publication was run.
+
+## 2026-12-18 — Stage 13.4 feedback repairs
+
+- The PDF toolbar's `Links` and `Link format` rows use native menu labels.
+- Saved PDF link highlights were strengthened from 16% to 32% opacity.
+- PDF backlink discovery is cached during PDF render mutations.
+- PDF preview page startup validates the PDF page count before changing pages.
+- HTML++ and Steady Links bundles were rebuilt and reloaded. Targeted unit,
+  typecheck and affected disposable app cases pass; full gates remain
+  pending user review.
+
+## 2026-12-18 — Stage 13.4 third PDF review repairs
+
+- One native TOC/thumbnails sidebar and one toolbar row replace the duplicate
+  panels. Shared annotation controls, native page/zoom controls and a combined
+  Links/format menu retain HTML-like operation. Native annotation Copy follows
+  that format; TOC row context menus output links through Note/Copy mode.
+- TOC reveal, justified contours, persistent live selection colors, late
+  rectangle fitting and native image-width syntax have focused regressions.
+  Painted pixels verify saved selection/native annotation colors and dimming.
+- Cold navigation waits for page creation; hidden-tab rendering waits for a
+  positive viewport and resumes PDF.js's paused offscreen task. Rectangle
+  visits visibly flash after rendering, with and without Steady Links.
+- Commons' 181 and HTML++'s 44 focused unit tests, both typechecks,
+  changed-runtime lint profiles, the two-test format suite and 42 disposable
+  app cases pass with exit 0.
+  The required three preview specs are included. See
+  [`../HANDOFF.md`](../HANDOFF.md) for commands, evidence limits and the new
+  verified bundle hashes. Prior timeout/stale-artifact caveats do not describe
+  these final successful commands.
+- Reload HTML++ and Steady Links for real-app review. Full Commons,
+  impact-required 12-consumer validation and HTML++ full build/browser gates
+  still await that review. No Stage 13.4 publication; PDF writes stay deferred.
+- The session-transition checkpoint in [`NEXT-SESSION.md`](NEXT-SESSION.md)
+  contains current checkout tips, preserved untracked files, verified bundle
+  hashes, code entry points and the immediate review list. Resume there;
+  starting a new session does not authorize full gates or the next stage.
+
+## 2026-12-18 — Stage 13.4 second PDF review repairs
+
+- Document-only previews and saved view navigation retain the first partly
+  visible page and its top origin, including unchanged zoom. Color tools arm
+  before dragging. Pointer selection uses the chosen popup color; the popup
+  survives passive layout scrolling while focused, but closes on user wheel
+  input or a document switch, including in pop-outs.
+- Saved PDF marks now accept right-click as well as double-click to open the
+  source note's existing tab and flash its reference. Remove the link in that
+  note to remove the derived mark; no direct PDF mutation/deletion was added.
+- See the newest [`../HANDOFF.md`](../HANDOFF.md) for focused checks,
+  verified HTML++/Steady Links bundles, the 32-case shell-timeout caveat and
+  remaining user-review/full-suite gates. No Stage 13.4 publication occurred.
+
+## 2026-12-17 — Stage 13.4 review repairs
+
+- Preview visits share Commons navigation: Enter reuses an open destination
+  before the source tab; Mod+Enter requests a new tab. Ordinary PDF and HTML
+  links also reuse existing destination tabs. A disposable rectangle-preview
+  regression checks the painted flash and its fade with and without Steady
+  Links. See the latest [`../HANDOFF.md`](../HANDOFF.md) for results, rebuilt
+  artifacts and outstanding user-review and full-gate requirements.
+- The PDF outline is nested with separate navigation and link-output actions;
+  the expanded toolbar uses the shared HTML controls and keeps PDF-file writes
+  deferred. Real-vault visual review, pop-out reuse and broader PDF++
+  coexistence remain open; the two PDF++ existing-tab hover-mode cases passed.
+
+## 2026-12-17 — Stage 13.4 focused implementation checkpoint
+
+- The persisted PDF output mode sends every page, view, outline, rectangle and
+  text-selection link to exactly one destination: clipboard or insertion at
+  the cursor in the last open Markdown note. Note writes are saved; no note is
+  created, and PDF-file writes remain deferred. The thumbnail sidebar only
+  navigates.
+- Commons' focused PDF tests pass (86), its guardrail test passes (9), and
+  typecheck and changed-file lint pass. An unintended full Commons check failed
+  its bare-global guardrail before a local `document` variable was renamed to
+  `pdfDocument`; the full gate has not been rerun and awaits user review.
+- HTML++ lint, community-review lint, typecheck and 34 targeted unit tests
+  pass. Thirteen focused disposable PDF app tests pass, including note
+  persistence, outline behavior, thumbnail navigation and PDF++ rectangle/crop
+  parity and the rectangle-mode cursor state. Its rebuilt `main.js`
+  fingerprint is verified; see
+  [`../HANDOFF.md`](../HANDOFF.md) for the hash and commands.
+- User review remains pending before full Commons and required consumer gates,
+  HTML++ full build and full browser suite. No Stage 13.4 commit or push was
+  made. Virtualization, PDF++ selection coexistence and mobile parity remain
+  unverified.
+
 ## 2026-12-16 — Stage 13.3 desktop checkpoint accepted; Stage 13.4 next
 
 - The user accepted saved PDF backlink navigation, overlapping-source choice,
@@ -10,9 +144,10 @@
   coexistence in the disposable fixture remain unverified. The user reported
   that selection worked in their test, but PDF++'s independent layer blocked
   the disposable fixture even with HTML++ disabled.
-- PDF note creation and sidebar navigation were deferred to Stage 13.4.
-  Start with [`NEXT-SESSION.md`](NEXT-SESSION.md). The user requested that
-  existing Stage 13.3 changes be committed and pushed before implementation.
+- PDF link note output and sidebar navigation were deferred to Stage 13.4;
+  PDF-file writes remain separately deferred. Start with
+  [`NEXT-SESSION.md`](NEXT-SESSION.md). The user requested that existing Stage
+  13.3 changes be committed and pushed before implementation.
 
 ## 2026-12-16 — Stage 13.2 validated; Stage 13.3 next
 

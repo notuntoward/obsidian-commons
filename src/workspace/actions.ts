@@ -164,6 +164,22 @@ export interface OpenFileOptions extends FocusOptions {
     onReady?: (leaf: WorkspaceLeaf, editor?: Editor | null) => void | Promise<void>;
 }
 
+/** Open a preview target, reusing an existing destination unless a new tab was requested. */
+export function openPreviewFile(
+    app: App,
+    file: TFile,
+    options: { preferredWindow?: Window | null; sourceLeaf?: WorkspaceLeaf | null; newLeaf: boolean; subpath?: string },
+): Promise<WorkspaceLeaf> {
+    const existing = options.newLeaf ? null : findLeafForFile(app, file, options.preferredWindow);
+    const preferredLeaf = existing ?? (!options.newLeaf ? options.sourceLeaf : null);
+    return openFileInLeaf(app, file, {
+        preferredWindow: options.preferredWindow,
+        reuseExisting: false,
+        ...(preferredLeaf ? { preferredLeaf } : {}),
+        ...(options.subpath ? { eState: { subpath: options.subpath } } : {}),
+    });
+}
+
 /**
  * Opens a file in a workspace leaf, revealing it, activating it, and raising
  * its native window to the foreground.
@@ -283,12 +299,12 @@ export async function openFileInLeaf(
  */
 export function getActiveLeafInFocusedWindow(
     app: App,
-    options: { includeSidebars?: boolean } = {},
+    options: { includeSidebars?: boolean; window?: Window | null } = {},
 ): WorkspaceLeaf | null {
     const globalActive = getActiveWorkspaceLeaf(app.workspace);
     const usable = (leaf: WorkspaceLeaf | null): leaf is WorkspaceLeaf =>
         !!leaf && !isLeafDetached(leaf) && (options.includeSidebars === true || !isSidebarLeaf(app, leaf));
-    const focused = getActiveWindow();
+    const focused = options.window ?? getActiveWindow();
 
     if (options.includeSidebars) {
         let domFocused: WorkspaceLeaf | null = null;

@@ -93,7 +93,7 @@ export function discoverPdfBacklinks(app: App, target: TFile): PdfBacklinks {
             const subpath = parsed.subpath?.startsWith('#') ? parsed.subpath : '';
             if (!subpath) continue;
             const pdfSubpath = parsePdfSubpath(subpath);
-            if (!pdfSubpath.selection && !pdfSubpath.annotation && !pdfSubpath.rect) continue;
+            if (!pdfSubpath.page && !pdfSubpath.selection && !pdfSubpath.annotation && !pdfSubpath.rect) continue;
 
             let destination: TFile | null = null;
             try {
@@ -164,7 +164,7 @@ function installBacklinkStyles(doc: Document): void {
 }
 .commons-pdf-backlink-highlight {
     position: absolute;
-    opacity: 0.16;
+    opacity: 0.32;
     border-radius: 2px;
     pointer-events: none;
 }`;
@@ -174,9 +174,11 @@ function installBacklinkStyles(doc: Document): void {
 /** Install independent, resolved backlink spans on every live PDF view. */
 export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighlightOptions = {}): () => void {
     const observers = new Map<HTMLElement, MutationObserver>();
+    const observerTimers = new Map<HTMLElement, () => void>();
+    const dirtyPages = new Map<HTMLElement, Set<HTMLElement>>();
     const activations = new Map<HTMLElement, (event: MouseEvent) => void>();
     const occurrences = new WeakMap<HTMLElement, PdfBacklinkOccurrence>();
-    const refreshTimers = new Set<() => void>();
+    const backlinksCache = new Map<string, PdfBacklinks>();
     let disposed = false;
 
     const observe = (container: HTMLElement, leaf: WorkspaceLeaf): void => {
@@ -203,25 +205,42 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
             options.onActivate([...matches], event);
         };
         container.addEventListener('dblclick', activate, true);
+        container.addEventListener('contextmenu', activate, true);
         activations.set(container, activate);
         const observer = new Observer((mutations) => {
             const isOwnedNode = (node: Node): boolean => {
                 const element = node.nodeType === 1 ? node as Element : node.parentElement;
                 return !!element?.closest(
-                    '.commons-pdf-backlink-layer, .commons-pdf-backlink-highlight, .commons-pdf-backlink-status, .commons-target-outline-layer',
+                    '.commons-pdf-backlink-layer, .commons-pdf-backlink-highlight, .commons-pdf-backlink-status, .commons-target-outline-layer, .commons-pdf-context-dim',
                 );
             };
-            if (mutations.every((mutation) => isOwnedNode(mutation.target) ||
-                (mutation.type === 'childList' &&
+            const pages = dirtyPages.get(container) ?? new Set<HTMLElement>();
+            const collect = (node: Node): void => {
+                const element = node.nodeType === 1 ? node as Element : node.parentElement;
+                const page = element?.closest<HTMLElement>('.page');
+                if (page) pages.add(page);
+                element?.querySelectorAll<HTMLElement>('.page').forEach((page) => pages.add(page));
+            };
+            for (const mutation of mutations) {
+                if (isOwnedNode(mutation.target) || (mutation.type === 'childList' &&
                     (mutation.addedNodes.length > 0 || mutation.removedNodes.length > 0) &&
-                    [...mutation.addedNodes, ...mutation.removedNodes].every(isOwnedNode)))) return;
+                    [...mutation.addedNodes, ...mutation.removedNodes].every(isOwnedNode))) continue;
+                const element = mutation.target.nodeType === 1 ? mutation.target as Element : mutation.target.parentElement;
+                const page = element?.closest<HTMLElement>('.page');
+                if (page) pages.add(page);
+                for (const node of [...mutation.addedNodes, ...mutation.removedNodes]) collect(node);
+            }
+            if (!pages.size) return;
             const win = container.ownerDocument.defaultView;
             if (disposed || !win) return;
+            dirtyPages.set(container, pages);
+            observerTimers.get(container)?.();
             const cancel = setTimeoutIn(win, () => {
-                refreshTimers.delete(cancel);
-                if (!disposed) paintLeaf(leaf);
-            }, 50);
-            refreshTimers.add(cancel);
+                observerTimers.delete(container);
+                dirtyPages.delete(container);
+                if (!disposed) paintLeaf(leaf, pages);
+            }, 16);
+            observerTimers.set(container, cancel);
         });
         observer.observe(container, { childList: true, subtree: true, characterData: true });
         observers.set(container, observer);
@@ -232,7 +251,7 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
         view.containerEl?.querySelectorAll<HTMLElement>('.commons-pdf-backlink-status').forEach((element) => element.remove());
     };
 
-    const paintLeaf = (leaf: WorkspaceLeaf): void => {
+    const paintLeaf = (leaf: WorkspaceLeaf, pages?: Set<HTMLElement>): void => {
         if (disposed) return;
         const view = leaf.view as unknown as { containerEl?: HTMLElement; file?: TFile };
         const container = view.containerEl;
@@ -243,11 +262,19 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
         }
         observe(container, leaf);
         installBacklinkStyles(container.ownerDocument);
-        removeLeafLayers(leaf);
-        removeStatus(leaf);
-        const backlinks = discoverPdfBacklinks(app, file);
-        options.onStatus?.(backlinks);
-        if (backlinks.unresolved.length || backlinks.ambiguous.length) {
+        if (pages) {
+            for (const page of pages) page.querySelectorAll('.commons-pdf-backlink-layer').forEach((layer) => layer.remove());
+        } else {
+            removeLeafLayers(leaf);
+            removeStatus(leaf);
+        }
+        let backlinks = backlinksCache.get(file.path);
+        if (!backlinks) {
+            backlinks = discoverPdfBacklinks(app, file);
+            backlinksCache.set(file.path, backlinks);
+        }
+        if (!pages) options.onStatus?.(backlinks);
+        if (!pages && (backlinks.unresolved.length || backlinks.ambiguous.length)) {
             const status = container.ownerDocument.createElement('div');
             status.className = 'commons-pdf-backlink-status';
             status.dataset.status = backlinks.ambiguous.length ? 'ambiguous' : 'unresolved';
@@ -264,8 +291,14 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
             scrollContainer: resolved.containerEl.querySelector<HTMLElement>('.pdf-viewer-container') ?? resolved.containerEl,
         };
         for (const occurrence of backlinks.resolved) {
+            const parsed = parsePdfSubpath(occurrence.subpath);
+            if (!parsed.selection && !parsed.annotation && !parsed.rect) continue;
             let target;
             try {
+                if (pages) {
+                    const page = handle.pdfViewer.getPageView?.((parsed.page ?? handle.pdfViewer.currentPageNumber ?? 1) - 1)?.div;
+                    if (!page || !pages.has(page)) continue;
+                }
                 target = findPdfPreviewTarget(handle, occurrence.subpath, { indexedSelectionOnly: true });
             } catch {
                 target = null;
@@ -321,11 +354,15 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
         }
         for (const leaf of leaves) paintLeaf(leaf);
     };
+    const invalidateAndRefresh = (): void => {
+        backlinksCache.clear();
+        refreshAll();
+    };
 
     const references: Array<{ offref?: (ref: unknown) => void; ref: unknown }> = [];
-    const register = (event: string, handler: () => void): void => {
+    const register = (event: string, handler: (leaf?: WorkspaceLeaf | null) => void): void => {
         try {
-            const workspaceEvents = app.workspace as unknown as { on: (name: string, callback: () => void) => unknown; offref: (ref: never) => void };
+            const workspaceEvents = app.workspace as unknown as { on: (name: string, callback: (leaf?: WorkspaceLeaf | null) => void) => unknown; offref: (ref: never) => void };
             const ref = workspaceEvents.on(event, handler);
             references.push({ ref, offref: (value) => workspaceEvents.offref(value as never) });
         } catch {
@@ -333,31 +370,33 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
         }
     };
     register('layout-change', refreshAll);
-    register('active-leaf-change', refreshAll);
+    register('active-leaf-change', (leaf) => {
+        if (leaf?.view.getViewType() === 'pdf') paintLeaf(leaf);
+    });
     try {
         const metadataEvents = app.metadataCache as unknown as { on: (name: string, callback: () => void) => unknown; offref: (ref: never) => void };
-        const metadataChanged = metadataEvents.on('changed', refreshAll);
+        const metadataChanged = metadataEvents.on('changed', invalidateAndRefresh);
         references.push({ ref: metadataChanged, offref: (value) => metadataEvents.offref(value as never) });
     } catch {
         // Metadata refresh is optional on older mock hosts.
     }
     try {
         const metadataEvents = app.metadataCache as unknown as { on: (name: string, callback: () => void) => unknown; offref: (ref: never) => void };
-        const metadataResolved = metadataEvents.on('resolved', refreshAll);
+        const metadataResolved = metadataEvents.on('resolved', invalidateAndRefresh);
         references.push({ ref: metadataResolved, offref: (value) => metadataEvents.offref(value as never) });
     } catch {
         // Metadata refresh is optional on older mock hosts.
     }
     try {
         const vaultEvents = app.vault as unknown as { on: (name: string, callback: () => void) => unknown; offref: (ref: never) => void };
-        const renamed = vaultEvents.on('rename', refreshAll);
+        const renamed = vaultEvents.on('rename', invalidateAndRefresh);
         references.push({ ref: renamed, offref: (value) => vaultEvents.offref(value as never) });
     } catch {
         // Vault rename events are optional on hosts without the event.
     }
     try {
         const vaultEvents = app.vault as unknown as { on: (name: string, callback: () => void) => unknown; offref: (ref: never) => void };
-        const deleted = vaultEvents.on('delete', refreshAll);
+        const deleted = vaultEvents.on('delete', invalidateAndRefresh);
         references.push({ ref: deleted, offref: (value) => vaultEvents.offref(value as never) });
     } catch {
         // Vault delete events are optional on hosts without the event.
@@ -368,10 +407,14 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
         disposed = true;
         for (const observer of observers.values()) observer.disconnect();
         observers.clear();
-        for (const [container, activate] of activations) container.removeEventListener('dblclick', activate, true);
+        for (const cancel of observerTimers.values()) cancel();
+        observerTimers.clear();
+        dirtyPages.clear();
+        for (const [container, activate] of activations) {
+            container.removeEventListener('dblclick', activate, true);
+            container.removeEventListener('contextmenu', activate, true);
+        }
         activations.clear();
-        for (const cancel of refreshTimers) cancel();
-        refreshTimers.clear();
         for (const { ref, offref } of references) {
             try {
                 offref?.(ref);

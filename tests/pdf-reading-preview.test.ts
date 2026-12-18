@@ -1,6 +1,7 @@
 import { App, TFile } from 'obsidian';
 import { afterEach, expect, it, vi } from 'vitest';
-import { installReadingPdfPreview } from '../src/pdf';
+import { installReadingPdfPreview, openPdfLink } from '../src/pdf';
+import { createFakeWorkspace } from '../src/testing';
 
 vi.mock('obsidian', async (importOriginal) => ({
     ...await importOriginal<typeof import('obsidian')>(),
@@ -14,6 +15,24 @@ vi.mock('obsidian', async (importOriginal) => ({
 
 afterEach(() => {
     vi.useRealTimers();
+});
+
+it('reuses the existing PDF rather than replacing the source note on a normal visit', async () => {
+    const fw = createFakeWorkspace();
+    const group = fw.addGroup(fw.main);
+    const pdf = fw.addLeaf(group, 'example.pdf');
+    const note = fw.addLeaf(group, 'source.md');
+    fw.setActive(note);
+    const file = { path: 'example.pdf' } as TFile;
+
+    await openPdfLink(fw.app as unknown as App, file, '#page=2&rect=1,2,3,4', fw.main.win, {
+        newLeaf: false,
+        preferredLeaf: note as never,
+    });
+
+    expect(fw.workspace.activeLeaf).toBe(pdf);
+    expect(note.filePath).toBe('source.md');
+    expect(pdf.getEphemeralState()).toEqual({ subpath: '#page=2&rect=1,2,3,4' });
 });
 
 it('cancels a pending reading-hover poll when its owner unloads', async () => {

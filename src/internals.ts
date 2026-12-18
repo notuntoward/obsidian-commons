@@ -743,7 +743,6 @@ export function patchLeafSetEphemeralState(
         if (typeof original !== 'function') return null;
         let active = true;
         const patched = function patchedSetEphemeralState(this: EphemeralStateLeaf, state: unknown): unknown {
-            const result = original.call(this, state);
             try {
                 const subpath = (state as { subpath?: unknown } | null | undefined)?.subpath;
                 if (active && typeof subpath === 'string' && subpath.length > 1) {
@@ -752,7 +751,7 @@ export function patchLeafSetEphemeralState(
             } catch (error) {
                 console.error('commons/pdf: subpath handler failed', error);
             }
-            return result;
+            return original.call(this, state);
         };
         proto.setEphemeralState = patched;
         return () => {
@@ -880,26 +879,271 @@ export function getPdfEmbedDocument(component: unknown): unknown {
     return pdfField(pdfField(child, 'pdfViewer'), 'pdfDocument');
 }
 
-/** Observe direct viewer navigation, which PDF++ uses when reusing a PDF tab. */
-export function patchPdfViewApplySubpath(view: unknown, handler: (subpath: string) => void): (() => void) | null {
+/** Enhanced previews own both highlighting and centering, including during native layer replacement. */
+export function suppressPdfAnnotationHighlight(component: unknown): (() => void) | null {
+    try {
+        const child = pdfField(pdfField(component, 'viewer'), 'child') ?? pdfField(component, 'child');
+        const original = pdfField(child, 'highlightAnnotation');
+        if (!child || typeof child !== 'object' || typeof original !== 'function') return null;
+        const suppressed = (): void => {};
+        const clear = pdfField(child, 'clearAnnotationHighlight');
+        if (typeof clear === 'function') Reflect.apply(clear, child, []);
+        if (!Reflect.set(child, 'highlightAnnotation', suppressed)) throw new Error('The native PDF annotation highlighter is not writable');
+        return () => {
+            if (pdfField(child, 'highlightAnnotation') === suppressed) Reflect.set(child, 'highlightAnnotation', original);
+        };
+    } catch (error) {
+        console.error('commons/pdf: taking ownership of preview annotation highlighting failed', error);
+        return null;
+    }
+}
+
+export async function getPdfAnnotationText(view: unknown, page: number, id: string): Promise<string | null> {
+    try {
+        const child = pdfField(pdfField(view, 'viewer'), 'child') ?? pdfField(view, 'child');
+        const getPage = pdfField(child, 'getPage');
+        const getText = pdfField(child, 'getAnnotatedText');
+        if (typeof getPage !== 'function' || typeof getText !== 'function') return null;
+        const source: unknown = Reflect.apply(getPage, child, [page]);
+        if (!source) return null;
+        const text: unknown = await Reflect.apply(getText, child, [source, id]);
+        return typeof text === 'string' ? text.trim() : null;
+    } catch (error) {
+        console.error('commons/pdf: reading annotated text failed', error);
+        return null;
+    }
+}
+
+export function setPdfSidebarView(view: unknown, mode: 0 | 1 | 2): boolean {
+    try {
+        const child = pdfField(pdfField(view, 'viewer'), 'child') ?? pdfField(view, 'child');
+        const sidebar = pdfField(pdfField(child, 'pdfViewer'), 'pdfSidebar');
+        const switchView = pdfField(sidebar, 'switchView');
+        if (typeof switchView !== 'function') return false;
+        Reflect.apply(switchView, sidebar, [mode, true]);
+        return true;
+    } catch (error) {
+        console.error('commons/pdf: changing the native sidebar failed', error);
+        return false;
+    }
+}
+
+export async function getPdfOutlineDestination(view: unknown, element: HTMLElement): Promise<{
+    title: string; destination: unknown; pdfDocument: unknown;
+} | null> {
+    try {
+        const child = pdfField(pdfField(view, 'viewer'), 'child') ?? pdfField(view, 'child');
+        const wrapper = pdfField(child, 'pdfViewer');
+        const items = pdfField(pdfField(wrapper, 'pdfOutlineViewer'), 'allItems');
+        if (!Array.isArray(items)) return null;
+        const row = element.closest('.tree-item-self');
+        const item: unknown = items.find((item: unknown) => pdfField(item, 'selfEl') === row);
+        const getDestination = pdfField(item, 'getExplicitDestination');
+        const title = pdfField(pdfField(item, 'item'), 'title');
+        const pdfDocument = pdfField(wrapper, 'pdfDocument');
+        if (typeof getDestination !== 'function' || typeof title !== 'string') return null;
+        const destination: unknown = await Reflect.apply(getDestination, item, []);
+        return pdfField(wrapper, 'pdfDocument') === pdfDocument ? { title, destination, pdfDocument } : null;
+    } catch (error) {
+        console.error('commons/pdf: reading the native outline destination failed', error);
+        return null;
+    }
+}
+
+export async function revealPdfOutlinePage(view: unknown): Promise<{ page: number; title: string } | null> {
+    try {
+        const child = pdfField(pdfField(view, 'viewer'), 'child') ?? pdfField(view, 'child');
+        const wrapper = pdfField(child, 'pdfViewer');
+        const outline = pdfField(wrapper, 'pdfOutlineViewer');
+        const pdfDocument = pdfField(wrapper, 'pdfDocument');
+        const items = pdfField(outline, 'allItems');
+        const current = Number(pdfField(pdfField(wrapper, 'pdfViewer'), 'currentPageNumber'));
+        if (!outline || typeof outline !== 'object' || !Array.isArray(items) || !Number.isInteger(current)) return null;
+        const entries = await Promise.all(items.map(async (item: unknown) => {
+            const getPage = pdfField(item, 'getPageNumber');
+            const page: unknown = typeof getPage === 'function' ? await Reflect.apply(getPage, item, []) : pdfField(item, 'pageNumber');
+            return { item, page };
+        }));
+        const valid = entries.filter((entry): entry is { item: unknown; page: number } =>
+            typeof entry.page === 'number' && Number.isInteger(entry.page) && entry.page > 0);
+        const depth = (item: unknown): number => {
+            let count = 0;
+            let parent = pdfField(item, 'parent');
+            while (parent && count < items.length) {
+                count++;
+                parent = pdfField(parent, 'parent');
+            }
+            return count;
+        };
+        const previous = valid.filter((entry) => entry.page <= current).sort((a, b) => b.page - a.page || depth(a.item) - depth(b.item));
+        const selected = previous[0] ?? valid.sort((a, b) => a.page - b.page || depth(a.item) - depth(b.item))[0];
+        if (!selected || pdfField(wrapper, 'pdfDocument') !== pdfDocument || !setPdfSidebarView(view, 2)) return null;
+        const old = pdfField(outline, 'highlighted');
+        const clear = pdfField(old, 'setActive');
+        if (typeof clear === 'function') Reflect.apply(clear, old, [false]);
+        const activate = pdfField(selected.item, 'setActive');
+        const reveal = pdfField(selected.item, 'reveal');
+        if (typeof activate !== 'function' || typeof reveal !== 'function') return null;
+        Reflect.apply(activate, selected.item, [true]);
+        Reflect.apply(reveal, selected.item, []);
+        Reflect.set(outline, 'highlighted', selected.item);
+        const title = pdfField(pdfField(selected.item, 'item'), 'title');
+        return { page: selected.page, title: typeof title === 'string' ? title : `Page ${selected.page}` };
+    } catch (error) {
+        console.error('commons/pdf: revealing the current outline entry failed', error);
+        return null;
+    }
+}
+
+/** Render a destination page without changing the visible page or scroll position. */
+export function preparePdfNavigationPage(view: unknown, page: number): Promise<void> | null {
+    try {
+        const child = pdfField(pdfField(view, 'viewer'), 'child') ?? pdfField(view, 'child');
+        const wrapper = pdfField(child, 'pdfViewer');
+        const viewer = pdfField(wrapper, 'pdfViewer');
+        const pdfDocument = pdfField(wrapper, 'pdfDocument');
+        const getPageView = pdfField(viewer, 'getPageView');
+        if (typeof getPageView !== 'function') return null;
+        const pageView: unknown = Reflect.apply(getPageView, viewer, [page - 1]);
+        const firstPage = pdfField(viewer, 'firstPagePromise');
+        if (!pageView && typeof pdfField(firstPage, 'then') === 'function') {
+            return Promise.resolve(firstPage).then(async () => {
+                if (pdfField(wrapper, 'pdfDocument') !== pdfDocument) return;
+                if (!Reflect.apply(getPageView, viewer, [page - 1])) throw new Error('The linked PDF page does not exist');
+                const preparation = preparePdfNavigationPage(view, page);
+                if (!preparation) throw new Error('The linked PDF page cannot be rendered');
+                await preparation;
+            });
+        }
+        const draw = pdfField(pageView, 'draw');
+        const getPage = pdfField(pdfDocument, 'getPage');
+        const setPage = pdfField(pageView, 'setPdfPage');
+        if (typeof draw !== 'function' || typeof getPage !== 'function' || typeof setPage !== 'function') return null;
+        return (async () => {
+            const owner = pdfField(pdfField(pdfField(view, 'containerEl'), 'ownerDocument'), 'defaultView');
+            const wait = (): Promise<void> => new Promise((resolve) => {
+                const setTimer = pdfField(owner, 'setTimeout');
+                if (typeof setTimer !== 'function') throw new Error('The destination PDF has no owner-window timer');
+                Reflect.apply(setTimer, owner, [resolve, 50]);
+            });
+            const container = pdfField(viewer, 'container');
+            for (let attempts = 0; container; attempts++) {
+                if (pdfField(wrapper, 'pdfDocument') !== pdfDocument) return;
+                if (Number(pdfField(container, 'clientWidth')) > 0 && Number(pdfField(container, 'clientHeight')) > 0) break;
+                if (attempts >= 120) throw new Error('The destination PDF did not acquire a visible container');
+                await wait();
+            }
+            if (!pdfField(pageView, 'pdfPage')) {
+                const pdfPage: unknown = await Reflect.apply(getPage, pdfDocument, [page]);
+                if (pdfField(wrapper, 'pdfDocument') !== pdfDocument) return;
+                Reflect.apply(setPage, pageView, [pdfPage]);
+            }
+            for (let attempts = 0; ; attempts++) {
+                if (pdfField(wrapper, 'pdfDocument') !== pdfDocument) return;
+                const viewport = pdfField(pageView, 'viewport');
+                if (Number(pdfField(viewport, 'width')) > 0 && Number(pdfField(viewport, 'height')) > 0) break;
+                if (attempts >= 120) throw new Error('The destination PDF did not acquire a visible viewport');
+                await wait();
+            }
+            // Presets depend on the target page's dimensions, not the previously visible page.
+            const scaleValue = pdfField(viewer, 'currentScaleValue');
+            if (viewer && typeof viewer === 'object' && typeof scaleValue === 'string' &&
+                ['auto', 'page-actual', 'page-width', 'page-height', 'page-fit'].includes(scaleValue)) {
+                const selectPage = pdfField(viewer, '_setCurrentPageNumber');
+                if (typeof selectPage === 'function') Reflect.apply(selectPage, viewer, [page, false]);
+                Reflect.set(viewer, 'currentScaleValue', scaleValue);
+            }
+            const render = Promise.resolve(pdfField(pageView, 'renderingState') === 0
+                ? Reflect.apply(draw, pageView, [])
+                : pdfField(pdfField(pageView, 'renderTask'), 'promise'));
+            let settled = false;
+            void render.then(() => { settled = true; }, () => { settled = true; });
+            await Promise.resolve();
+            for (let attempts = 0; !settled; attempts++) {
+                if (pdfField(wrapper, 'pdfDocument') !== pdfDocument) return;
+                const resume = pdfField(pageView, 'resume');
+                if (pdfField(pageView, 'renderingState') === 2 && typeof resume === 'function') Reflect.apply(resume, pageView, []);
+                if (attempts >= 120) throw new Error('The destination PDF did not finish rendering');
+                await wait();
+            }
+            await render;
+        })();
+    } catch (error) {
+        console.error('commons/pdf: preparing the destination page failed', error);
+        return null;
+    }
+}
+
+/** Install navigation before a new PDF view receives its initial subpath. */
+export function patchPdfViewFactory(app: App, onCreate: (leaf: WorkspaceLeaf, view: unknown) => void): (() => void) | null {
+    try {
+        const table = pdfField(pdfField(app, 'viewRegistry'), 'viewByType');
+        const original = pdfField(table, 'pdf');
+        if (!table || typeof table !== 'object' || typeof original !== 'function') return null;
+        const descriptor = Object.getOwnPropertyDescriptor(table, 'pdf');
+        let active = true;
+        const patched = function (this: unknown, ...args: unknown[]): unknown {
+            const view: unknown = Reflect.apply(original, this, args);
+            if (active && typeof pdfField(args[0], 'setEphemeralState') === 'function') {
+                try {
+                    onCreate(args[0] as WorkspaceLeaf, view);
+                } catch (error) {
+                    console.error('commons/pdf: initializing destination navigation failed', error);
+                }
+            }
+            return view;
+        };
+        if (!Reflect.set(table, 'pdf', patched)) return null;
+        return () => {
+            active = false;
+            try {
+                if (Reflect.get(table, 'pdf') !== patched) return;
+                if (descriptor) Object.defineProperty(table, 'pdf', descriptor);
+                else Reflect.deleteProperty(table, 'pdf');
+            } catch (error) {
+                console.error('commons/pdf: restoring the PDF view factory failed', error);
+            }
+        };
+    } catch (error) {
+        console.error('commons/pdf: observing PDF view construction failed', error);
+        return null;
+    }
+}
+
+/** Observe direct navigation; return true only when replacing native navigation. */
+export function patchPdfViewApplySubpath(view: unknown, handler: (subpath: string) => boolean | void): (() => void) | null {
     try {
         const viewer = pdfField(view, 'viewer');
         const child = pdfField(viewer, 'child') ?? pdfField(view, 'child');
+        const then = pdfField(viewer, 'then');
+        if (!child && typeof then === 'function') {
+            let active = true;
+            let release: (() => void) | null = null;
+            const pending: unknown = Reflect.apply(then, viewer, [(loaded: unknown) => {
+                if (active) release = patchPdfViewApplySubpath({ child: loaded }, handler);
+            }]);
+            void Promise.resolve(pending).catch((error: unknown) => {
+                if (active) console.error('commons/pdf: waiting for the destination viewer failed', error);
+            });
+            return () => {
+                active = false;
+                release?.();
+            };
+        }
         if (!child || typeof child !== 'object') return null;
         const original = pdfField(child, 'applySubpath');
         if (typeof original !== 'function') return null;
         const own = Object.getOwnPropertyDescriptor(child, 'applySubpath');
         let active = true;
         const patched = function (this: unknown, ...args: unknown[]): unknown {
-            const result: unknown = Reflect.apply(original, this, args);
             if (active && typeof args[0] === 'string') {
                 try {
-                    handler(args[0]);
+                    if (handler(args[0]) === true) return;
                 } catch (error) {
                     console.error('commons/pdf: direct subpath handler failed', error);
                 }
             }
-            return result;
+            return Reflect.apply(original, this, args);
         };
         if (!Reflect.set(child, 'applySubpath', patched)) return null;
         return () => {

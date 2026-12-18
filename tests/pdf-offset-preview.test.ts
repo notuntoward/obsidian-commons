@@ -1,9 +1,103 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { rememberPdfEmbedComponent } from '../src/internals';
-import { createPdfPreviewController, createPdfPreviewEnhancer } from '../src/pdf';
+import { createPdfPreviewController, createPdfPreviewEnhancer, findPdfPreviewTarget } from '../src/pdf';
 
 afterEach(() => {
     vi.useRealTimers();
+});
+
+it('fits and centers a rectangle when its viewport becomes ready after the initial preview', async () => {
+    vi.useFakeTimers();
+    const root = document.createElement('div');
+    root.className = 'pdf-embed';
+    const scroller = root.appendChild(document.createElement('div'));
+    scroller.className = 'pdf-viewer-container';
+    const page = scroller.appendChild(document.createElement('div'));
+    page.className = 'page';
+    document.body.appendChild(root);
+    Object.defineProperties(scroller, { clientWidth: { value: 400 }, clientHeight: { value: 300 } });
+    scroller.getBoundingClientRect = () => new DOMRect(0, 0, 400, 300);
+    let ready = false;
+    const listeners = new Map<string, Set<(event: unknown) => void>>();
+    const viewer = {
+        currentScale: 1, currentPageNumber: 1, pdfDocument: { numPages: 1 },
+        eventBus: {
+            on: (name: string, handler: (event: unknown) => void) => {
+                if (!listeners.has(name)) listeners.set(name, new Set());
+                listeners.get(name)!.add(handler);
+            },
+            off: (name: string, handler: (event: unknown) => void) => { listeners.get(name)?.delete(handler); },
+        },
+        getPageView: () => ({
+            div: page,
+            viewport: ready ? {
+                width: 600 * viewer.currentScale,
+                height: 800 * viewer.currentScale,
+                convertToViewportRectangle: () => [120, 600, 300, 700].map((value) => value * viewer.currentScale),
+            } : undefined,
+        }),
+    };
+    page.getBoundingClientRect = () => new DOMRect(
+        -scroller.scrollLeft, -scroller.scrollTop, 600 * viewer.currentScale, 800 * viewer.currentScale,
+    );
+    rememberPdfEmbedComponent({ containerEl: root, viewer: { child: { pdfViewer: { pdfViewer: viewer } } } });
+    const subpath = '#page=1&rect=120,100,300,200';
+    const controller = createPdfPreviewController(root, subpath, { autoReadable: true });
+    try {
+        const started = controller!.start();
+        await vi.advanceTimersByTimeAsync(3100);
+        await started;
+        ready = true;
+        for (const listener of [...listeners.get('pagerendered') ?? []]) listener({ pageNumber: 1 });
+        await vi.advanceTimersByTimeAsync(600);
+        const target = findPdfPreviewTarget({ pdfViewer: viewer, scrollContainer: scroller }, subpath)!;
+        expect(target.fragments[0].width).toBeGreaterThan(380);
+        expect(target.fragments[0].width).toBeLessThanOrEqual(392);
+        expect((target.fragments[0].top + target.fragments[0].bottom) / 2).toBeCloseTo(150);
+    } finally {
+        controller?.destroy();
+        root.remove();
+    }
+});
+
+it('keeps a rectangle centered when a late page render shifts its page', async () => {
+    vi.useFakeTimers();
+    const root = document.createElement('div');
+    root.className = 'pdf-embed';
+    const scroller = root.appendChild(document.createElement('div'));
+    scroller.className = 'pdf-viewer-container';
+    const page = scroller.appendChild(document.createElement('div'));
+    page.className = 'page';
+    document.body.appendChild(root);
+    Object.defineProperties(scroller, { clientWidth: { value: 400 }, clientHeight: { value: 300 } });
+    scroller.getBoundingClientRect = () => new DOMRect(0, 0, 400, 300);
+    let pageOffset = 0;
+    page.getBoundingClientRect = () => new DOMRect(-scroller.scrollLeft, pageOffset - scroller.scrollTop, 600, 800);
+    const listeners = new Map<string, (event: unknown) => void>();
+    const viewer = {
+        currentScale: 1, currentPageNumber: 1, pdfDocument: { numPages: 1 },
+        eventBus: {
+            on: (name: string, handler: (event: unknown) => void) => { listeners.set(name, handler); },
+            off: (name: string) => { listeners.delete(name); },
+        },
+        getPageView: () => ({ div: page, viewport: { width: 600, height: 800, convertToViewportRectangle: () => [120, 600, 300, 700] } }),
+    };
+    rememberPdfEmbedComponent({ containerEl: root, viewer: { child: { pdfViewer: { pdfViewer: viewer } } } });
+    const subpath = '#page=1&rect=120,100,300,200';
+    const controller = createPdfPreviewController(root, subpath);
+    try {
+        const started = controller!.start();
+        await vi.advanceTimersByTimeAsync(200);
+        await started;
+        pageOffset = 240;
+        listeners.get('pagerendered')?.({ pageNumber: 1 });
+        await vi.advanceTimersByTimeAsync(100);
+        const target = findPdfPreviewTarget({ pdfViewer: viewer, scrollContainer: scroller }, subpath)!;
+        expect((target.fragments[0].top + target.fragments[0].bottom) / 2).toBeCloseTo(150);
+    } finally {
+        controller?.destroy();
+        root.remove();
+    }
 });
 
 it('cleans up a pending shared PDF preview when its owner closes', async () => {
@@ -74,7 +168,7 @@ it('waits for delayed selection geometry before settling the preview', async () 
     }
 });
 
-it('centers the mapped XYZ offset in a native PDF preview on start, zoom, and reset', async () => {
+it('anchors the mapped XYZ offset at the top on start, zoom, and reset', async () => {
     vi.useFakeTimers();
     const root = document.createElement('div');
     root.className = 'pdf-embed';
@@ -119,14 +213,14 @@ it('centers the mapped XYZ offset in a native PDF preview on start, zoom, and re
         await started;
         expect(root.classList.contains('commons-pdf-preview-pending')).toBe(false);
         expect(root.classList.contains('commons-pdf-preview-enhanced')).toBe(true);
-        expect([scroller.scrollLeft, scroller.scrollTop]).toEqual([500, 550]);
+        expect([scroller.scrollLeft, scroller.scrollTop]).toEqual([500, 700]);
         expect(controller!.zoom('in')).toEqual({ percent: 115 });
         expect(scroller.scrollLeft).toBeCloseTo(560);
-        expect(scroller.scrollTop).toBeCloseTo(640);
+        expect(scroller.scrollTop).toBeCloseTo(790);
         await vi.advanceTimersByTimeAsync(120);
         expect(controller!.zoom('reset')).toEqual({ percent: 100 });
         expect(scroller.scrollLeft).toBeCloseTo(500);
-        expect(scroller.scrollTop).toBeCloseTo(550);
+        expect(scroller.scrollTop).toBeCloseTo(700);
         await vi.advanceTimersByTimeAsync(120);
     } finally {
         controller?.destroy();

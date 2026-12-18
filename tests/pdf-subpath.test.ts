@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     applyPdfRectEmbed,
+    installPdfSubpathNavigation,
     PDF_PLUS_COMPAT_VERSION,
     parsePdfSubpath,
     preparePdfPreview,
@@ -8,7 +9,7 @@ import {
     scrollToPdfRect,
     type ResolvedPdfView,
 } from '../src/pdf';
-import { patchLeafSetEphemeralState, patchPdfEmbedFactory, patchPdfViewApplySubpath } from '../src/internals';
+import { patchLeafSetEphemeralState, patchPdfEmbedFactory, patchPdfViewApplySubpath, patchPdfViewFactory, preparePdfNavigationPage, suppressPdfAnnotationHighlight } from '../src/internals';
 
 function domRect(left: number, top: number, width: number, height: number): DOMRect {
     return {
@@ -55,6 +56,17 @@ it('upgrades previously installed PDF preview styles with crop layout rules', ()
     preparePdfPreview(doc.createElement('div'));
     expect(doc.querySelectorAll('style[data-commons-pdf-target]')).toHaveLength(1);
     expect(oldStyle.textContent).toContain('.commons-pdf-rect-embed');
+});
+
+it('dims contextual PDF highlights while spotlighting page and selection targets', () => {
+    const doc = document.implementation.createHTMLDocument();
+    preparePdfPreview(doc.createElement('div'));
+    const styles = Array.from(doc.querySelectorAll<HTMLStyleElement>('style[data-commons-pdf-target]'));
+    expect(styles).toHaveLength(1);
+    expect(styles[0]?.textContent).toContain('.annotationLayer section.highlightAnnotation:not(.commons-preview-target-item)');
+    expect(styles[0]?.textContent).toContain('opacity: 0.28');
+    expect(styles[0]?.textContent).toContain('.commons-pdf-context-dim');
+    expect(styles[0]?.textContent).toContain('backdrop-filter: grayscale(1)');
 });
 
 describe('PDF++ format golden fixtures', () => {
@@ -106,6 +118,89 @@ describe('parsePdfSubpath extensions', () => {
     });
 });
 
+describe('PDF subpath navigation', () => {
+    it.each([undefined, 1, 1.5])('restores the linked offset at zoom %s', async (zoom) => {
+        vi.useFakeTimers();
+        const container = document.createElement('div');
+        container.getBoundingClientRect = () => domRect(0, 0, 600, 800);
+        const page = document.createElement('div');
+        page.getBoundingClientRect = () => domRect(0, 400 - container.scrollTop, 600, 842);
+        const pdfDocument = { numPages: 3 };
+        let currentScaleValue = '1';
+        let zoomAppliedAtPage: number | null = null;
+        let zoomAppliedAfterReadyChecks: number | null = null;
+        let targetPageRenderingState = 0;
+        let targetPageReadyChecks = 0;
+        const pdfViewer = {
+            currentScale: 1,
+            get currentScaleValue(): string { return currentScaleValue; },
+            set currentScaleValue(value: string) {
+                zoomAppliedAtPage = this.currentPageNumber;
+                zoomAppliedAfterReadyChecks = targetPageReadyChecks;
+                currentScaleValue = value;
+                this.currentScale = Number(value);
+                this.currentPageNumber = 1;
+            },
+            currentPageNumber: 1,
+            pdfDocument,
+            getPageView: () => {
+                if (targetPageRenderingState === 3) targetPageReadyChecks++;
+                return {
+                    renderingState: targetPageRenderingState,
+                    div: page,
+                    viewport: { width: 600, height: 842, convertToViewportPoint: (left: number, top: number) => [left, 842 - top] },
+                };
+            },
+        };
+        const child = { containerEl: container, pdfViewer: { pdfViewer }, applySubpath: vi.fn() };
+        const pdfView = {
+            getViewType: () => 'pdf',
+            file: { extension: 'pdf' },
+            containerEl: container,
+            viewer: { child },
+        };
+        class FakeLeaf {
+            constructor(readonly view: typeof pdfView) {}
+            setEphemeralState(state: unknown): unknown {
+                pdfViewer.currentPageNumber = 2;
+                return state;
+            }
+        }
+        const leaf = new FakeLeaf(pdfView);
+        const app = {
+            workspace: {
+                activeLeaf: leaf,
+                openLinkText: vi.fn(),
+                iterateAllLeaves: (callback: (candidate: FakeLeaf) => void) => callback(leaf),
+                getLeavesOfType: () => [leaf],
+                on: () => ({}),
+                offref: vi.fn(),
+                onLayoutReady: (callback: () => void) => callback(),
+            },
+        };
+        const dispose = installPdfSubpathNavigation(app as never);
+        try {
+            window.setTimeout(() => { pdfViewer.currentPageNumber = 2; }, 25);
+            window.setTimeout(() => { targetPageRenderingState = 3; }, 75);
+            leaf.setEphemeralState({ subpath: '#page=2&offset=0,842' + (zoom === undefined ? '' : ',' + zoom) });
+            await vi.advanceTimersByTimeAsync(500);
+            if (zoom === 1.5) {
+                expect(zoomAppliedAtPage).toBe(2);
+                expect(zoomAppliedAfterReadyChecks).toBeGreaterThanOrEqual(3);
+            } else {
+                expect(zoomAppliedAtPage).toBeNull();
+            }
+            expect(currentScaleValue).toBe(String(zoom ?? 1));
+            expect(pdfViewer.currentPageNumber).toBe(2);
+            expect(pdfViewer.currentScale).toBe(zoom ?? 1);
+            expect(container.scrollTop).toBe(400);
+            expect(vi.getTimerCount()).toBe(0);
+        } finally {
+            dispose();
+        }
+    });
+});
+
 describe('scrollToPdfRect', () => {
     it('scrolls the container so the rect region sits near the top', () => {
         const view = resolvedView();
@@ -154,6 +249,37 @@ describe('scrollToPdfRect', () => {
 });
 
 describe('patchPdfViewApplySubpath', () => {
+    it.each([false, true])('handles a pending viewer and respects early disposal (%s)', async (cancelled) => {
+        const original = vi.fn();
+        const child = { applySubpath: original };
+        let resolve!: (loaded: typeof child) => void;
+        const viewer = new Promise<typeof child>((ready) => { resolve = ready; });
+        const handler = vi.fn(() => true);
+        const dispose = patchPdfViewApplySubpath({ viewer }, handler)!;
+        if (cancelled) dispose();
+        resolve(child);
+        await viewer;
+        try {
+            child.applySubpath('#page=2&annotation=8R');
+            expect(handler).toHaveBeenCalledTimes(cancelled ? 0 : 1);
+            expect(original).toHaveBeenCalledTimes(cancelled ? 1 : 0);
+        } finally {
+            dispose();
+        }
+        expect(child.applySubpath).toBe(original);
+    });
+
+    it('can handle a rendered target without first invoking native page navigation', () => {
+        const original = vi.fn();
+        const child = { applySubpath: original };
+        const dispose = patchPdfViewApplySubpath({ viewer: { child } }, () => true)!;
+        try {
+            child.applySubpath('#page=2&annotation=8R');
+            expect(original).not.toHaveBeenCalled();
+        } finally {
+            dispose();
+        }
+    });
     it('observes direct navigation without changing arguments, receiver or result', () => {
         const original = vi.fn(function (this: unknown, ..._args: unknown[]) { return this; });
         const child = { applySubpath: original };
@@ -183,6 +309,132 @@ describe('patchPdfViewApplySubpath', () => {
         expect(original).toHaveBeenCalledOnce();
         expect(handler).not.toHaveBeenCalled();
         expect(child.applySubpath).toBe(later);
+    });
+});
+
+describe('cold PDF navigation', () => {
+    it.each([false, true])('suspends competing native preview highlights and preserves later patches (%s)', (laterPatch) => {
+        const original = vi.fn();
+        const child = { highlightAnnotation: original, clearAnnotationHighlight: vi.fn() };
+        const restore = suppressPdfAnnotationHighlight({ viewer: { child } });
+        child.highlightAnnotation();
+        expect(original).not.toHaveBeenCalled();
+        expect(child.clearAnnotationHighlight).toHaveBeenCalledOnce();
+        const later = vi.fn();
+        if (laterPatch) child.highlightAnnotation = later;
+        restore?.();
+        expect(child.highlightAnnotation).toBe(laterPatch ? later : original);
+    });
+
+    it.each(['page-width', '1.25'])('prepares %s navigation against the visible viewport, not a hidden tab size', async (scaleValue) => {
+        vi.useFakeTimers();
+        let width = 0;
+        const container = { get clientWidth() { return width; }, clientHeight: 700 };
+        const drawnWidths: number[] = [];
+        const page = {
+            renderingState: 0, viewport: { width: 600, height: 800 }, pdfPage: {},
+            draw: vi.fn(() => { drawnWidths.push(page.viewport.width); }), setPdfPage: vi.fn(),
+        };
+        let currentPage = 1;
+        const setScale = vi.fn(() => { page.viewport = { width: currentPage === 2 ? 500 : 501, height: 700 }; });
+        const viewer = {
+            container, getPageView: () => page,
+            _setCurrentPageNumber: vi.fn((page: number, reset: boolean) => {
+                if (reset) throw new Error('Preparing a destination must not scroll the native viewer');
+                currentPage = page;
+                return true;
+            }),
+            get currentScaleValue() { return scaleValue; },
+            set currentScaleValue(_value: string) { setScale(); },
+        };
+        const wrapper = { pdfDocument: { getPage: vi.fn() }, pdfViewer: viewer };
+        const preparation = preparePdfNavigationPage({ containerEl: document.createElement('div'), child: { pdfViewer: wrapper } }, 2);
+        await vi.advanceTimersByTimeAsync(60);
+        expect(page.draw, 'a hidden tab must not render at its stale positive page size').not.toHaveBeenCalled();
+        width = 500;
+        await vi.advanceTimersByTimeAsync(60);
+        await preparation;
+        expect(drawnWidths).toEqual([scaleValue === 'page-width' ? 500 : 600]);
+        expect(setScale).toHaveBeenCalledTimes(scaleValue === 'page-width' ? 1 : 0);
+    });
+
+    it('does not draw a hidden PDF page before its viewport becomes positive', async () => {
+        vi.useFakeTimers();
+        const page = {
+            renderingState: 0, viewport: { width: -40, height: -60 },
+            pdfPage: {}, draw: vi.fn(), setPdfPage: vi.fn(),
+        };
+        const wrapper = { pdfDocument: { getPage: vi.fn() }, pdfViewer: { getPageView: () => page } };
+        const preparation = preparePdfNavigationPage({ containerEl: document.createElement('div'), child: { pdfViewer: wrapper } }, 2);
+        await vi.advanceTimersByTimeAsync(60);
+        expect(page.draw).not.toHaveBeenCalled();
+        page.viewport = { width: 600, height: 800 };
+        await vi.advanceTimersByTimeAsync(60);
+        await preparation;
+        expect(page.draw).toHaveBeenCalledOnce();
+    });
+
+    it('resumes an offscreen render that pauses after drawing starts', async () => {
+        vi.useFakeTimers();
+        let finish!: () => void;
+        const rendering = new Promise<void>((resolve) => { finish = resolve; });
+        const page = {
+            renderingState: 0, viewport: { width: 600, height: 800 }, pdfPage: {},
+            draw: vi.fn(() => { page.renderingState = 2; return rendering; }),
+            resume: vi.fn(() => { page.renderingState = 3; finish(); }),
+            setPdfPage: vi.fn(),
+        };
+        const wrapper = { pdfDocument: { getPage: vi.fn() }, pdfViewer: { getPageView: () => page } };
+        const preparation = preparePdfNavigationPage({ containerEl: document.createElement('div'), child: { pdfViewer: wrapper } }, 2);
+        try {
+            await vi.advanceTimersByTimeAsync(60);
+            expect(page.resume).toHaveBeenCalledOnce();
+        } finally {
+            finish();
+            await preparation;
+        }
+    });
+
+    it.each([false, true])('waits for page creation without rendering a replaced document (%s)', async (replaced) => {
+        let finish!: () => void;
+        let ready = false;
+        const firstPagePromise = new Promise<void>((resolve) => { finish = resolve; });
+        const pdfPage = {};
+        const page = { renderingState: 0, viewport: { width: 600, height: 800 }, draw: vi.fn(), setPdfPage: vi.fn(), pdfPage: undefined };
+        const pdfDocument = { getPage: vi.fn(async () => pdfPage) };
+        const wrapper = {
+            pdfDocument,
+            pdfViewer: { getPageView: vi.fn(() => ready ? page : undefined), firstPagePromise },
+        };
+        const preparation = preparePdfNavigationPage({ child: { pdfViewer: wrapper } }, 2);
+        expect(preparation).not.toBeNull();
+        expect(pdfDocument.getPage).not.toHaveBeenCalled();
+        ready = true;
+        if (replaced) wrapper.pdfDocument = { getPage: vi.fn() };
+        finish();
+        await preparation;
+        expect(pdfDocument.getPage).toHaveBeenCalledTimes(replaced ? 0 : 1);
+        expect(page.draw).toHaveBeenCalledTimes(replaced ? 0 : 1);
+        if (!replaced) expect(page.setPdfPage).toHaveBeenCalledExactlyOnceWith(pdfPage);
+    });
+
+    it('disables the construction hook without overwriting a later factory patch', () => {
+        const view = {};
+        const leaf = { setEphemeralState: vi.fn() };
+        const factory = vi.fn(() => view);
+        const registry = { pdf: factory };
+        const onCreate = vi.fn();
+        const dispose = patchPdfViewFactory({ viewRegistry: { viewByType: registry } } as never, onCreate)!;
+        const wrapped = registry.pdf;
+        const later = vi.fn((...args: unknown[]) => Reflect.apply(wrapped, registry, args));
+        registry.pdf = later;
+        expect(Reflect.apply(registry.pdf, registry, [leaf])).toBe(view);
+        expect(onCreate).toHaveBeenCalledExactlyOnceWith(leaf, view);
+        dispose();
+        Reflect.apply(registry.pdf, registry, [leaf]);
+        expect(onCreate).toHaveBeenCalledOnce();
+        expect(factory).toHaveBeenCalledTimes(2);
+        expect(registry.pdf).toBe(later);
     });
 });
 

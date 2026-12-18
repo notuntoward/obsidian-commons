@@ -171,7 +171,7 @@ or settings migration has started.
 | `search=` links | PDF++ has search settings for match options. Steady Links currently parses search-only links but falls back to page 1; full search matching is not implemented. | Investigate separately; no search-parity requirement yet, and retain the current fallback. |
 | Markdown backlink highlights and custom colors | PDF++ draws a viewer overlay from vault backlinks; its default enables highlights, with named colors, a default color and optional `color=` link parameter. These overlays do not write PDF bytes. Steady Links currently enhances previews/navigation, not this annotation workflow. | Required: durable Markdown links as the source of overlay highlights and color support. Investigate unknown colors and fallback behavior. |
 | Copy selection/annotation/page links; palette, display formats and templates | PDF++ copies Obsidian links, supports color-specific actions and customizable JavaScript templates; its source maps selected PDF.js text-layer indices and character offsets. Mobile has a separate copy-action setting. | Required: compatible selection-to-link/copy workflow. Template-variable parity and mobile interaction need investigation. |
-| Markdown notes / note workflows | PDF++'s primary annotation model is Markdown backlinks, with quote/callout/embed templates and optional auto-paste into a configured Markdown target. Reviewed docs do not establish that selection-copy automatically creates a new note file. | Investigate the exact requested note-creation workflow; do not equate copy/auto-paste with creating a note. |
+| Markdown notes / note workflows | PDF++'s primary annotation model is Markdown backlinks, with quote/callout/embed templates and optional auto-paste into a configured Markdown target. The user authorized Stage 13.4 insertion at the cursor of the last open Markdown note, selected by one persisted toolbar/settings mode for every PDF link action. It never also copies and does not create a new note. | Implemented for page, view, outline, rectangle and text-selection links. Direct PDF-file writes remain deferred. |
 | Direct PDF annotations and annotation-content editing/deletion | PDF++ describes direct file editing as experimental; `enablePDFEdit` and the default write-file toggle are false. PDF++ also warns about limitations and viewer reloads; its [write-file module](https://github.com/RyotaUshio/obsidian-pdf-plus/blob/6a3218b9c506076b405438489e614bc9e22b833b/src/lib/highlights/write-file/pdf-lib.ts) uses a PDF library for writes. | Defer implementation; assess feasibility in 13.5. Any PDF-file write remains gated by a separate explicit approval before 13.6. |
 | Outline, thumbnail, page-label and page-composer actions | PDF++ can copy/link outline entries and thumbnails; it also edits outlines/labels and can insert, remove or extract pages with vault-link updates. | Deferred from the initial scope, not excluded. |
 | Internal/external PDF links, tab/focus/history behavior, embeds and viewer options | PDF++ adds internal-link previews/history, link copying, tab/focus policies, embed controls and desktop external-app integration. Stage 12 has its own narrower, verified preview/navigation contract. | Preserve current local behavior; coexist per feature and do not auto-disable, uninstall or override PDF++. |
@@ -369,8 +369,9 @@ in both implementations; existing HTML workflows remain unchanged.
   unresolved/ambiguous targets rather than highlighting the wrong text.
 - [x] Support the agreed colors, opening source notes and overlapping backlinks.
   Test cached-index refresh after link edits, renames, deletions and
-  copy-without-paste; keep source notes and PDF bytes unchanged. The user
-  deferred PDF note creation and sidebar navigation to Stage 13.4.
+  copy-without-paste; keep source notes and PDF bytes unchanged. The PDF link
+  note-output workflow and sidebar navigation were deferred to Stage 13.4;
+  direct PDF-file writes remain deferred.
 - [ ] Exercise visible overlaps with Incremental Search's native PDF find,
   PDF++ when enabled, and existing HTML++ annotations. Neither plugin may
   remove the other's visual layers or break selection/search.
@@ -380,15 +381,30 @@ correct source occurrence and survive reload; no PDF bytes change.
 
 ## Stage 13.4 — Shared controls, sidebar and PDF-specific link actions
 
-- [ ] Add PDF note creation and sidebar navigation, deferred from Stage 13.3
-  by the user.
-- [ ] Extract only proven shared palette, copy and sidebar pieces from HTML++;
-  adapt its HTML-specific toolbar actions instead of forcing a common history
-  or target representation. Preserve accepted HTML layouts and keyboard UX.
-- [ ] Add the agreed PDF rectangle selection/link/embed creation, page/view
-  links and outline/thumbnail actions. Verify PDF user-space coordinates for
-  rotation, crop boxes and zoom; compare generated links and crop pixels with
-  PDF++ fixtures. A rectangle link need not create an image attachment.
+- [x] Add a persisted PDF link output mode, toggled from the PDF toolbar.
+  Every PDF link action writes exclusively to the clipboard or inserts at the
+  cursor in the last open Markdown note; note writes are saved, no new note is
+  created, and PDF-file writes remain deferred.
+- [x] Reuse the native PDF TOC/page-thumbnail sidebar. Selecting a thumbnail only
+  navigates to that page; it does not copy a link or create a note.
+- [x] Extract shared toolbar root/button primitives used by both HTML and PDF;
+  combine shared annotation controls and native page/zoom controls in one row.
+  Page/View actions share the Links/format menu; keep PDF actions separate from
+  HTML history, state and target representations.
+- [ ] Reuse additional palette, copy and sidebar pieces only where behavior is
+  proven shared. Preserve accepted HTML layouts and keyboard UX.
+- [x] Add PDF rectangle selection that copies a colorized Markdown embed link,
+  plus page/view link actions. The disposable test verifies the dragged
+  rectangle against the rendered PDF viewport transform and confirms unchanged
+  PDF bytes and note contents; no image attachment or PDF write occurs.
+- [x] Reuse native hierarchical TOC navigation and reveal. Its context menu
+  outputs links through the shared outline resolver and Note/Copy preference.
+- [x] Apply link format to native annotation Copy; preserve live selection color,
+  preview target color and contextual dimming, and continuous justified contours.
+- [x] Stabilize late rectangle preview fitting, support native embed width syntax,
+  and prepare warm/cold destinations before centering and visible arrival flash.
+- [x] Compare rectangle links and displayed crop pixels with PDF++ fixtures
+  across zoom, rotation and crop boxes.
 - [ ] Revisit HTML++ Phase 16 only according to the recorded sequencing
   decision: image capture and PDF coordinate links have distinct output and
   safety gates, even if a gesture or control is shared.

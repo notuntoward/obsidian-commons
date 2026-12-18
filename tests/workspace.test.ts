@@ -21,6 +21,7 @@ import {
     isSidebarLeaf,
     neighborInTabStrip,
     openFileInLeaf,
+    openPreviewFile,
     revealInFileExplorer,
     setSidebarCollapsed,
 } from '../src/workspace';
@@ -257,6 +258,15 @@ describe('actions', () => {
         const a = fw.addLeaf(fw.addGroup(fw.main), 'a.md');
         fw.setActive(a);
         expect(getActiveLeafInFocusedWindow(asApp(fw))).toBe(a);
+    });
+
+    it('can resolve a PDF event window while the main window global is still active', () => {
+        const main = fw.addLeaf(fw.addGroup(fw.main), 'main.md');
+        const pop = fw.addPopout();
+        const pdf = fw.addLeaf(fw.addGroup(pop), 'sample.pdf');
+        fw.setActive(main);
+        expect(getActiveLeafInFocusedWindow(asApp(fw), { window: pop.win })).toBe(pdf);
+        expect(getActiveLeafInFocusedWindow(asApp(fw))).toBe(main);
     });
 
     it('getActiveLeafInFocusedWindow ignores sidebar focus and picks a leaf in the focused window', () => {
@@ -597,6 +607,41 @@ describe('tab opening', () => {
         expect(result).toBe(p);
         expect(p.filePath).toBe('notes/a.md');
         expect(fw.workspace.activeLeaf).toBe(p);
+    });
+
+    it('can prefer an already-open destination over the source leaf', async () => {
+        const group = fw.addGroup(fw.main);
+        const target = fw.addLeaf(group, 'snapshot.html');
+        const source = fw.addLeaf(group, 'source.md');
+        await openPreviewFile(asApp(fw), { path: 'snapshot.html' } as TFile, {
+            sourceLeaf: asLeaf(source),
+            newLeaf: false,
+        });
+        expect(fw.workspace.activeLeaf).toBe(target);
+        expect(source.filePath).toBe('source.md');
+    });
+
+    it('opens a new preview tab when explicitly requested, even if the destination is open', async () => {
+        const group = fw.addGroup(fw.main);
+        const existing = fw.addLeaf(group, 'snapshot.html');
+        const source = fw.addLeaf(group, 'source.md');
+        const opened = await openPreviewFile(asApp(fw), { path: 'snapshot.html' } as TFile, {
+            sourceLeaf: asLeaf(source),
+            newLeaf: true,
+        });
+        expect(opened).not.toBe(existing);
+        expect(opened).not.toBe(source);
+        expect(source.filePath).toBe('source.md');
+    });
+
+    it('uses the source leaf for a normal preview visit when the destination is not open', async () => {
+        const source = fw.addLeaf(fw.addGroup(fw.main), 'source.md');
+        const opened = await openPreviewFile(asApp(fw), { path: 'snapshot.html' } as TFile, {
+            sourceLeaf: asLeaf(source),
+            newLeaf: false,
+        });
+        expect(opened).toBe(source);
+        expect(source.filePath).toBe('snapshot.html');
     });
 
     it('openFileInLeaf opens in new leaf when not already open', async () => {
