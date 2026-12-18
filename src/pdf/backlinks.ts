@@ -1,6 +1,11 @@
 import type { App, LinkCache, TFile, WorkspaceLeaf } from 'obsidian';
-import { parseLinktext } from 'obsidian';
 import { setTimeoutIn } from '../windows';
+import {
+    collectLinkOccurrences,
+    createLinkedMark,
+    linkedMarkCss,
+    resolveLinkedHighlightInteraction,
+} from '../links';
 import { resolvePdfViewerForView, findPdfPreviewTarget, type PdfViewerHandle } from './index';
 import { parsePdfSubpath } from './pdf-plus-format';
 
@@ -20,11 +25,6 @@ export interface PdfBacklinks {
     resolved: PdfBacklinkOccurrence[];
     unresolved: PdfBacklinkOccurrence[];
     ambiguous: PdfBacklinkOccurrence[];
-}
-
-interface CachedLinkSource {
-    links?: LinkCache[];
-    embeds?: LinkCache[];
 }
 
 function textCandidateName(path: string): string {
@@ -66,74 +66,39 @@ export function discoverPdfBacklinks(app: App, target: TFile): PdfBacklinks {
     } catch {
         sourceFiles = [];
     }
-    for (const source of sourceFiles) {
-        let cache: CachedLinkSource | null;
-        try {
-            cache = app.metadataCache.getFileCache(source);
-        } catch {
-            cache = null;
-        }
-        if (!cache) continue;
-        const links = [...(cache.links ?? []), ...(cache.embeds ?? [])]
-            .sort((a, b) => a.position.start.offset - b.position.start.offset);
-        for (const [linkIndex, reference] of links.entries()) {
-            let parsed: ReturnType<typeof parseLinktext>;
-            try {
-                if (typeof parseLinktext === 'function') {
-                    parsed = parseLinktext(reference.link);
-                } else {
-                    const hash = reference.link.indexOf('#');
-                    parsed = hash >= 0
-                        ? { path: reference.link.slice(0, hash), subpath: reference.link.slice(hash) }
-                        : { path: reference.link, subpath: '' };
-                }
-            } catch {
-                continue;
-            }
-            const subpath = parsed.subpath?.startsWith('#') ? parsed.subpath : '';
-            if (!subpath) continue;
-            const pdfSubpath = parsePdfSubpath(subpath);
-            if (!pdfSubpath.page && !pdfSubpath.selection && !pdfSubpath.annotation && !pdfSubpath.rect) continue;
+    for (const link of collectLinkOccurrences(app, sourceFiles)) {
+        const subpath = link.subpath.startsWith('#') ? link.subpath : '';
+        if (!subpath) continue;
+        const pdfSubpath = parsePdfSubpath(subpath);
+        if (!pdfSubpath.page && !pdfSubpath.selection && !pdfSubpath.annotation && !pdfSubpath.rect) continue;
 
-            let destination: TFile | null = null;
-            try {
-                destination = app.metadataCache.getFirstLinkpathDest(parsed.path, source.path);
-            } catch {
-                destination = null;
-            }
-            if (destination?.path === target.path) {
-                const matches = links.filter((other) =>
-                    other.link === reference.link && other.displayText === reference.displayText);
-                resolved.push({
-                    sourcePath: source.path,
-                    targetPath: target.path,
-                    subpath,
-                    reference,
-                    occurrence: links.slice(0, linkIndex).filter((other) =>
-                        other.link === reference.link && other.displayText === reference.displayText).length,
-                    matchCount: matches.length,
-                    status: 'resolved',
-                });
-                continue;
-            }
-            if (!looksLikeTarget(parsed.path, target)) continue;
-            const matches = pdfFiles.filter((file) =>
-                textCandidateName(file.path) === textCandidateName(parsed.path) ||
-                textCandidateName(file.path).replace(/\.pdf$/i, '') === textCandidateName(parsed.path).replace(/\.pdf$/i, ''));
-            const status: PdfBacklinkStatus = matches.length > 1 ? 'ambiguous' : 'unresolved';
-            const occurrence = {
-                sourcePath: source.path,
+        if (link.destination?.path === target.path) {
+            resolved.push({
+                sourcePath: link.source.path,
                 targetPath: target.path,
                 subpath,
-                reference,
-                occurrence: links.slice(0, linkIndex).filter((other) =>
-                    other.link === reference.link && other.displayText === reference.displayText).length,
-                matchCount: links.filter((other) =>
-                    other.link === reference.link && other.displayText === reference.displayText).length,
-                status,
-            };
-            (status === 'ambiguous' ? ambiguous : unresolved).push(occurrence);
+                reference: link.reference,
+                occurrence: link.occurrence,
+                matchCount: link.matchCount,
+                status: 'resolved',
+            });
+            continue;
         }
+        if (!looksLikeTarget(link.path, target)) continue;
+        const matches = pdfFiles.filter((file) =>
+            textCandidateName(file.path) === textCandidateName(link.path) ||
+            textCandidateName(file.path).replace(/\.pdf$/i, '') === textCandidateName(link.path).replace(/\.pdf$/i, ''));
+        const status: PdfBacklinkStatus = matches.length > 1 ? 'ambiguous' : 'unresolved';
+        const occurrence = {
+            sourcePath: link.source.path,
+            targetPath: target.path,
+            subpath,
+            reference: link.reference,
+            occurrence: link.occurrence,
+            matchCount: link.matchCount,
+            status,
+        };
+        (status === 'ambiguous' ? ambiguous : unresolved).push(occurrence);
     }
     return { resolved, unresolved, ambiguous };
 }
@@ -142,6 +107,14 @@ export interface PdfBacklinkHighlightOptions {
     getColor?: (occurrence: PdfBacklinkOccurrence) => string;
     onStatus?: (backlinks: PdfBacklinks) => void;
     onActivate?: (occurrences: PdfBacklinkOccurrence[], event: MouseEvent) => void;
+    onHover?: (leaf: WorkspaceLeaf, event: PointerEvent, occurrence: PdfBacklinkOccurrence | undefined, sourcePath: string) => void;
+    onHighlightActions?: (leaf: WorkspaceLeaf, target: PdfHighlightActionTarget, event: MouseEvent) => boolean;
+}
+
+export interface PdfHighlightActionTarget {
+    anchor: HTMLElement;
+    subpath: string;
+    backlinks: PdfBacklinkOccurrence[];
 }
 
 function removeLeafLayers(leaf: WorkspaceLeaf): void {
@@ -150,10 +123,14 @@ function removeLeafLayers(leaf: WorkspaceLeaf): void {
     root?.querySelectorAll<HTMLElement>('.commons-pdf-backlink-layer').forEach((element) => element.remove());
 }
 
+const BACKLINK_STYLE_VERSION = '4';
+
 function installBacklinkStyles(doc: Document): void {
-    if (doc.querySelector('style[data-commons-pdf-backlinks]')) return;
+    const existing = doc.querySelector<HTMLStyleElement>('style[data-commons-pdf-backlinks]');
+    if (existing?.dataset.commonsPdfBacklinks === BACKLINK_STYLE_VERSION) return;
+    existing?.remove();
     const style = doc.createElement('style');
-    style.setAttribute('data-commons-pdf-backlinks', '');
+    style.setAttribute('data-commons-pdf-backlinks', BACKLINK_STYLE_VERSION);
     style.textContent = `
 .commons-pdf-backlink-layer {
     position: absolute;
@@ -167,9 +144,12 @@ function installBacklinkStyles(doc: Document): void {
     opacity: 0.32;
     border-radius: 2px;
     pointer-events: none;
-}`;
+}
+${linkedMarkCss()}`;
     (doc.head ?? doc.documentElement).appendChild(style);
 }
+
+const SCROLL_SETTLE_MS = 150;
 
 /** Install independent, resolved backlink spans on every live PDF view. */
 export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighlightOptions = {}): () => void {
@@ -177,6 +157,10 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
     const observerTimers = new Map<HTMLElement, () => void>();
     const dirtyPages = new Map<HTMLElement, Set<HTMLElement>>();
     const activations = new Map<HTMLElement, (event: MouseEvent) => void>();
+    const highlightActions = new Map<HTMLElement, (event: MouseEvent) => void>();
+    const hovers = new Map<HTMLElement, (event: PointerEvent) => void>();
+    const scrollListeners = new Map<HTMLElement, () => void>();
+    const lastScroll = new Map<HTMLElement, number>();
     const occurrences = new WeakMap<HTMLElement, PdfBacklinkOccurrence>();
     const backlinksCache = new Map<string, PdfBacklinks>();
     let disposed = false;
@@ -185,28 +169,76 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
         if (observers.has(container)) return;
         const Observer = container.ownerDocument.defaultView?.MutationObserver;
         if (!Observer) return;
-        const activate = (event: MouseEvent): void => {
+        const backlinksAtPoint = (event: MouseEvent): Map<PdfBacklinkOccurrence, HTMLElement> => {
             const element = event.target instanceof container.ownerDocument.defaultView!.Element ? event.target : null;
             const page = element?.closest('.page');
-            if (!page || !options.onActivate) return;
-            const highlights = page.querySelectorAll<HTMLElement>('.commons-pdf-backlink-highlight');
-            const matches = new Set<PdfBacklinkOccurrence>();
-            for (const highlight of highlights) {
+            const matches = new Map<PdfBacklinkOccurrence, HTMLElement>();
+            for (const highlight of page?.querySelectorAll<HTMLElement>('.commons-pdf-backlink-highlight') ?? []) {
                 const rect = highlight.getBoundingClientRect();
                 if (event.clientX < rect.left || event.clientX > rect.right ||
                     event.clientY < rect.top || event.clientY > rect.bottom) continue;
                 const occurrence = occurrences.get(highlight);
                 if (!occurrence) continue;
-                matches.add(occurrence);
+                matches.set(occurrence, highlight);
             }
-            if (!matches.size) return;
+            return matches;
+        };
+        const activate = (event: MouseEvent): void => {
+            if (!options.onActivate) return;
+            const matches = backlinksAtPoint(event);
+            if (resolveLinkedHighlightInteraction({
+                gesture: 'double-click',
+                tool: 'select',
+                hasSavedHighlight: matches.size > 0,
+                hasBacklink: matches.size > 0,
+            }) !== 'open-note') return;
             event.preventDefault();
             event.stopPropagation();
-            options.onActivate([...matches], event);
+            options.onActivate([...matches.keys()], event);
         };
         container.addEventListener('dblclick', activate, true);
-        container.addEventListener('contextmenu', activate, true);
         activations.set(container, activate);
+        if (options.onHighlightActions) {
+            const actions = (event: MouseEvent): void => {
+                if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                if (event.type === 'click' && (event.button !== 0 || event.detail > 1 ||
+                    !container.ownerDocument.getSelection()?.isCollapsed)) return;
+                const element = event.target;
+                if (!(element instanceof container.ownerDocument.defaultView!.Element) ||
+                    element.closest('button, a, .popupWrapper')) return;
+                const native = element.closest<HTMLElement>('section.highlightAnnotation[data-annotation-id]');
+                const id = native?.dataset.annotationId;
+                const page = Number(native?.closest<HTMLElement>('.page')?.dataset.pageNumber);
+                const matches = backlinksAtPoint(event);
+                const first = matches.entries().next().value;
+                const target = native && id && page > 0 ? {
+                    anchor: native,
+                    subpath: `#page=${page}&annotation=${encodeURIComponent(id)}`,
+                    backlinks: [...matches.keys()].filter((match) => parsePdfSubpath(match.subpath).annotation === id),
+                } : first ? {
+                    anchor: first[1], subpath: first[0].subpath,
+                    backlinks: [...matches.keys()].filter((match) => match.subpath === first[0].subpath),
+                } : null;
+                if (target && options.onHighlightActions?.(leaf, target, event)) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
+            };
+            container.addEventListener('click', actions, true);
+            container.addEventListener('contextmenu', actions, true);
+            highlightActions.set(container, actions);
+        }
+        if (options.onHover) {
+            const hover = (event: PointerEvent): void => {
+                const match = event.type === 'pointermove' && (event.ctrlKey || event.metaKey)
+                    ? backlinksAtPoint(event).keys().next().value : undefined;
+                if (match) options.onHover?.(leaf, event, match, match.targetPath);
+                else options.onHover?.(leaf, event, undefined, '');
+            };
+            container.addEventListener('pointermove', hover, { passive: true });
+            container.addEventListener('pointerleave', hover, { passive: true });
+            hovers.set(container, hover);
+        }
         const observer = new Observer((mutations) => {
             const isOwnedNode = (node: Node): boolean => {
                 const element = node.nodeType === 1 ? node as Element : node.parentElement;
@@ -231,19 +263,37 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
                 for (const node of [...mutation.addedNodes, ...mutation.removedNodes]) collect(node);
             }
             if (!pages.size) return;
-            const win = container.ownerDocument.defaultView;
-            if (disposed || !win) return;
             dirtyPages.set(container, pages);
-            observerTimers.get(container)?.();
-            const cancel = setTimeoutIn(win, () => {
-                observerTimers.delete(container);
-                dirtyPages.delete(container);
-                if (!disposed) paintLeaf(leaf, pages);
-            }, 16);
-            observerTimers.set(container, cancel);
+            schedulePaint(container, leaf, 16);
         });
         observer.observe(container, { childList: true, subtree: true, characterData: true });
         observers.set(container, observer);
+        const onScroll = (): void => {
+            lastScroll.set(container, container.ownerDocument.defaultView?.performance.now() ?? Date.now());
+        };
+        container.addEventListener('scroll', onScroll, { capture: true, passive: true });
+        scrollListeners.set(container, onScroll);
+    };
+
+    // Painting measures text geometry, which forces synchronous layout; doing it
+    // while PDF.js renders pages mid-scroll makes fast scrolling stutter.
+    const schedulePaint = (container: HTMLElement, leaf: WorkspaceLeaf, delay: number): void => {
+        const win = container.ownerDocument.defaultView;
+        if (disposed || !win) return;
+        observerTimers.get(container)?.();
+        const cancel = setTimeoutIn(win, () => {
+            observerTimers.delete(container);
+            if (disposed) return;
+            const sinceScroll = win.performance.now() - (lastScroll.get(container) ?? -Infinity);
+            if (sinceScroll < SCROLL_SETTLE_MS) {
+                schedulePaint(container, leaf, SCROLL_SETTLE_MS - sinceScroll);
+                return;
+            }
+            const pages = dirtyPages.get(container);
+            dirtyPages.delete(container);
+            if (pages) paintLeaf(leaf, pages);
+        }, delay);
+        observerTimers.set(container, cancel);
     };
 
     const removeStatus = (leaf: WorkspaceLeaf): void => {
@@ -262,12 +312,7 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
         }
         observe(container, leaf);
         installBacklinkStyles(container.ownerDocument);
-        if (pages) {
-            for (const page of pages) page.querySelectorAll('.commons-pdf-backlink-layer').forEach((layer) => layer.remove());
-        } else {
-            removeLeafLayers(leaf);
-            removeStatus(leaf);
-        }
+        if (!pages) removeStatus(leaf);
         let backlinks = backlinksCache.get(file.path);
         if (!backlinks) {
             backlinks = discoverPdfBacklinks(app, file);
@@ -284,12 +329,24 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
                 : `${backlinks.unresolved.length} unresolved PDF backlink target${backlinks.unresolved.length === 1 ? '' : 's'}`;
             container.append(status);
         }
+        const removeStaleLayers = (): void => {
+            if (pages) {
+                for (const page of pages) page.querySelectorAll('.commons-pdf-backlink-layer').forEach((layer) => layer.remove());
+            } else {
+                removeLeafLayers(leaf);
+            }
+        };
         const resolved = resolvePdfViewerForView(view);
-        if (!resolved) return;
+        if (!resolved) {
+            removeStaleLayers();
+            return;
+        }
         const handle: PdfViewerHandle = {
             pdfViewer: resolved.pdfViewer as PdfViewerHandle['pdfViewer'],
             scrollContainer: resolved.containerEl.querySelector<HTMLElement>('.pdf-viewer-container') ?? resolved.containerEl,
         };
+        type PagePaint = { originLeft: number; originTop: number; scaleX: number; scaleY: number; items: Array<{ occurrence: PdfBacklinkOccurrence; fragments: DOMRect[]; nativeHighlight: boolean }> };
+        const paints = new Map<HTMLElement, PagePaint>();
         for (const occurrence of backlinks.resolved) {
             const parsed = parsePdfSubpath(occurrence.subpath);
             if (!parsed.selection && !parsed.annotation && !parsed.rect) continue;
@@ -313,35 +370,62 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
             }
             const page = pageView?.div;
             if (!page) continue;
-            const pageRect = page.getBoundingClientRect();
-            if (!(pageRect.width > 1 && pageRect.height > 1)) continue;
-            let layer = page.querySelector<HTMLElement>(':scope > .commons-pdf-backlink-layer');
-            if (!layer) {
-                layer = page.ownerDocument.createElement('div');
-                layer.className = 'commons-pdf-backlink-layer';
-                page.append(layer);
+            let paint = paints.get(page);
+            if (!paint) {
+                const pageRect = page.getBoundingClientRect();
+                if (!(pageRect.width > 1 && pageRect.height > 1)) continue;
+                // The overlay fills the page's padding box; map client space through any CSS transform.
+                const cssScaleX = page.offsetWidth > 0 ? pageRect.width / page.offsetWidth : 1;
+                const cssScaleY = page.offsetHeight > 0 ? pageRect.height / page.offsetHeight : 1;
+                paint = {
+                    originLeft: pageRect.left + page.clientLeft * cssScaleX,
+                    originTop: pageRect.top + page.clientTop * cssScaleY,
+                    scaleX: 1 / cssScaleX,
+                    scaleY: 1 / cssScaleY,
+                    items: [],
+                };
+                paints.set(page, paint);
             }
-            const color = options.getColor?.(occurrence) ?? 'rgba(255, 214, 10, 0.42)';
-            const layerRect = layer.getBoundingClientRect();
-            const originLeft = layerRect.width > 0 ? layerRect.left : pageRect.left + page.clientLeft;
-            const originTop = layerRect.height > 0 ? layerRect.top : pageRect.top + page.clientTop;
-            const scaleX = layerRect.width > 0 && layer.clientWidth > 0 ? layer.clientWidth / layerRect.width : 1;
-            const scaleY = layerRect.height > 0 && layer.clientHeight > 0 ? layer.clientHeight / layerRect.height : 1;
-            for (const fragment of target.fragments) {
-                const highlight = page.ownerDocument.createElement('span');
-                highlight.className = 'commons-pdf-backlink-highlight';
-                highlight.dataset.source = occurrence.sourcePath;
-                highlight.dataset.subpath = occurrence.subpath;
-                highlight.style.left = `${(fragment.left - originLeft) * scaleX}px`;
-                highlight.style.top = `${(fragment.top - originTop) * scaleY}px`;
-                highlight.style.width = `${fragment.width * scaleX}px`;
-                highlight.style.height = `${fragment.height * scaleY}px`;
-                highlight.style.backgroundColor = color;
-                occurrences.set(highlight, occurrence);
-                layer.append(highlight);
-            }
+            paint.items.push({
+                occurrence, fragments: target.fragments,
+                nativeHighlight: target.section?.classList.contains('highlightAnnotation') ?? false,
+            });
         }
 
+        // All geometry is read above; only write the DOM from here on.
+        removeStaleLayers();
+        for (const [page, paint] of paints) {
+            const layer = page.ownerDocument.createElement('div');
+            layer.className = 'commons-pdf-backlink-layer';
+            layer.style.setProperty('--commons-linked-mark-scale', String(handle.pdfViewer.currentScale || 1));
+            const marked = new Set<string>();
+            for (const { occurrence, fragments, nativeHighlight } of paint.items) {
+                const color = nativeHighlight ? 'transparent' : options.getColor?.(occurrence) ?? 'rgba(255, 214, 10, 0.42)';
+                const last = fragments[fragments.length - 1];
+                if (last && !marked.has(occurrence.subpath)) {
+                    marked.add(occurrence.subpath);
+                    // A sibling of the spans, not a child: their opacity would wash the bracket out.
+                    layer.append(createLinkedMark(page.ownerDocument, {
+                        right: (last.right - paint.originLeft) * paint.scaleX,
+                        top: (last.top - paint.originTop) * paint.scaleY,
+                    }, color));
+                }
+                for (const fragment of fragments) {
+                    const highlight = page.ownerDocument.createElement('span');
+                    highlight.className = 'commons-pdf-backlink-highlight';
+                    highlight.dataset.source = occurrence.sourcePath;
+                    highlight.dataset.subpath = occurrence.subpath;
+                    highlight.style.left = `${(fragment.left - paint.originLeft) * paint.scaleX}px`;
+                    highlight.style.top = `${(fragment.top - paint.originTop) * paint.scaleY}px`;
+                    highlight.style.width = `${fragment.width * paint.scaleX}px`;
+                    highlight.style.height = `${fragment.height * paint.scaleY}px`;
+                    highlight.style.backgroundColor = color;
+                    occurrences.set(highlight, occurrence);
+                    layer.append(highlight);
+                }
+            }
+            page.append(layer);
+        }
     };
 
     const refreshAll = (): void => {
@@ -412,9 +496,23 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
         dirtyPages.clear();
         for (const [container, activate] of activations) {
             container.removeEventListener('dblclick', activate, true);
-            container.removeEventListener('contextmenu', activate, true);
         }
         activations.clear();
+        for (const [container, actions] of highlightActions) {
+            container.removeEventListener('click', actions, true);
+            container.removeEventListener('contextmenu', actions, true);
+        }
+        highlightActions.clear();
+        for (const [container, hover] of hovers) {
+            container.removeEventListener('pointermove', hover);
+            container.removeEventListener('pointerleave', hover);
+        }
+        hovers.clear();
+        for (const [container, onScroll] of scrollListeners) {
+            container.removeEventListener('scroll', onScroll, { capture: true });
+        }
+        scrollListeners.clear();
+        lastScroll.clear();
         for (const { ref, offref } of references) {
             try {
                 offref?.(ref);

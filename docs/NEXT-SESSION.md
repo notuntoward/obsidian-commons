@@ -2,8 +2,10 @@
 
 For the keyboard peek initiative, use [`keyboard-peek/NEXT-SESSION.md`](keyboard-peek/NEXT-SESSION.md) as the stage-specific start prompt.
 For HTML++/PDF++ annotation integration, start at
-[`pdf-annotator/PLAN.md`](pdf-annotator/PLAN.md) Stage 13.0. Its rendered-target
-gate remains open; prepare Stage 13.1 but do not bypass that gate.
+[`pdf-annotator/PLAN.md`](pdf-annotator/PLAN.md#stage-135--direct-pdf-annotation-feasibility-and-engine-choice)
+Stage 13.5. Read the latest [handoff](HANDOFF.md) for Stage 13.4 evidence and
+known regressions. Evaluate writers on disposable PDF copies only; Stage 13.6
+and writes to user PDFs require a separate decision.
 
 Start in the original `obsidian-commons` checkout and read:
 

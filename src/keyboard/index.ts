@@ -224,3 +224,5 @@ export function registerHotkeyPolicy(app: App, policy: HotkeyPolicy): HotkeyPoli
         },
     };
 }
+
+export { trackModifierHold, type HoldKey, type ModifierHoldOptions } from './hold';

@@ -168,7 +168,7 @@ it('waits for delayed selection geometry before settling the preview', async () 
     }
 });
 
-it('anchors the mapped XYZ offset at the top on start, zoom, and reset', async () => {
+it('anchors the mapped XYZ offset at the top on start, zoom, and reset, marking the landing line without dimming highlights', async () => {
     vi.useFakeTimers();
     const root = document.createElement('div');
     root.className = 'pdf-embed';
@@ -205,12 +205,19 @@ it('anchors the mapped XYZ offset at the top on start, zoom, and reset', async (
         800 * viewer.currentScale,
     );
     rememberPdfEmbedComponent({ containerEl: root, viewer: { child: { pdfViewer: { pdfViewer: viewer } } } });
+    const highlight = page.appendChild(document.createElement('section'));
+    highlight.className = 'highlightAnnotation';
+    highlight.dataset.annotationId = 'a1';
     const controller = createPdfPreviewController(root, '#page=2&offset=400,200');
     try {
         expect(controller).not.toBeNull();
         const started = controller!.start();
         await vi.advanceTimersByTimeAsync(100);
         await started;
+        expect(page.classList.contains('commons-preview-spotlight-page')).toBe(false);
+        expect(highlight.style.opacity).toBe('');
+        expect(page.querySelectorAll('.commons-pdf-landing-marker')).toHaveLength(1);
+        expect(page.querySelector<HTMLElement>('.commons-pdf-landing-marker')?.style.top).toBe('75%');
         expect(root.classList.contains('commons-pdf-preview-pending')).toBe(false);
         expect(root.classList.contains('commons-pdf-preview-enhanced')).toBe(true);
         expect([scroller.scrollLeft, scroller.scrollTop]).toEqual([500, 700]);
@@ -222,8 +229,10 @@ it('anchors the mapped XYZ offset at the top on start, zoom, and reset', async (
         expect(scroller.scrollLeft).toBeCloseTo(500);
         expect(scroller.scrollTop).toBeCloseTo(700);
         await vi.advanceTimersByTimeAsync(120);
+        expect(page.querySelectorAll('.commons-pdf-landing-marker')).toHaveLength(1);
     } finally {
         controller?.destroy();
+        expect(page.querySelector('.commons-pdf-landing-marker')).toBeNull();
         root.remove();
     }
 });

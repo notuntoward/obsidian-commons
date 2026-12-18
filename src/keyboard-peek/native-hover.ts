@@ -125,12 +125,10 @@ export function openNativeHoverPreview(options: NativeHoverPreviewOptions): Prev
             } catch {
                 // The popover may already be gone.
             }
-            try {
-                (current as unknown as { hide?: () => void }).hide?.();
-            } catch {
-                // The popover may already be gone.
-            }
+            hideNativeHoverPopover(current);
         },
     };
     return createHoverPopoverSession({ app, owner: win, popover: handle, surface, controls, openTarget, hintHost, onClose });
 }
+import { hideNativeHoverPopover } from '../internals';
+export { hideNativeHoverPopover } from '../internals';

@@ -18,6 +18,9 @@ decisions, incomplete work and verification gates.
 
 - [x] Link path rewriting and executable format examples are centralized in
   `commons/links`; documented guardrails identify their coverage and gaps.
+- [ ] Page/offset PDF previews keep highlights undimmed and mark the linked line;
+  followed offset links show a fading landing marker. Unit-tested; awaiting a
+  user check in Main and the full gate.
 
 - [x] Obsidian-owned window/tab/focus/OS/modal/search/property/color/test helpers
   extracted and covered by guardrails.
@@ -55,6 +58,19 @@ decisions, incomplete work and verification gates.
 - [x] `file:` junctions provide the fast local adoption loop.
 - [x] Each consumer keeps its own release artifact and host-specific policy.
 - [x] Detailed session history moved out of the default instruction path.
+- [x] Linked-highlight corner marks (`commons/links`) and bare-Mod/Alt hold-to-peek
+  (`commons/keyboard` `trackModifierHold`) are shared by PDF and HTML highlights.
+- [x] HTML and PDF linked-highlight click/double-click/context-menu decisions
+  use the shared `commons/links` interaction policy.
+- [x] HTML and stock PDF linked marks use the same visibility classes and
+  two-tone corner. Pixel checks cover HTML at 75%, 100%, and 200% and PDF
+  before and after native zoom. Both toolbars expose the same saved toggle.
+- [x] Marks scale with the document, native PDF annotation backlinks do not
+  add a second tint, and HTML and PDF use the same Ctrl-hover note preview
+  with Escape dismissal and an outline centered on the referring link.
+- [ ] Confirm Main vault's reported Ctrl fill loss and missing PDF marks.
+  Disposable Obsidian preserves the HTML fill while Ctrl opens the marked
+  Markdown backlink preview, and paints stock PDF selection backlink marks.
 
 ## Suite efficiency and release source
 
@@ -105,17 +121,21 @@ decisions, incomplete work and verification gates.
   hidden-tab/unequal-page-width arrival. Commons' 72 targeted tests and all
   23 required preview cases pass; the new sustained-arrival case still
   intermittently reports a PDF.js layer-rendering error, also observed with
-  unified preview disabled. Main scrolling remains laggy; the user reports
-  substantially faster previews. After a missing blue highlight was reported
-  following Ctrl+Enter/Enter, a later screenshot showed no mark while HTML++
-  was disabled. With HTML++ subsequently enabled, a live probe found a blue
-  overlay at the target. After restart and repeating the keyboard sequence,
-  the user confirmed it remains visible. Screenshot-free live traces identify
-  costly PDF.js style recalculation but not its cause. The disposable
+  unified preview disabled. The user confirmed the page-1 reversal now starts
+  fast after the HTML++ `:has()` selection-rule fix. After a missing blue
+  highlight was reported following Ctrl+Enter/Enter, a later screenshot showed
+  no mark while HTML++ was disabled. With HTML++ subsequently enabled, a live
+  probe found a blue overlay at the target. After restart and repeating the
+  keyboard sequence, the user confirmed it remains visible. Screenshot-free
+  live traces identify costly PDF.js style recalculation but not its cause. The disposable
   1.15.0 app creates a matching overlay; Main is 1.15.1. Duplicate PDF tabs no
   longer all refresh on a focus change; focused
   tests pass, but the latest combined preview run has one transport failure.
-  Do not call the focused batch or Stage 13.4 complete.
+  The user confirmed on 2026-12-18 that the page-1 reversal now feels fast
+  after the HTML++ `:has()` selection-rule fix, and confirmed the later HTML
+  scrolling and note tracking. The duplicate PDF preview title now has a
+  passing disposable regression; verify the overlap case in Main. Do not call the
+  focused batch or Stage 13.4 complete.
   Full Commons/consumer gates and HTML++ full build/browser suite remain
   review-gated. See [`HANDOFF.md`](HANDOFF.md).
 
@@ -187,3 +207,8 @@ decisions, incomplete work and verification gates.
 - [ ] After runtime changes, reload affected Obsidian plugins and smoke-test
   main-window and focused-pop-out behavior.
 - [ ] Manually verify shared property settings and the new-entry flow.
+- [ ] Manually verify linked-highlight marks (toggle, Ctrl and Alt peek, dark theme) in
+  PDF and HTML views, including a focused snapshot frame.
+- [ ] Manually verify HTML and stock PDF tool-state gestures: pointer and
+  swatch click actions, right-click menus, Note placement precedence, and
+  double-click note opening in the main window and a pop-out.

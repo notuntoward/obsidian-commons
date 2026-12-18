@@ -6,7 +6,9 @@ import { isPdfView } from './native';
 import { parsePdfSubpath } from './pdf-plus-format';
 import {
     findPdfPreviewTarget,
+    flashPdfLandingMarker,
     flashPdfTarget,
+    pdfLandingFraction,
     resolvePdfViewerForView,
     scrollToPdfRect,
     scrollToPdfViewPosition,
@@ -33,7 +35,9 @@ export function installPdfSubpathNavigation(app: App): () => void {
         const offset = parsed.offset;
         const zoom = offset?.zoom;
         const hasLinkedZoom = Boolean(offset && zoom !== undefined && Number.isFinite(zoom) && zoom > 0);
-        if (!parsed.rect && !parsed.search && !parsed.selection && !parsed.annotation && !offset) return;
+        const plainPage = parsed.page !== undefined &&
+            !parsed.rect && !parsed.search && !parsed.selection && !parsed.annotation && !offset;
+        if (!plainPage && !parsed.rect && !parsed.search && !parsed.selection && !parsed.annotation && !offset) return;
         const target = view as unknown as { contentEl?: HTMLElement; file?: unknown };
         const win = ownerWindow(view.containerEl ?? target.contentEl);
         if (!win) return;
@@ -84,6 +88,19 @@ export function installPdfSubpathNavigation(app: App): () => void {
             try {
                 const resolved = resolvePdfViewerForView(view);
                 installViewerHook(leaf);
+                if (plainPage) {
+                    // Obsidian scrolls plain page links itself; only mark the page top once it has landed.
+                    const pdfViewer = resolved?.pdfViewer as PdfViewerHandle['pdfViewer'] | undefined;
+                    const pageView = pdfViewer?.getPageView?.((parsed.page ?? 1) - 1);
+                    if (!pdfViewer || Number(pdfViewer.currentPageNumber) !== parsed.page ||
+                        pageView?.renderingState !== PDF_PAGE_RENDER_FINISHED || !pageView.div) {
+                        if (++attempts >= 120) cancel();
+                        else schedule(50);
+                        return;
+                    }
+                    cancelFlash = flashPdfLandingMarker(owner, pageView.div, 0, cancel);
+                    return;
+                }
                 if (resolved && offset) {
                     const pdfViewer = resolved.pdfViewer as PdfViewerHandle['pdfViewer'];
                     const pageNumber = targetPage ?? Number(pdfViewer.currentPageNumber);
@@ -155,6 +172,13 @@ export function installPdfSubpathNavigation(app: App): () => void {
                         return;
                     }
                     if (!parsed.search && !parsed.selection && !parsed.rect && !parsed.annotation) {
+                        const pageView = pdfViewer.getPageView?.(pageNumber - 1);
+                        const pageEl = pageView?.div;
+                        const landing = pageView ? pdfLandingFraction(pageView, offset.left, offset.top) : null;
+                        if (pageEl && landing !== null) {
+                            cancelFlash = flashPdfLandingMarker(owner, pageEl, landing, cancel);
+                            return;
+                        }
                         cancel();
                         return;
                     }
@@ -223,7 +247,11 @@ export function installPdfSubpathNavigation(app: App): () => void {
             preparedDestinations.delete(leaf);
             const parsed = parsePdfSubpath(subpath);
             if (!parsed.selection && !parsed.rect && !parsed.search && !parsed.annotation &&
-                !parsed.offset) return;
+                !parsed.offset) {
+                // Leave plain page jumps to Obsidian; only add the landing cue.
+                if (parsed.page !== undefined) handle(leaf, subpath);
+                return;
+            }
             focusLeafAndWindow(app, leaf);
             const preparation = parsed.page && (parsed.selection || parsed.rect || parsed.annotation || parsed.offset)
                 ? preparePdfNavigationPage(view, parsed.page) : null;

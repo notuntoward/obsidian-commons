@@ -6,7 +6,7 @@ import { openPreviewFile } from '../workspace';
 import { createPdfPreviewController, parsePdfSubpath, preparePdfPreview, type PdfPreviewController } from './index';
 
 export interface PdfPreviewEnhancer {
-    enhance(root: HTMLElement): void;
+    enhance(root: HTMLElement): boolean;
     controls(root: HTMLElement): PreviewControls;
     destroy(): void;
 }
@@ -20,11 +20,21 @@ export interface PdfPreviewEnhancerOptions {
     open?: () => void | Promise<void>;
     onOpenError?: (error: unknown) => void;
     unifiedChrome?: boolean;
+    keyboard?: boolean;
+    onReplaced?: () => void;
 }
+
+interface PreviewOwner {
+    keyboard: boolean;
+    release(): void;
+}
+
+// The keyboard and mouse providers can live in different plugin bundles.
+const PREVIEW_OWNER = Symbol.for('notuntoward.commons.pdfPreviewOwner.v1');
 
 export function createPdfPreviewEnhancer(options: PdfPreviewEnhancerOptions): PdfPreviewEnhancer {
     if (options.unifiedChrome === false) {
-        return { enhance: () => undefined, controls: () => ({ zoom: () => null, pan: () => false }), destroy: () => undefined };
+        return { enhance: () => true, controls: () => ({ zoom: () => null, pan: () => false }), destroy: () => undefined };
     }
     let controller: PdfPreviewController | null = null;
     let header: HTMLElement | undefined;
@@ -62,14 +72,41 @@ export function createPdfPreviewEnhancer(options: PdfPreviewEnhancerOptions): Pd
         }
     };
 
+    const destroy = (): void => {
+        if (destroyed) return;
+        destroyed = true;
+        cancelRetry?.();
+        cancelRetry = undefined;
+        header?.remove();
+        pendingRoot?.classList.remove('commons-pdf-preview-pending');
+        controller?.destroy();
+        controller = null;
+        if (pendingRoot && Reflect.get(pendingRoot, PREVIEW_OWNER) === owner) {
+            Reflect.deleteProperty(pendingRoot, PREVIEW_OWNER);
+        }
+    };
+    const owner: PreviewOwner = {
+        keyboard: options.keyboard === true,
+        release() {
+            destroy();
+            options.onReplaced?.();
+        },
+    };
     return {
         enhance(root) {
-            if (destroyed || pendingRoot === root) return;
+            if (destroyed) return false;
+            if (pendingRoot === root) return true;
+            const existing = Reflect.get(root, PREVIEW_OWNER) as PreviewOwner | undefined;
+            if (existing && (!owner.keyboard || existing.keyboard)) return false;
+            existing?.release();
+            if (!Reflect.set(root, PREVIEW_OWNER, owner)) throw new Error('Could not claim PDF preview');
             pendingRoot = root;
             if (parsed.annotation || parsed.selection || parsed.rect || parsed.page || parsed.offset || parsed.search) preparePdfPreview(root);
             ensure(root);
+            return true;
         },
         controls(root) {
+            if (pendingRoot !== root || destroyed) return {};
             ensure(root);
             return {
                 zoom: (action) => {
@@ -79,15 +116,7 @@ export function createPdfPreviewEnhancer(options: PdfPreviewEnhancerOptions): Pd
                 pan: (direction) => controller?.pan(direction) ?? false,
             };
         },
-        destroy() {
-            destroyed = true;
-            cancelRetry?.();
-            cancelRetry = undefined;
-            header?.remove();
-            pendingRoot?.classList.remove('commons-pdf-preview-pending');
-            controller?.destroy();
-            controller = null;
-        },
+        destroy,
     };
 }
 

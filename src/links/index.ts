@@ -133,5 +133,8 @@ export function registerNativeLinkActivation(
 }
 
 export * from './annotation';
+export * from './backlinks';
 export * from './url';
 export * from './syntax';
+export * from './linked-marks';
+export * from './interaction';

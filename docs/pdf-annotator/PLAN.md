@@ -391,8 +391,9 @@ correct source occurrence and survive reload; no PDF bytes change.
   combine shared annotation controls and native page/zoom controls in one row.
   Page/View actions share the Links/format menu; keep PDF actions separate from
   HTML history, state and target representations.
-- [ ] Reuse additional palette, copy and sidebar pieces only where behavior is
-  proven shared. Preserve accepted HTML layouts and keyboard UX.
+- [x] Reuse the palette, highlight actions, and link-format control where
+  behavior is shared. Keep native PDF page/zoom navigation and HTML snapshot
+  editing distinct. The user accepted this checkpoint for now (2026-12-18).
 - [x] Add PDF rectangle selection that copies a colorized Markdown embed link,
   plus page/view link actions. The disposable test verifies the dragged
   rectangle against the rendered PDF viewport transform and confirms unchanged
@@ -411,6 +412,10 @@ correct source occurrence and survive reload; no PDF bytes change.
 
 **Exit:** wide and narrow toolbar/sidebar states and actual PDF/HTML actions
 work in their supported modes; no accepted HTML behavior regresses.
+
+The shared controls passed the focused disposable checks. Three broader PDF
+preview cases reported a PDF.js annotation-layer render-order error. Carry
+that limitation forward; it is not a passing preview gate.
 
 ## Stage 13.5 — Direct PDF annotation feasibility and engine choice
 

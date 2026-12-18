@@ -15,6 +15,18 @@ import type { App, Command, MarkdownSubView, MarkdownView, Scope, WorkspaceLeaf,
 
 const scriptWindow = typeof activeWindow === 'undefined' ? undefined : activeWindow;
 
+export function hideNativeHoverPopover(popover: object): boolean {
+    try {
+        const native = popover as { hide?: () => void };
+        if (typeof native.hide !== 'function') return false;
+        native.hide();
+        return true;
+    } catch (error) {
+        console.warn('Could not dismiss the Obsidian hover preview.', error);
+        return false;
+    }
+}
+
 /** A view type, undefined for an unregistered extension, or null when the registry is unavailable (logged). */
 export function getRegisteredViewType(app: App, extension: string): string | undefined | null {
     try {
@@ -607,6 +619,20 @@ export function setDeclaredPropertyWidget(app: App, name: string, widget: string
         return true;
     } catch {
         return false;
+    }
+}
+
+/** Return a loaded community plugin instance by manifest id, or undefined when missing/inaccessible. */
+export function getCommunityPlugin(app: App, id: string): unknown {
+    try {
+        const plugins = (
+            app as unknown as {
+                plugins?: { getPlugin?: (id: string) => unknown; plugins?: Record<string, unknown> };
+            }
+        ).plugins;
+        return plugins?.getPlugin?.(id) ?? plugins?.plugins?.[id] ?? undefined;
+    } catch {
+        return undefined;
     }
 }
 

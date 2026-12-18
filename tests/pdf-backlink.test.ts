@@ -235,9 +235,14 @@ describe('PDF backlink discovery and highlights', () => {
             await new Promise((resolve) => setTimeout(resolve, 100));
             expect(page.querySelector('.commons-pdf-backlink-highlight'), 'unrelated rendering must not rebuild saved highlights').toBe(highlight);
             expect(onStatus).toHaveBeenCalledOnce();
+            const rightClick = new MouseEvent('contextmenu', {
+                bubbles: true, cancelable: true, clientX: 25, clientY: 35,
+            });
+            item.dispatchEvent(rightClick);
+            expect(rightClick.defaultPrevented, 'right-click keeps the PDF viewer native menu').toBe(false);
+            expect(onActivate, 'right-click must not open the saved source link').not.toHaveBeenCalled();
             item.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 25, clientY: 35 }));
-            item.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 25, clientY: 35 }));
-            expect(onActivate, 'both double-click and right-click open the saved source link').toHaveBeenCalledTimes(2);
+            expect(onActivate, 'double-click opens the saved source link').toHaveBeenCalledOnce();
             item.textContent = 'HELLO AGAIN';
             await new Promise((resolve) => setTimeout(resolve, 100));
             expect(page.querySelectorAll('.commons-pdf-backlink-highlight')).toHaveLength(1);
@@ -255,6 +260,130 @@ describe('PDF backlink discovery and highlights', () => {
         }
         expect(page.querySelectorAll('.commons-pdf-backlink-layer'), 'disposal removes the owned overlay layer').toHaveLength(0);
         container.remove();
+    });
+
+    describe('while PDF pages render during scrolling', () => {
+        const setup = (selections: string[]) => {
+            const app = new MockApp();
+            const pdf = new MockTFile('sample.pdf', 'sample');
+            const source = new MockTFile('source.md', 'source');
+            app.vault.getMarkdownFiles = () => [source];
+            Reflect.set(app.metadataCache, 'getFileCache', () => ({
+                links: selections.map((selection, index) => ({
+                    link: `sample.pdf#page=1&selection=${selection}`,
+                    original: `[[sample.pdf#page=1&selection=${selection}]]`,
+                    displayText: '',
+                    position: { start: { line: index, col: 0, offset: index * 50 }, end: { line: index, col: 40, offset: index * 50 + 40 } },
+                })),
+            }));
+            Reflect.set(app.metadataCache, 'getFirstLinkpathDest', () => pdf);
+            const container = document.createElement('div');
+            const scroller = document.createElement('div');
+            scroller.className = 'pdf-viewer-container';
+            const page = document.createElement('div');
+            page.className = 'page';
+            page.getBoundingClientRect = () => new DOMRect(0, 0, 600, 800);
+            const layer = document.createElement('div');
+            layer.className = 'textLayer';
+            const items = [0, 1, 2].map((index) => {
+                const item = document.createElement('span');
+                item.className = 'textLayerNode';
+                item.dataset.idx = String(index);
+                item.textContent = `TEXT ${index}`;
+                layer.append(item);
+                return item;
+            });
+            page.append(layer);
+            scroller.append(page);
+            container.append(scroller);
+            document.body.append(container);
+            const getPageView = vi.fn(() => ({ div: page, textLayer: { div: layer, textDivs: items } }));
+            const view = {
+                getViewType: () => 'pdf', file: pdf, containerEl: container,
+                viewer: { child: { pdfDocument: { numPages: 1 }, pdfViewer: { pdfViewer: {
+                    currentScale: 1, currentPageNumber: 1, getPageView, eventBus: { on: vi.fn(), off: vi.fn() },
+                } } } },
+            };
+            Reflect.set(app.workspace, 'getLeavesOfType', () => [{ view }]);
+            return { app, container, scroller, page, layer, getPageView };
+        };
+
+        it('defers backlink painting until scrolling settles', async () => {
+            const { app, container, scroller, page, layer, getPageView } = setup(['0,0,0,4']);
+            const original = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects');
+            Object.defineProperty(Range.prototype, 'getClientRects', {
+                configurable: true, value: () => [new DOMRect(20, 30, 50, 18)],
+            });
+            const dispose = installPdfBacklinkHighlights(app as never);
+            try {
+                expect(page.querySelectorAll('.commons-pdf-backlink-highlight')).toHaveLength(1);
+                getPageView.mockClear();
+                for (let step = 0; step < 6; step++) {
+                    scroller.dispatchEvent(new Event('scroll'));
+                    layer.append(document.createElement('br'));
+                    await new Promise((resolve) => setTimeout(resolve, 40));
+                }
+                expect(getPageView, 'page renders during an active scroll must not trigger backlink layout work').not.toHaveBeenCalled();
+                await new Promise((resolve) => setTimeout(resolve, 400));
+                expect(page.querySelectorAll('.commons-pdf-backlink-highlight'), 'highlights are restored once scrolling settles').toHaveLength(1);
+            } finally {
+                dispose();
+                if (original) Object.defineProperty(Range.prototype, 'getClientRects', original);
+                else Reflect.deleteProperty(Range.prototype, 'getClientRects');
+                container.remove();
+            }
+        });
+
+        it('marks only the final fragment of each linked highlight once', () => {
+            const { app, container, page } = setup(['0,0,0,4', '0,0,0,4']);
+            const original = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects');
+            Object.defineProperty(Range.prototype, 'getClientRects', {
+                configurable: true, value: () => [new DOMRect(20, 30, 50, 18), new DOMRect(20, 50, 80, 18)],
+            });
+            const dispose = installPdfBacklinkHighlights(app as never);
+            try {
+                expect(page.querySelectorAll('.commons-pdf-backlink-highlight').length).toBeGreaterThan(1);
+                const marks = page.querySelectorAll<HTMLElement>('.commons-pdf-backlink-layer > .commons-linked-mark');
+                expect(marks, 'duplicate links to one highlight share one mark').toHaveLength(1);
+                expect(marks[0].style.left).toBe('100px');
+                expect(marks[0].style.top).toBe('50px');
+            } finally {
+                dispose();
+                if (original) Object.defineProperty(Range.prototype, 'getClientRects', original);
+                else Reflect.deleteProperty(Range.prototype, 'getClientRects');
+                container.remove();
+            }
+        });
+
+        it('measures every backlink on a page before inserting highlights', () => {
+            const { app, container, page } = setup(['0,0,0,4', '1,0,1,4', '2,0,2,4']);
+            let wrote = false;
+            let readsAfterWrite = 0;
+            const original = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects');
+            Object.defineProperty(Range.prototype, 'getClientRects', {
+                configurable: true,
+                value: () => {
+                    if (wrote) readsAfterWrite++;
+                    return [new DOMRect(20, 30, 50, 18)];
+                },
+            });
+            const append = Element.prototype.append;
+            Element.prototype.append = function (this: Element, ...nodes: (Node | string)[]) {
+                if (page.contains(this) || this === page) wrote = true;
+                return append.apply(this, nodes);
+            };
+            const dispose = installPdfBacklinkHighlights(app as never);
+            try {
+                expect(page.querySelectorAll('.commons-pdf-backlink-highlight')).toHaveLength(3);
+                expect(readsAfterWrite, 'interleaved writes force a synchronous layout per backlink').toBe(0);
+            } finally {
+                Element.prototype.append = append;
+                dispose();
+                if (original) Object.defineProperty(Range.prototype, 'getClientRects', original);
+                else Reflect.deleteProperty(Range.prototype, 'getClientRects');
+                container.remove();
+            }
+        });
     });
 
     it.each([

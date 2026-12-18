@@ -12,6 +12,7 @@ import {
 } from '../preview-focus';
 import { elementsXHeightRatio, perceivedFontPx as adjustPerceivedFontPx } from '../preview-focus/xheight';
 import { installOutlineStyles } from '../search';
+import { setTimeoutIn } from '../windows';
 import { getPdfEmbedComponentFor, getPdfEmbedDocument, getPdfViewContainer, patchPdfEmbedFactory, suppressPdfAnnotationHighlight } from '../internals';
 import { resolveNativePdfView, type PdfEventBus, type ResolvedPdfView } from './native';
 import { hasPdfPlusBridge, resolvePdfPlusPreview, resolvePdfPlusView } from './pdf-plus-bridge';
@@ -19,6 +20,7 @@ import { buildPdfRectSubpath, parsePdfSubpath } from './pdf-plus-format';
 import type { PdfViewPosition } from './pdf-plus-format';
 
 export { isPdfView } from './native';
+export { isPdfPlusLoaded } from './pdf-plus-bridge';
 export { getPdfAnnotationText as readPdfAnnotationText } from '../internals';
 export { revealPdfOutlinePage, setPdfSidebarView } from '../internals';
 export type { ResolvedPdfView } from './native';
@@ -34,7 +36,7 @@ export type { PdfOutlineLink } from './outline';
 export { installReadingPdfPreview } from './reading-preview';
 export type { ReadingPdfPreviewOptions } from './reading-preview';
 export { discoverPdfBacklinks, installPdfBacklinkHighlights } from './backlinks';
-export type { PdfBacklinkHighlightOptions, PdfBacklinkOccurrence, PdfBacklinks, PdfBacklinkStatus } from './backlinks';
+export type { PdfBacklinkHighlightOptions, PdfBacklinkOccurrence, PdfBacklinks, PdfBacklinkStatus, PdfHighlightActionTarget } from './backlinks';
 
 import type { PdfTextSelection } from './pdf-plus-format';
 
@@ -91,6 +93,7 @@ const MAX_SCALE = 10;
 const STYLE_ATTRIBUTE = 'data-commons-pdf-target';
 const SPOTLIGHT_PAGE = 'commons-preview-spotlight-page';
 const TARGET_ITEM = 'commons-preview-target-item';
+const LANDING_MARKER = 'commons-pdf-landing-marker';
 
 interface PdfViewportLike {
     width?: number;
@@ -310,6 +313,8 @@ export interface PdfPreviewTarget {
     readonly kind?: 'annotation' | 'selection' | 'rect' | 'page' | 'position';
     /** The rendered page element, when the target is not a text span or annotation. */
     readonly pageEl?: HTMLElement | null;
+    /** For page and offset links, the linked line as a fraction of page height from the top. */
+    readonly landing?: number;
 }
 
 function rectsOf(elements: Iterable<Element>): DOMRect[] {
@@ -361,7 +366,7 @@ function textPoint(element: HTMLElement, offset: number): { node: Node; offset: 
     return null;
 }
 
-function selectionGeometry(pageView: PageViewLike, selection: readonly [number, number, number, number], indexedOnly = false): { spans: HTMLElement[]; fragments: DOMRect[] } | null {
+function selectionGeometry(pageView: PageViewLike, selection: readonly [number, number, number, number], indexedOnly = false): { spans: HTMLElement[]; fragments: DOMRect[]; range?: Range } | null {
     let [startIndex, startOffset, endIndex, endOffset] = selection;
     if (![startIndex, startOffset, endIndex, endOffset].every((value) => Number.isInteger(value) && value >= 0)) return null;
     if (startIndex > endIndex || (startIndex === endIndex && startOffset > endOffset)) {
@@ -397,10 +402,19 @@ function selectionGeometry(pageView: PageViewLike, selection: readonly [number, 
         range.setEnd(end.node, end.offset);
         const fragments = Array.from(range.getClientRects()).filter((rect) => rect.width > 1 && rect.height > 1)
             .sort((a, b) => a.top - b.top || a.left - b.left);
-        return fragments.length ? { spans, fragments } : null;
+        return fragments.length ? { spans, fragments, range } : null;
     } catch {
         return null;
     }
+}
+
+export function readPdfBacklinkSelectionText(view: unknown, subpath: string): string | null {
+    const parsed = parsePdfSubpath(subpath);
+    const resolved = resolvePdfViewerForView(view);
+    if (!parsed.page || !parsed.selection || !resolved) return null;
+    const viewer = resolved.pdfViewer as PdfJsViewerLike;
+    const page = viewer.getPageView?.(parsed.page - 1);
+    return page ? selectionGeometry(page, parsed.selection, true)?.range?.toString() ?? null : null;
 }
 
 function fontPxOf(spans: HTMLElement[]): number | null {
@@ -508,14 +522,57 @@ export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string, o
     }
 
     // Plain page links and position-only links (offset/search) preview the page
-    // itself: no outline, but the page is spotlighted and shown.
+    // itself, marking the linked line rather than outlining text.
     if (parsed.offset || parsed.search) {
-        return { page, fragments: [], spans: [], painted: null, section: null, fontPx: null, kind: 'position', pageEl: pageDiv };
+        const landing = parsed.offset ? pdfLandingFraction(pageView, parsed.offset.left, parsed.offset.top) : null;
+        return {
+            page, fragments: [], spans: [], painted: null, section: null, fontPx: null, kind: 'position', pageEl: pageDiv,
+            ...(landing === null ? {} : { landing }),
+        };
     }
     if (parsed.page) {
-        return { page, fragments: [], spans: [], painted: null, section: null, fontPx: null, kind: 'page', pageEl: pageDiv };
+        return { page, fragments: [], spans: [], painted: null, section: null, fontPx: null, kind: 'page', pageEl: pageDiv, landing: 0 };
     }
     return null;
+}
+
+export function pdfLandingFraction(pageView: PageViewLike, left: number, top: number): number | null {
+    const viewport = pageView.viewport;
+    if (!viewport?.height || typeof viewport.convertToViewportPoint !== 'function') return null;
+    try {
+        const y = viewport.convertToViewportPoint(left, top)[1];
+        return Number.isFinite(y) ? Math.min(1, Math.max(0, y / viewport.height)) : null;
+    } catch {
+        return null;
+    }
+}
+
+/** Briefly mark a followed page/offset link's landing line; returns an idempotent cleanup. */
+export function flashPdfLandingMarker(owner: Window, page: HTMLElement, landing: number, onDone: () => void): () => void {
+    const marker = paintPdfLandingMarker(page, landing);
+    marker.classList.add('commons-pdf-landing-fade');
+    let done = false;
+    const finish = (): void => {
+        if (done) return;
+        done = true;
+        cancelTimer();
+        marker.remove();
+        onDone();
+    };
+    marker.addEventListener('animationend', finish, { once: true });
+    const cancelTimer = setTimeoutIn(owner, finish, 2500);
+    return finish;
+}
+
+/** Mark a page/offset link's linked line on its page; percentages keep it aligned through zoom. */
+export function paintPdfLandingMarker(page: HTMLElement, landing: number): HTMLElement {
+    installPdfStyles(page.ownerDocument);
+    page.querySelectorAll(`.${LANDING_MARKER}`).forEach((element) => element.remove());
+    const marker = page.ownerDocument.createElement('div');
+    marker.className = LANDING_MARKER;
+    marker.style.top = `${Math.round(landing * 10000) / 100}%`;
+    page.append(marker);
+    return marker;
 }
 
 function spansInPage(pageView: PageViewLike): HTMLElement[] {
@@ -559,11 +616,37 @@ export function preparePdfPreview(root: HTMLElement): void {
 function installPdfStyles(doc: Document): void {
     installOutlineStyles(doc);
     const existing = doc.querySelector<HTMLStyleElement>(`style[${STYLE_ATTRIBUTE}]`);
-    if (existing?.getAttribute('data-commons-pdf-style-version') === '4') return;
+    if (existing?.getAttribute('data-commons-pdf-style-version') === '5') return;
     const style = existing ?? doc.createElement('style');
     style.setAttribute(STYLE_ATTRIBUTE, '');
-    style.setAttribute('data-commons-pdf-style-version', '4');
+    style.setAttribute('data-commons-pdf-style-version', '5');
     style.textContent = `
+.${LANDING_MARKER} {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3.5em;
+  z-index: 6;
+  pointer-events: none;
+  border-top: 2px solid var(--interactive-accent, #7c5cff);
+  background: linear-gradient(to bottom, rgba(var(--interactive-accent-rgb, 124, 92, 255), 0.16), transparent);
+}
+.${LANDING_MARKER}::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-style: solid;
+  border-width: 0.65em 0 0.65em 0.75em;
+  border-color: transparent transparent transparent var(--interactive-accent, #7c5cff);
+}
+.${LANDING_MARKER}.commons-pdf-landing-fade {
+  animation: commons-pdf-landing-fade 2s ease-in forwards;
+}
+@keyframes commons-pdf-landing-fade {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; }
+}
 .${SPOTLIGHT_PAGE} .annotationLayer section.highlightAnnotation:not(.${TARGET_ITEM})::before {
   content: '';
   position: absolute;
@@ -688,6 +771,7 @@ export function createPdfPreviewController(
     let target: PdfPreviewTarget | null = null;
     let focus: PreviewFocus | null = null;
     let spotlightPage: HTMLElement | null = null;
+    let landingMarker: HTMLElement | null = null;
     let baseScale = handle.pdfViewer.currentScale;
     let destroyed = false;
     let applying = false;
@@ -728,9 +812,15 @@ export function createPdfPreviewController(
         const candidates = Array.from(page.querySelectorAll<HTMLElement>('section[data-annotation-id], .pdf-plus-backlink'));
         const fragments = spotlightTarget.fragments;
         const section = spotlightTarget.section;
-        const pageOnly = spotlightTarget.kind === 'page' || spotlightTarget.kind === 'position';
+        if (spotlightTarget.kind === 'page' || spotlightTarget.kind === 'position') {
+            // No single highlight is the target: keep every highlight at full strength.
+            page.classList.remove(SPOTLIGHT_PAGE);
+            for (const candidate of candidates) candidate.style.opacity = '';
+            page.querySelectorAll<HTMLElement>('.commons-pdf-context-dim').forEach((element) => element.remove());
+            return;
+        }
         const spotlight = markPreviewHighlights(candidates, TARGET_ITEM, (element) =>
-            pageOnly || spotlightTarget.kind === 'selection'
+            spotlightTarget.kind === 'selection'
                 ? false
                 : section ? element === section : fragments.some((rect) => intersectsPage(element.getBoundingClientRect(), rect)));
         for (const candidate of candidates) {
@@ -751,17 +841,28 @@ export function createPdfPreviewController(
             dim.style.height = `${rect.height}px`;
             page.append(dim);
         }
-        page.classList.toggle(SPOTLIGHT_PAGE, pageOnly || spotlight || (spotlightTarget.kind === 'selection' && candidates.length > 0));
+        page.classList.toggle(SPOTLIGHT_PAGE, spotlight || (spotlightTarget.kind === 'selection' && candidates.length > 0));
     }
 
     function decorate(): void {
         clearFocus();
         if (!target) {
+            landingMarker?.remove();
+            landingMarker = null;
             applySpotlight(null);
             return;
         }
         const page = (target.pageEl ?? target.spans[0]?.closest<HTMLElement>('.page') ?? target.section?.closest<HTMLElement>('.page') ?? (target.painted?.instanceOf(HTMLElement) ? target.painted.closest<HTMLElement>('.page') : null)) ?? null;
         applySpotlight(page);
+        if (target.landing !== undefined && page) {
+            if (landingMarker?.parentElement !== page || landingMarker.style.top !== `${Math.round(target.landing * 10000) / 100}%`) {
+                landingMarker?.remove();
+                landingMarker = paintPdfLandingMarker(page, target.landing);
+            }
+        } else {
+            landingMarker?.remove();
+            landingMarker = null;
+        }
         const lines = linesOf(target.fragments, target.section ? null : target.spans[0]);
         if (target.spans.length) {
             if (!page) return;
@@ -978,6 +1079,8 @@ export function createPdfPreviewController(
             clearFocus();
             focus?.remove();
             focus = null;
+            landingMarker?.remove();
+            landingMarker = null;
             spotlightPage?.classList.remove(SPOTLIGHT_PAGE);
             for (const element of Array.from(spotlightPage?.querySelectorAll(`.${TARGET_ITEM}`) ?? [])) element.classList.remove(TARGET_ITEM);
             spotlightPage = null;

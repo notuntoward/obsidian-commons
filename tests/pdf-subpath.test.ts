@@ -58,7 +58,7 @@ it('upgrades previously installed PDF preview styles with crop layout rules', ()
     expect(oldStyle.textContent).toContain('.commons-pdf-rect-embed');
 });
 
-it('dims contextual PDF highlights while spotlighting page and selection targets', () => {
+it('dims contextual PDF highlights while spotlighting selection targets', () => {
     const doc = document.implementation.createHTMLDocument();
     preparePdfPreview(doc.createElement('div'));
     const styles = Array.from(doc.querySelectorAll<HTMLStyleElement>('style[data-commons-pdf-target]'));
@@ -194,9 +194,62 @@ describe('PDF subpath navigation', () => {
             expect(pdfViewer.currentPageNumber).toBe(2);
             expect(pdfViewer.currentScale).toBe(zoom ?? 1);
             expect(container.scrollTop).toBe(400);
+            const marker = page.querySelector<HTMLElement>('.commons-pdf-landing-marker');
+            expect(marker?.style.top).toBe('0%');
+            await vi.advanceTimersByTimeAsync(3000);
+            expect(page.querySelector('.commons-pdf-landing-marker')).toBeNull();
             expect(vi.getTimerCount()).toBe(0);
         } finally {
             dispose();
+        }
+    });
+
+    it('marks the top of the page when a plain page link is followed', async () => {
+        vi.useFakeTimers();
+        try {
+            const container = document.createElement('div');
+            const page = document.createElement('div');
+            let renderingState = 0;
+            const pdfViewer = {
+                currentScale: 1,
+                currentPageNumber: 1,
+                pdfDocument: { numPages: 3 },
+                getPageView: () => ({ renderingState, div: page }),
+            };
+            const child = { containerEl: container, pdfViewer: { pdfViewer }, applySubpath: vi.fn() };
+            const pdfView = { getViewType: () => 'pdf', file: { extension: 'pdf' }, containerEl: container, viewer: { child } };
+            class FakeLeaf {
+                constructor(readonly view: typeof pdfView) {}
+                setEphemeralState(state: unknown): unknown { return state; }
+            }
+            const leaf = new FakeLeaf(pdfView);
+            const app = {
+                workspace: {
+                    activeLeaf: leaf,
+                    openLinkText: vi.fn(),
+                    iterateAllLeaves: (callback: (candidate: FakeLeaf) => void) => callback(leaf),
+                    getLeavesOfType: () => [leaf],
+                    on: () => ({}),
+                    offref: vi.fn(),
+                    onLayoutReady: (callback: () => void) => callback(),
+                },
+            };
+            const dispose = installPdfSubpathNavigation(app as never);
+            try {
+                leaf.setEphemeralState({ subpath: '#page=2' });
+                window.setTimeout(() => { pdfViewer.currentPageNumber = 2; }, 25);
+                window.setTimeout(() => { renderingState = 3; }, 75);
+                await vi.advanceTimersByTimeAsync(400);
+                expect(pdfViewer.currentPageNumber).toBe(2);
+                expect(page.querySelector<HTMLElement>('.commons-pdf-landing-marker')?.style.top).toBe('0%');
+                await vi.advanceTimersByTimeAsync(3000);
+                expect(page.querySelector('.commons-pdf-landing-marker')).toBeNull();
+                expect(vi.getTimerCount()).toBe(0);
+            } finally {
+                dispose();
+            }
+        } finally {
+            vi.useRealTimers();
         }
     });
 });

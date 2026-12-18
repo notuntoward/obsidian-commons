@@ -8,6 +8,305 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-12-18 — Share HTML++ highlight actions and link formats
+
+- Commons exposes a saved-highlight action target for native PDF annotations
+  and painted backlink regions, and reads indexed PDF selection text for copying.
+  HTML++ uses a shared action toolbar, context menu, and link-format control
+  in HTML and stock PDF views. Pointer and color-swatch modes offer highlight
+  actions; Note takes priority over them and reports unsupported PDF writes.
+- PDF keeps Page/View/Area links and clipboard/Markdown-note output. HTML
+  keeps after-save automation, attached notes, cleanup, and undo. PDF++
+  retains ownership of its own toolbar and highlight actions.
+- The stock PDF wheel regression still reports zero selection-palette scans.
+  In the broader disposable run, three preview cases reached their visual
+  assertions but failed on PDF.js's `injectLinkAnnotations` render-order error.
+  Main-vault and pop-out confirmation remain pending.
+- The user accepted this checkpoint for now. The full Commons check passed
+  (981 tests). Each inventory build/check passed across the suite run and
+  the targeted Steady Links rerun (1,322 tests) after updating its test
+  fixtures for the shared workspace and PDF navigation contracts. HTML++
+  passed 321 unit tests, 209 browser tests, and 12 repeated focused disposable
+  checks. The inventory wrapper reached the last project's PASS before timing
+  out; it did not produce a clean aggregate exit.
+- Start Stage 13.5 from [the next-session prompt](NEXT-SESSION.md). Do not
+  enable PDF writing in the plugin until the separate Stage 13.6 approval.
+
+## 2026-12-18 — Scale linked marks and share reverse previews
+
+- HTML and PDF pass reader zoom into the same bracket CSS. HTML retains
+  inverse coordinate compensation; PDF uses viewer scale during its existing
+  deferred paint, with no additional scroll work.
+- The reported page-8 PDF link resolves to a native highlight with a second
+  yellow HTML++ overlay. Native-highlight backlinks now keep their hit area
+  and mark without repainting the fill. Selection links still use their
+  configured tint.
+- HTML and PDF route Ctrl/Cmd pointer hover to the same native Markdown
+  preview, with shared header, focused link, and Escape dismissal. If native
+  Page Preview omits the reference from a long note, HTML++ renders the note
+  with Obsidian's Markdown renderer and centers the exact occurrence.
+- Verified zoom ratios, popup behavior and tint in four focused disposable
+  cases; all 26 disposable preview-suite cases passed. Also passed 321
+  HTML++ unit tests, 209 browser tests and 64 focused Commons tests.
+  Full Commons/consumer gates and confirmation after reloading Main remain
+  pending. The earlier broad PDF arrival-flash and PDF++ timeout checks were
+  not rerun in this stage.
+
+## 2026-12-18 — Linked-mark visibility and backlink preview
+
+- `commons/links` now shares both the visibility class update and the larger
+  two-tone bracket across HTML and PDF. HTML maps measured client geometry
+  through reader zoom; the PDF toolbar now exposes the same persisted toggle.
+  Existing explicit reveal-key settings are retained; unset settings use Alt.
+  No scroll listener was added for marks. Plain PDF page/offset links still
+  have no highlight fragment to mark.
+- HTML backlink previews keep native Markdown rendering and share the preview
+  path header, open button, scoped centering, and target outline primitives.
+  The outline is attached next to the marked link so nested scrolling moves
+  them together. Native Markdown content is not run through PDF/HTML zoom.
+- Verified the HTML++ production bundle, 321 unit tests, 209 headless browser
+  tests, and the disposable Ctrl-hover and stock PDF zoom/mark regressions.
+  Commons: 29 focused tests, typecheck and changed-source lint passed. The
+  combined disposable run had 25 passes; the stock PDF arrival-flash fade
+  assertion failed and the PDF++-enabled case timed out. Neither is a green
+  integration result. No Main vault changes or reload. The full Commons gate
+  and consumer sweep remain deferred pending user review.
+
+## 2026-12-18 — Align HTML/PDF linked-highlight gestures
+
+- `commons/links.resolveLinkedHighlightInteraction` is the pure decision table
+  for saved-highlight click, double-click and context-menu gestures.
+- HTML++ uses the table for native highlights and backlink ranges. A double-click
+  on a saved, unlinked highlight while highlight mode is armed opens its actions
+  instead of creating a duplicate. Hidden annotations no longer open their
+  linked note on double-click. Placement and cleanup tools retain priority.
+- PDF backlink overlays now activate only on double-click; right-click is left
+  to the PDF viewer's native menu. Both surfaces use the shared decision table.
+- The HTML++ marks toggle moves into the responsive "More" menu when the toolbar
+  is narrow, instead of causing horizontal overflow.
+- Validation: Commons interaction/PDF tests (17), typecheck and source lint;
+  HTML++ build (321 unit tests), headless browser suite (206 tests), and bundle
+  fingerprint verification. Commons full check and other consumer checks remain
+  pending user review.
+
+## 2026-12-18 — Linked-highlight marks and Ctrl peek
+
+- `commons/links` adds `linkedMarkCss(visibleWhen)` and `createLinkedMark`: a
+  5 px hairline corner bracket at the top-right of a linked highlight's final
+  fragment, inked as a darker mix of the highlight color. Marks are hidden by
+  default; `commons-linked-marks-shown` (persistent) or
+  `commons-linked-marks-revealed` (held key) on an ancestor shows them, so
+  toggling never repaints.
+- PDF overlay backlinks paint one mark per subpath as a sibling of the
+  translucent spans (style version 2). HTML++ paints its own marks in a
+  `[data-hpp-ui]` shadow layer in document coordinates (no scroll repaint),
+  because `::highlight` cannot carry pseudo-elements.
+- `commons/keyboard` adds `trackModifierHold`: bare Mod (Ctrl/Cmd) held about
+  250 ms reports a hold; any other key, wheel, pointerdown, blur or hidden
+  visibility cancels, and `preventDefault` is never called. `Alt` is also
+  supported. HTML++ setting `linkedMarkPeekKey` chooses Ctrl/Cmd (default:
+  matches Ctrl-hover page previews and avoids Alt-drag), Alt, or off; both keys
+  are tracked so changing the setting needs no re-registration.
+- No separate reactive backlink-set helper: PDF and HTML already derive linked
+  subpaths from `collectLinkOccurrences` and repaint on `metadataCache`
+  `changed`/`resolved`; a third subscription layer would duplicate that.
+- Toggle scope is the persistent plugin setting (command, toolbar button and
+  settings tab), shared by PDF and HTML, not per view.
+- Limitation: HTML marks inside internally scrolling snapshot elements are not
+  repositioned on that element's scroll. Without `ResizeObserver` (jsdom) the
+  layer skips reflow tracking.
+- Validation: Commons `npm run check` (975 tests); HTML++ `npm run build`
+  (319 tests); Steady Links rebundled. Consumer sweep still pending.
+- Tests: `linked-marks`, `pdf-backlink` (Commons); `view/linked-marks`,
+  `main` peek-key test (HTML++).
+
+## 2026-12-18 — Undimmed page/offset previews with a landing marker
+
+- Page and offset (`#page=N&offset=…`) PDF previews no longer dim highlights:
+  there is no single target highlight, so `applySpotlight` clears the spotlight
+  class, inline opacity and context-dim spans. Selection, rect and annotation
+  targets still spotlight.
+- `findPdfPreviewTarget` now returns `landing`, the linked line as a fraction of
+  page height (0 for a plain page link). `paintPdfLandingMarker` draws
+  `.commons-pdf-landing-marker` (accent line, tab and short wash) at a
+  percentage `top`, so zoom needs no geometry reads. Style version 5.
+- Following an offset link now shows the same marker, fading after about 2 s
+  (`flashPdfLandingMarker`, safety timer 2.5 s). Following a plain `#page=N`
+  link keeps Obsidian's native scroll; once that page is current and rendered,
+  the same fading marker appears at the page top (quietly abandoned after
+  about 6 s if the page never lands). In-file plain page jumps are marked too.
+- HTML++ shares one "open the linking note / choose among several" helper
+  (`openOrChooseMarkdownReference`) for PDF activation, HTML double-click (now
+  also when highlight mode is armed) and a new HTML highlight context-menu item,
+  "Open linking note".
+- Tests: `pdf-offset-preview`, `pdf-subpath` (Commons); `navigation`,
+  `editor-controls` (HTML++). Pending: user check in Main, full gates.
+
+## 2026-12-18 — Centralize community-plugin lookup
+
+- Added `getCommunityPlugin(app, id)` to `src/internals.ts` so the private
+  plugin registry is read in one guarded place. `getFilePageColor` uses it, and
+  the new `commons/pdf` export `isPdfPlusLoaded(app)` replaces HTML++'s two
+  inline `app.plugins.plugins['pdf-plus']` casts.
+- HTML++ `getFullCapturePath` now uses the public `FileSystemAdapter` type
+  instead of a structural cast; behavior is unchanged on desktop.
+- Kept ordinary-link tab reuse (`registerOpenLinkReuse`) by user decision: it
+  prevents a second tab for an already-open HTML snapshot.
+- Validation: Commons typecheck, lint and color/guardrails/bundle tests (33);
+  HTML++ typecheck, lint, community-review lint and main/capture tests (53).
+  HTML++ bundle rebuilt and fingerprinted. Consumer sweep still user-gated.
+
+## 2026-12-18 — One owner for a PDF hover preview
+
+- User confirmed HTML scrolling and note tracking. In Main, holding Ctrl
+  with the caret in a Markdown PDF link sometimes showed the path twice and
+  felt slower. A disposable repro opens a keyboard peek, then moves the
+  pointer onto the same link while Ctrl is held. A trusted hover reaches the
+  same popover, which previously gained a second Commons path row.
+- The shared PDF enhancer now claims the popover root across plugin bundles.
+  A keyboard peek takes precedence; a mouse hover cannot add a second
+  controller or title. Ordinary reading hover and pinning still work.
+- The disposable regression failed with two visible Commons headers before
+  the change and passes after it with and without Steady Links. Nine focused
+  disposable preview cases and 54 shared unit tests passed. Rebuilt and
+  fingerprinted both consumers' bundles. Main latency remains unmeasured;
+  the full stage gates are still pending.
+- Prefer the public `HoverParent.hoverPopover` and `HoverPopover.hoverEl`
+  fields. Keep PDF.js discovery, native embed/navigation patches and popover
+  focus hooks in the compatibility layer; native rendering alone does not
+  expose the controls the enhanced preview uses.
+
+## 2026-12-18 — Reduce HTML snapshot scroll work and share backlink enumeration
+
+- The user confirmed the PDF page-1 reversal now feels fast after scoping the
+  `::selection` rule away from `:has()`. HTML snapshot note-margin updates now
+  coalesce scroll/resize/resize-observer signals into one iframe animation
+  frame, skip note work when no margin exists, and avoid refreshing tint,
+  tooltips and focus outlines on each scroll. Native note reflow measures all
+  anchor/panel rectangles before writing any positions.
+- HTML snapshot backlinks and PDF backlinks now share
+  `commons/links.collectLinkOccurrences`: cached links/embeds are ordered once,
+  resolved once and counted by duplicate occurrence in linear passes instead
+  of repeated per-link filters. PDF-specific subpath/status handling remains
+  in the PDF module.
+- Focused HTML++ tests: 55 passed across main, native notes, annotation embeds,
+  hover previews and snapshot gestures; typecheck passed. Focused commons tests:
+  20 passed across link occurrences, PDF backlinks and guardrails; typecheck
+  and source lint passed. The HTML++ production bundle was rebuilt in its
+  original checkout. Full gates and a Main HTML snapshot performance check
+  await user review.
+- The wheel listener was inspected: ordinary scrolling only takes the fast
+  modifier checks and remains uncancelled; a non-passive listener is needed
+  for Ctrl-wheel zoom and Shift-wheel panning. A disposable PDF experiment
+  confirmed CSS Highlight API paints PDF text-layer ranges, but replacing the
+  current PDF spans would alter overlap ordering and activation hit-testing;
+  no production switch was made.
+
+## 2026-12-18 — Remove the `:has()` text-layer selection rule (HTML++)
+
+- Remaining symptom: after spinning from page 10 to page 1, scrolling back
+  down took about 1 s to start. This was Main-only; the disposable harness
+  started moving in 36–77 ms with HTML++ on and off.
+- Main Long Animation Frame entries showed stalls of 2.5–3.2 s with no
+  script of 5 ms or more. All the time came before `renderStart`. The stalls
+  appeared only with HTML++ enabled. Backlink `mix-blend-mode` was ruled out.
+- A CPU profile of the user's scroll showed 3.2 s in `getBoundingClientRect`
+  called from PDF.js `_appendElement` → `moveElementInDOM` →
+  `_compareElementPositions`. That is, PDF.js forces a style/layout for each
+  node it places in a text layer.
+- Benchmark in Main (append one node to a text layer, then force layout):
+  about 110 ms per call with HTML++'s stylesheet, about 9 ms with it
+  disabled. Deleting rules one at a time isolated
+  `.view-content:has(> .hpp-pdf-toolbar) .textLayer ::selection`; without it,
+  the call takes about 4 ms.
+- Fix (HTML++): `mountPdfToolbar` adds `hpp-pdf-toolbar-host` to its host and
+  removes it on destroy. The rule became
+  `.hpp-pdf-toolbar-host .textLayer ::selection`. Main now measures 4–5 ms,
+  and the selection colour still resolves.
+- Regression: `tests/main.test.ts` checks the host class lifecycle and that
+  no `.textLayer` selector in `styles.css` uses `:has()`. Both failed before
+  the fix.
+- Lesson: do not put `:has()` on an ancestor of PDF.js text layers; use a
+  class toggled by the owner.
+
+## 2026-12-18 — Defer PDF backlink painting while scrolling
+
+- A read-only Main probe found backlink marks concentrated on page 10 (33) and
+  page 2 (13), matching where the user feels lag ("starts around page 10, worst
+  from page 2 to page 1"). Main's backlinks also include annotation targets on
+  pages 3, 6–9, 21 and 23; resolving those measures every text span on the page.
+- Commons `installPdfBacklinkHighlights` repainted each page 16 ms after every
+  PDF.js render mutation, even mid-scroll, and appended each highlight before
+  measuring the next backlink, forcing one synchronous layout per backlink.
+  It now waits until the PDF container has been scroll-idle for 150 ms, then
+  measures all backlinks on the dirty pages before any DOM write. The overlay
+  origin is taken from the page box (with CSS-transform scaling) instead of
+  the freshly appended layer.
+- New `tests/pdf-backlink.test.ts` cases failed before the change (18 page
+  lookups during scrolling; two layout reads after writes) and pass after.
+  A disposable geometry probe matched the selection within 0.002 px at default
+  and 1.5x/90-degree views. `pdf-backlink-lifecycle` passes; both
+  `pdf-backlink-paint` cases fail on the old and new code at the same
+  pre-existing glyph-wash and flash-fade assertions.
+- Disposable page-20-to-1 wheel runs with Main's backlink subpaths did not
+  reproduce Main's stutter in any arm; first-pass long-task totals were stock
+  51 ms, old 161 ms, new 51 ms (one run each, weak evidence). HTML++ `main.js`
+  SHA-256 `b12d394eceba92b3dbc83a08082ebcaa34a8e7fa0ad70ffcac665c26f1928cc8`.
+  Awaiting the user's Main check; if lag remains, take a screenshot-free Main
+  Performance trace of the page-20-to-1 return. Full gates still pending.
+
+## 2026-12-18 — Residual stutter on the upward scroll
+
+- In Main the user reports a substantial improvement with the new bundle, but
+  a fast return from page 20 starts lagging around page 10 and is worst between
+  pages 2 and 1. A read-only probe confirmed the new palette handler is
+  loaded, only one PDF tab is open, the native TOC is open, and PDF++ is not
+  loaded. Main has Steady Links, 46 enabled community plugins in total and
+  29 CSS snippets. It had visible backlink marks on pages 2–10, not page 1.
+- A fresh disposable comparison used the supplied PDF, the TOC, a near-Main
+  viewport and DPR, a fixed PDF zoom, synthetic marks on the affected pages,
+  and Steady Links in both arms. Two runs per arm reached the same scroll
+  positions through all three segments. The last wheel move took 66–202 ms
+  without HTML++ and 69–79 ms with it. The middle segment varied in both
+  directions; the reported page-1 stall did not reproduce. An earlier
+  HTML++-only comparison with the selection rule present and removed did not
+  show a consistent win from removing that rule.
+- No additional source change or Main settings change. Next collect a
+  screenshot-free Main Performance trace of the fast return from page 20
+  with HTML++ on; examine delayed wheel events and long-task initiator
+  stacks before choosing a plugin, stylesheet, or PDF.js control.
+
+## 2026-12-18 — Remove PDF selection cleanup from the idle scroll path
+
+- HTML++ now tracks its selection palette by owning document. Wheel and
+  scroll skip cleanup entirely when there is no live or pending selection;
+  when there is, cleanup removes the tracked element without a document scan.
+  The wheel listener is explicitly passive. PDF.js, the selection stylesheet,
+  the native sidebar and backlink rendering are unchanged.
+- The disposable wheel regression reached the same scroll distance and found
+  six document searches before the change and zero afterward. It also exercised
+  opening the selection palette by mouse drag and dismissing it by wheel.
+  Cached selection copying passed. The existing pop-out keyboard case failed
+  while reopening the palette before the wheel step, on both the old and new
+  bundles; it is not a green check.
+- On the supplied PDF in fresh disposable Obsidian 1.15.0 profiles (HTML++ as
+  the only community plugin, no Main theme or notes), 18 real wheel events
+  scrolled 15,300 px in every run. Median time through the final rendered-page
+  check was 1.58 s stock and 1.70 s with the new HTML++ bundle (three runs each).
+  The longest reported task was 53 ms stock and 73 ms with HTML++; no
+  multi-second stall reproduced. One pre-change pair settled in 1.45 s stock
+  and 1.92 s with HTML++; the sample is too small to attribute the timing gap
+  to the patch. The toolbar mutation observer took under 1 ms of callback
+  time per HTML++ run; the shared backlinks observer took 5–9 ms in these
+  profiles. These observations cannot rule out costs specific to Main.
+- Verified HTML++ `main.js` in its original checkout, SHA-256
+  `609dd2ab700aedf95228b7de0c49f68f336c342b21d6cd43101e6680b1dc8615`.
+  No plugin was reloaded in Main. If the stutter remains, compare cold
+  HTML++-on/off wheel traces in Main with the same starting page and zoom.
+  Capture the initiator of the longest timer and the wheel input delay rather
+  than inferring causality from a matching CSS selector. Full gates still
+  await user review.
+
 ## 2026-12-18 — Stage 13.4 consumer checkpoints
 
 - At the user's request to commit everything, HTML++ was committed as

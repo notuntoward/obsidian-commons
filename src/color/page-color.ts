@@ -1,4 +1,5 @@
 import { getAllTags, TFile, type App, type CachedMetadata } from 'obsidian';
+import { getCommunityPlugin } from '../internals';
 import { normalizeTag } from '../properties/catalog';
 
 export type PageColorFrontmatterValue = string | number | boolean | null | undefined | PageColorFrontmatterValue[];
@@ -124,17 +125,7 @@ export function getFilePageColor(
 
     // 1. Check live `page-color-prop` plugin if active
     try {
-        const plugins = (
-            app as unknown as {
-                plugins?: {
-                    getPlugin?: (id: string) => unknown;
-                    plugins?: Record<string, unknown>;
-                };
-            }
-        ).plugins;
-
-        const pcp = (plugins?.getPlugin?.('page-color-prop') ??
-            plugins?.plugins?.['page-color-prop']) as PageColorPluginLike | undefined;
+        const pcp = getCommunityPlugin(app, 'page-color-prop') as PageColorPluginLike | undefined;
 
         if (pcp) {
             if (typeof pcp.getFileColor === 'function') {

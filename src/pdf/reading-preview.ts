@@ -45,7 +45,7 @@ export function installReadingPdfPreview(app: App, options: ReadingPdfPreviewOpt
         let attempt = 0;
         const poll = (): void => {
             if (disposed) return;
-            const popover = (event.hoverParent as unknown as { hoverPopover?: KeepAlivePopover | null }).hoverPopover;
+            const popover = event.hoverParent?.hoverPopover;
             if (!popover?.hoverEl?.isConnected) {
                 if (attempt++ < 25) {
                     const cancel = setTimeoutIn(win, () => {
@@ -101,9 +101,10 @@ function attach(
         unifiedChrome: options.unifiedPreview(),
         open: () => openPdfLink(app, file, subpath, owner, { newLeaf: false, preferredLeaf }),
         onOpenError: options.onOpenError,
+        onReplaced: cleanup,
     });
+    if (!enhancer.enhance(root)) return;
     root.setAttribute('data-commons-pdf-preview', key);
-    enhancer.enhance(root);
 
     let session: PreviewSession | null = null;
     let cleaned = false;

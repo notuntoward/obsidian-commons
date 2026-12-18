@@ -1,3 +1,5 @@
+import type { App } from 'obsidian';
+import { getCommunityPlugin } from '../internals';
 import type { PdfEventBus, ResolvedPdfView } from './native';
 
 interface PdfPlusLib {
@@ -10,6 +12,11 @@ interface PdfPlusLib {
 function library(win: Window | null): PdfPlusLib | undefined {
     if (!win) return undefined;
     return (win as Window & { pdfPlus?: { lib?: PdfPlusLib } }).pdfPlus?.lib;
+}
+
+/** Whether the PDF++ plugin is loaded, so callers can defer overlapping PDF UI to it. */
+export function isPdfPlusLoaded(app: App): boolean {
+    return Boolean(getCommunityPlugin(app, 'pdf-plus'));
 }
 
 export function hasPdfPlusBridge(win: Window | null): boolean {

@@ -224,6 +224,7 @@ function createPeekProvider(
                       win,
                       autoReadable: readableZoom,
                       unifiedChrome: unifiedPreview(),
+                      keyboard: true,
                       open: () => openPdfLink(app, dest, candidate.subpath, win, { newLeaf: false }),
                       onOpenError: (error: unknown) => {
                           if (options.onOpenError) options.onOpenError(error);

@@ -1,7 +1,29 @@
-# Next session: Investigate Stage 13.4 PDF scrolling
+# Next session: Evaluate PDF annotation writers (Stage 13.5)
+
+The user accepted the Stage 13.4 toolbar and highlight-action checkpoint for
+now. Start from the [Stage 13.5 plan](../pdf-annotator/PLAN.md#stage-135--direct-pdf-annotation-feasibility-and-engine-choice)
+and [current handoff](../HANDOFF.md). Compare writer options using synthetic
+PDF copies; do not add runtime writing, choose an engine in advance, change
+the viewer, or alter vault links or settings. Verify that existing `annotation=`
+links retain their target after edits, not just that a new annotation is visible.
+
+The Stage 13.4 investigation below is historical. Reopen it only if the same
+scroll or preview symptom returns; do not reapply its earlier publication
+and review gates to supersede the current task.
 
 ## Fresh feedback review: 2026-12-18
 
+- HTML scrolling and note tracking passed the user's Main check. A follow-up
+  reproduced two PDF title rows when mouse hover reached a keyboard peek.
+  The shared enhancer now allows a single owner; the disposable regression
+  passes. Main confirmation and latency measurement remain pending.
+- The user confirmed the page-1 reversal in Main now feels fast after the
+  HTML++ text-layer `:has()` rule was replaced with a host class (see the
+  newest [`../HANDOFF.md`](../HANDOFF.md) entry).
+- A follow-up applied the browser-reflow lessons to HTML snapshots and moved
+  shared cached-link occurrence enumeration into commons. The changes and
+  focused checks are recorded in the newest handoff entry; full gates and
+  real HTML snapshot performance review are pending.
 - Latest user feedback: previews are much faster, but Ctrl+Enter then Enter
   left the supplied blue selection unhighlighted in Main. A later screenshot
   showed the mark absent while HTML++ was disabled; its state during the
