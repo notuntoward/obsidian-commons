@@ -8,6 +8,72 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Stage 13.7 — PDF worker investigation
+
+- The user deferred this unresolved issue from Stage 13.6 to Stage 13.7.
+
+- Rapid toolbar undo/redo on a synthetic PDF reproduced the unhandled PDF.js
+  `Worker was terminated` error before test teardown, including with the
+  diagnostic instrumentation disabled. A correlated run showed a redo
+  starting a new `openFile` reload, followed by the preceding worker's
+  rejection and closure. `openFile` had already returned while worker loading
+  continued. The worker stack is `ensureNotTerminated` from `onFailure` in
+  Obsidian's PDF.js worker; the original load failure is not established.
+- Saved bytes matched the expected revisions and the final note reopened in
+  the tested synthetic reproduction. That does not establish safety for all
+  PDFs or actual user sessions. A separate rapid-history run produced
+  `Transport destroyed` and a PDF.js loading error; their relationship to
+  the worker rejection and any real-user view disruption are unverified.
+- A stock-Obsidian control reopened two alternating synthetic PDF revisions
+  180 times without these errors, but did not replicate the HTML++ save path.
+  A readiness-wait experiment passed six instrumented runs; an earlier run
+  timed out waiting for the rendered annotation, with no established cause.
+  Neither result proves ownership or a fix. Keep the error and view lifecycle
+  investigation open; do not suppress the errors or claim a solution.
+
+## Stage 13.8 — deferred Apple, mobile and cloud-sync testing
+
+- The user moved Apple, mobile and cloud-sync testing to a new final integration
+  phase, after Stage 13.7. Earlier checkpoints no longer depend on those tests;
+  do not claim unverified platform or sync parity. Mobile direct PDF editing
+  remains outside the approved scope. Physical power-loss and other
+  non-deferred safety gates remain open.
+
+## Stage 13.6 — Linux guest crash testing
+
+- A disposable, network-disabled Alpine 3.25.1 ARM64 guest on ext4 under QEMU
+  11.2 TCG reproduced a durability bug: after the original HTML++ save returned
+  success, abruptly terminating the guest restored the old PDF and left only an
+  unverified temporary stage. Node v26.15.0 ran the real save code against a
+  synthetic PDF with an Obsidian adapter stub; this was not an Obsidian app test.
+- HTML++ now syncs the containing directory on non-Windows systems after staging
+  and after replacement. A post-replacement sync failure is reported, preserves
+  the completed recovery stage and clears stale undo history. Two regressions
+  failed before the fix. Windows cannot use this Node directory-sync path and
+  remains without an explicit directory metadata sync.
+- After the fix, a clean save and eight hard-stop checkpoints passed on guest
+  reboot, comparing PDF and recovery bytes; the reopened saved PDF contained the
+  synthetic note. The post-success interruption passed three times. After a
+  successful save, an already deleted recovery stage can
+  reappear on reboot; it is a valid duplicate. No real vault or PDF was used.
+- A separate Ubuntu 24.04.5 ARM64 guest ran actual Obsidian 1.15.1 under Xvfb
+  with networking disabled. The loaded HTML++ artifact matched the hash below.
+  A synthetic note survived app restart and guest reboot; a highlight persisted,
+  and toolbar undo/redo restored exact PDF bytes. An independent parser verified
+  the saved annotations. The first reopen attempt timed out because the test
+  targeted a hidden restored pane; the corrected visible-pane check passed.
+- The crash test covers guest/kernel interruption, not physical-drive power loss:
+  Windows and its storage can still flush virtual-disk writes. The Linux app test
+  is a synthetic smoke test, not the full suite. macOS, cloud sync and physical
+  power-loss behavior remain unverified. Stage 13.6 remains experimental; the
+  intermittent PDF.js worker error remains unresolved and is deferred to
+  Stage 13.7; see the investigation above.
+- The current Windows build passed 399 unit tests and 209 browser tests; five
+  disposable Obsidian save, undo and recovery tests passed. The verified
+  HTML++ artifact is
+  `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`, SHA-256
+  `acc02452354a76e28df49c6e9291913add7667dcb65d715e27f8438e20aa9ba8`.
+
 ## Stage 13.6 — stage-gate validation
 
 - Commons `npm run check` passed with 1,017 tests. After the later test-only

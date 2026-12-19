@@ -132,7 +132,7 @@ Complete 2026-12-16; user verified the final fixes. Evidence: newest `HANDOFF.md
 
 - [x] Stage 13.0 scope, decisions, six PDF++ copy goldens and disposable rendered-target navigation are recorded. See [`../pdf-annotator/PLAN.md`](../pdf-annotator/PLAN.md) for limitations before Stage 13.1.
 - [x] Validate Stage 13.1's desktop shared PDF ownership and settings precedence: user acceptance, commons full gate, all 12 required consumers and browser/app preservation checks passed on 2026-12-16.
-- [ ] Complete real-device mobile verification before claiming mobile parity; preserve existing mobile behavior meanwhile.
+- [ ] Complete real-device mobile verification in final Stage 13.8 before claiming mobile parity; preserve existing mobile behavior meanwhile.
 - [x] Implement and validate Stage 13.2's PDF++-compatible selection-to-link/copy workflow, including six golden edge cases and user-reported visual acceptance.
 - [ ] Close Stage 13.3's remaining virtualization and PDF++ selection coexistence evidence gaps; its desktop checkpoint is accepted. See [`../pdf-annotator/PLAN.md`](../pdf-annotator/PLAN.md#stage-133--backlink-highlights-and-note-navigation).
 - [x] Implement the shared HTML++/PDF toolbar with PDF page/view, outline browse/copy and rectangle embed-copy actions; focused unit and disposable PDF tests pass.
@@ -147,8 +147,8 @@ Complete 2026-12-16; user verified the final fixes. Evidence: newest `HANDOFF.md
   format, painted preview colors/dimming, image-width embeds, late rectangle
   fitting, justified contours and warm/cold target arrival regressions.
 - [ ] Obtain user review before the full Commons and required consumer gates.
-  Virtualization, PDF++ selection coexistence and real-device mobile parity
-  remain open. See [`NEXT-SESSION.md`](NEXT-SESSION.md).
+  Virtualization and PDF++ selection coexistence remain open; real-device
+  mobile parity is deferred to Stage 13.8. See [`NEXT-SESSION.md`](NEXT-SESSION.md).
 - [ ] Re-check the real-vault feedback batch: preview latency/scroll and zoom,
   indented PDF menu headings, and stronger saved-link highlight contrast.
 

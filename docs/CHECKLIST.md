@@ -110,9 +110,22 @@ decisions, incomplete work and verification gates.
   without deleting them; Save As and recovery require hard-link support.
   A focused Poppler pixel regression covers generated appearances, not general
   reader interoperability. Disposable PDF++ coexistence and multiple-view
-  tests pass; a repeated history test still produced an intermittent PDF.js
-  worker error. Real-user verification, macOS/Linux and power-loss gates remain
-  open; mobile is out of scope.
+  tests pass; rapid history actions reproduced an intermittent PDF.js worker
+  error before teardown. Its cause and user impact are deferred to Stage 13.7; see
+  [`HANDOFF.md`](HANDOFF.md). An Alpine ext4 guest crash test covers the save
+  code; a separate Ubuntu Obsidian smoke test covers note/highlight persistence
+  and undo/redo.
+  Real-user verification and physical power-loss gates remain open. macOS,
+  mobile and cloud-sync testing are deferred to Stage 13.8; direct PDF editing
+  remains desktop-only.
+- [ ] Stage 13.7: resolve the intermittent PDF.js worker error during rapid
+  undo/redo, with a reproducing regression and saved/reopened-result checks.
+  See [`pdf-annotator/PLAN.md`](pdf-annotator/PLAN.md#stage-137--remaining-parity-and-integration).
+- [ ] Stage 13.8 final platform and sync testing: verify desktop workflows on
+  macOS, existing mobile behavior on real iOS/iPadOS and Android devices, and
+  cloud-sync conflicts and recovery with isolated files. Keep mobile direct PDF
+  editing disabled unless separately approved; do not claim untested platform
+  or sync parity. See [`pdf-annotator/PLAN.md`](pdf-annotator/PLAN.md#stage-138--apple-mobile-and-cloud-sync-testing).
 - [ ] Verify the latest HTML/PDF highlight parity in the user's apps: newly
   created PDF highlights keep selected text separate from comments, use the
   HTML palette, and share HTML++'s toolbar and menu. Markdown highlight links
@@ -128,8 +141,9 @@ decisions, incomplete work and verification gates.
 - [ ] Resolve remaining Stage 13.3 evidence gaps: the desktop checkpoint and
   latest paint were accepted and the affected full gates passed. Disposable
   tests cover reopening, reload, zoom/rotation, overlap, simultaneous views and
-  stock selection interaction. Virtualization, mobile parity and selection
-  coexistence with PDF++ remain unverified. PDF-file writes remain deferred;
+  stock selection interaction. Virtualization and selection coexistence with
+  PDF++ remain unverified; mobile parity is deferred to Stage 13.8.
+  PDF-file writes remain deferred;
   Stage 13.4 implements Markdown note output and sidebar navigation.
 
 - [ ] Obtain user review of Stage 13.4 before its full gates. The persisted PDF

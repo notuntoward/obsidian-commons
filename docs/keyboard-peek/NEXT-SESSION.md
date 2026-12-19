@@ -1,20 +1,27 @@
-# Next session: PDF annotation writer decision
+# Next session: Stage 13.7
 
-The [Stage 13.5 assessment](../pdf-annotator/PLAN.md#stage-135--direct-pdf-annotation-feasibility-and-engine-choice)
-ended with the user approving opt-in direct PDF editing on desktop. Use
-Cantoo, the library PDF++ uses, and save through the staged file, conflict
-check and rename described in the
-[comparison](../pdf-annotator/WRITER-COMPARISON.md#recommendation-and-gates).
-Do not save with a plain overwrite such as PDF++'s `modifyBinary` path.
+Start with [Stage 13.7](../pdf-annotator/PLAN.md#stage-137--remaining-parity-and-integration)
+and the latest [handoff](../HANDOFF.md). Implement attached PDF note links
+through the shared HTML/PDF menu, finish the scoped parity matrix, and
+investigate the intermittent PDF.js worker termination during rapid undo/redo.
+Reproduce the worker failure in a regression and verify saved bytes and reopened
+views; do not suppress the error or claim the cause is established.
 
-Stage 13.6 is approved and has a desktop implementation. Mobile is out of
-scope. Use disposable PDFs and vaults until real-user verification, macOS/Linux,
-power-loss and comprehensive malformed-PDF safety gates pass; do not alter vault
-links or settings, or publish without a specific instruction.
+Stage 13.6 has an experimental desktop implementation, not a fully verified
+release. Use disposable PDFs and vaults; real-user verification, malformed-PDF
+coverage and physical power-loss durability remain open. Linux has a synthetic
+Obsidian smoke test and a separate guest-crash test. Apple, mobile and cloud-sync
+testing is deferred to Stage 13.8; mobile direct PDF editing remains out of
+scope. Do not alter vault links or settings.
 
-The Stage 13.4 investigation below is historical. Reopen it only if the same
-scroll or preview symptom returns; do not reapply its earlier publication
-and review gates to supersede the current task.
+Work in the original checkouts on `commons-adoption`, read their current
+instructions, and verify checkout identity. Follow the stage's user-review gate
+before full commons or consumer checks. New commits or pushes require their own
+authorization.
+
+The Stage 13.4 investigation and action lists below are historical. Reopen
+them only if the same symptoms return; do not follow their stale starting,
+validation, checkout or publication instructions.
 
 ## Fresh feedback review: 2026-12-18
 
@@ -72,7 +79,7 @@ and review gates to supersede the current task.
   annotations. The new saved-link opacity is 32%.
 - Affected invalid-page and PDF++ paint reruns pass; full gates remain pending.
 
-## Start here
+## Historical: Stage 13.4 starting point
 
 Review the focused **Stage 13.4** implementation in
 [`../pdf-annotator/PLAN.md`](../pdf-annotator/PLAN.md#stage-134--shared-controls-sidebar-and-pdf-specific-link-actions).

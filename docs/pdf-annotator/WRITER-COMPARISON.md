@@ -409,9 +409,13 @@ it needs a sync client or another editor saving the same PDF at that moment.
 The experimental implementation now writes through Node `fs`; disposable
 Obsidian tests cover the active PDF, two open views, PDF++ coexistence and
 manual recovery. A sampled cross-reference preflight does not prove that all
-malformed PDFs are refused. User verification, macOS and Linux, cloud-sync
-clients and power-loss durability remain unverified. Tests still use
-disposable PDFs until Stage 13.6 passes its gates.
+malformed PDFs are refused. A Linux ext4 guest crash test covers the actual
+staged-save code with a stub adapter, not physical power loss. A separate Ubuntu
+Obsidian smoke test covers note and highlight persistence and undo/redo. User
+verification, macOS, cloud sync and physical power-loss durability remain
+unverified. macOS and cloud-sync testing are deferred to Stage 13.8; physical
+power-loss and other non-deferred safety gates remain in Stage 13.6. Tests still
+use disposable PDFs until the applicable safety gates pass.
 
 Sources: [Cantoo fork](https://github.com/cantoo-scribe/pdf-lib),
 [LibPDF 0.5.4 annotation API](https://github.com/LibPDF-js/core/blob/v0.5.4/content/docs/api/annotations.mdx),

@@ -7,6 +7,7 @@ complete, and the user reports that its visual test passes. Stage 13.3's
 desktop checkpoint and latest highlight appearance were accepted and its
 affected full gates passed; virtualization, PDF++ selection coexistence in
 the disposable fixture and real-device mobile verification remain open.
+Apple, mobile and cloud-sync testing is deferred to the final Stage 13.8.
 This is Stage 13 of the
 [keyboard-peek plan](../keyboard-peek/PLAN.md#stage-13--html-and-pdf-annotation-integration-in-progress),
 after its completed Stage 12 and before its deferred multi-format Stage 14.
@@ -214,7 +215,7 @@ or settings migration has started.
 | PDF storage and editing safety | Opt-in desktop direct editing with Cantoo (the PDF++ library): staged save, atomic rename and a conflict check; Save As on conflict. Markdown-backed links/overlays remain. | User approved 2026-12-18; mobile out of scope. Stage 13.6 is experimental; disposable PDFs only until its gates pass. |
 | PDF++ coexistence | Coexist per feature; do not auto-disable, uninstall or override PDF++. | Recorded; gates 13.1 ownership matrix. |
 | Steady Links alone | Preserve current behavior until equivalence is proven, then decide long-term ownership. | Recorded; gates settings/provider migration. |
-| Mobile | Preserve current mobile behavior; claim full parity only after platform tests. | Recorded; gates supported-platform matrix. |
+| Mobile | Preserve current mobile behavior; claim full parity only after platform tests in Stage 13.8. | Deferred to the final platform-testing stage; direct PDF editing remains desktop-only. |
 | Settings migration/conflicts | Keep current settings independent during transition; migrate only with an explicit mapping and precedence. While Steady Links is enabled, its PDF preview settings take precedence; HTML++ provides the fallback when it is disabled. | Precedence implemented in 13.1; no settings migration. |
 | Plugin name versus ID | Keep both IDs and display names unchanged for now. | Recorded; gates manifest/settings migration. |
 | Order versus HTML++ Phase 16 | Do Stage 13 first; keep Phase 16 separately gated and reassess afterward. | Recorded; Phase 16 capture approval remains separate. |
@@ -330,8 +331,8 @@ Stage 13.2 can begin with the existing ownership/settings behavior preserved.
   Watchword and PDF++ on/off combinations. Preserve Steady Links-only and
   mobile behavior; no retirement or platform change is authorized.
 - [ ] Run real-device mobile ownership/navigation/selection smoke tests before
-  claiming mobile parity. Desktop fixtures and browser emulation are not that
-  evidence; carry this requirement through subsequent stages.
+  claiming mobile parity. Deferred to Stage 13.8; desktop fixtures and browser
+  emulation are not that evidence.
 - [x] Extend the existing keyboard-peek matrix and PDF preview/navigation/
   embed disposable tests. Assert exact targets, visual outlines, zoom, focus,
   crop pixels, cleanup and restoration, not merely registration. Update
@@ -449,9 +450,9 @@ disposable PDFs until Stage 13.6 passes its gates.
   incrementally but is not needed for the tested new shapes.
 
 **Exit:** Reproducible comparison and an approved direct-editing design.
-Obsidian integration of the staged save, production preflight, macOS/Linux,
-cloud-sync clients and power-loss durability are not verified; they are
-Stage 13.6 gates.
+Obsidian integration of the staged save, production preflight, cloud-sync
+clients and power-loss durability were not verified at this checkpoint.
+Apple-platform and cloud-sync testing are deferred to Stage 13.8.
 
 ## Stage 13.6 — Direct PDF editing on desktop
 
@@ -468,8 +469,10 @@ mobile is out of scope.
   Manual recovery copies staged files without deleting live stages; unverified
   stages can be incomplete. Save As and recovery require hard-link support.
   PDF++ keeps its menu; selecting an annotation there enables separate
-  command-palette edit/delete actions. An intermittent PDF.js worker error
-  occurred during repeated history tests.
+  command-palette edit/delete actions. Rapid history actions reproduced an
+  intermittent PDF.js worker error before teardown; its cause and user impact
+  remain open and are deferred to Stage 13.7. See
+  [HANDOFF.md](../HANDOFF.md#stage-137--pdf-worker-investigation).
 - [ ] Implement the approved operations behind a narrow writer boundary;
   preserve existing annotations and links, refuse unsupported files visibly,
   and save through the staged file, conflict check and rename, with Save As
@@ -480,15 +483,23 @@ mobile is out of scope.
   interruption, save failure, locked files, external modification, reload and
   multiple views in a disposable vault.
 - [ ] Verify written bytes, object references, appearance and reopened behavior
-  in the reader matrix. Test signed/encrypted refusal without the research-only
-  MuPDF check, and run the save experiment on macOS before claiming it.
+  in the available desktop reader matrix. Test signed/encrypted refusal without
+  the research-only MuPDF check. macOS testing is deferred to Stage 13.8 and
+  must not be claimed before it is performed.
 
-**Exit:** approved direct-edit workflows pass interoperability and recovery
-gates; anything unsupported is visible and documented. If writes are declined,
-record that decision and leave this stage unimplemented, not falsely complete.
+**Exit:** approved direct-edit workflows pass the non-deferred interoperability
+and recovery gates; anything unsupported is visible and documented. The worker
+issue remains open in Stage 13.7; Apple, mobile and cloud-sync testing remain
+open in Stage 13.8. If writes are declined, record that decision and leave this
+stage unimplemented, not falsely complete.
 
 ## Stage 13.7 — Remaining parity and integration
 
+- [ ] Investigate and resolve the intermittent PDF.js worker termination during
+  rapid undo/redo. Establish the cause and user impact, add a regression that
+  reproduces the failure, and verify saved bytes and reopened views after the
+  fix without suppressing errors. See
+  [HANDOFF.md](../HANDOFF.md#stage-137--pdf-worker-investigation).
 - [ ] Implement a link that opens an attached PDF annotation note, including
   HTML's conditional "Copy note link" action. The user deferred this parity
   work from Stage 13.6; a highlight link alone does not open the note.
@@ -499,8 +510,9 @@ record that decision and leave this stage unimplemented, not falsely complete.
   and edited, plus HTML/PDF menu parity and actual link navigation in the
   disposable app with PDF++ enabled and disabled.
 - [ ] Complete the approved 13.0 parity matrix, including PDF-to-note workflows
-  and viewer actions not already delivered. Track each deferred or excluded
-  feature with its decision and evidence; do not declare full parity otherwise.
+  and viewer actions not already delivered. Apple, mobile and cloud-sync testing
+  is deferred to Stage 13.8. Track each deferred or excluded feature with its
+  decision and evidence; do not declare full parity otherwise.
 - [ ] Run affected unit, browser and disposable app regressions at the
   appropriate user-approved stage gate; validate the real visible behavior and
   artifacts, report manual checks and refresh documentation/settings guidance.
@@ -510,3 +522,34 @@ record that decision and leave this stage unimplemented, not falsely complete.
 
 **Exit:** accepted scoped feature matrix, no unacknowledged preview or HTML
 regressions, documented compatibility limits and explicit remaining work.
+
+## Stage 13.8 — Apple, mobile and cloud-sync testing
+
+This is the final Stage 13 phase, after Stage 13.7. Apple, mobile and cloud-sync
+testing does not block earlier stage checkpoints, but remains required before
+claiming the corresponding platform or sync support or full Stage 13 parity.
+
+- [ ] On an available Apple-hosted macOS environment, exercise the supported
+  desktop HTML/PDF workflows, including direct PDF annotation saving,
+  reopening, undo/redo, recovery and PDF++ coexistence. Use disposable files
+  and record versions, persisted results and any untested configurations.
+- [ ] On real iOS/iPadOS and Android devices, test the existing supported
+  mobile HTML/PDF navigation, selection, links, previews and coexistence
+  behavior. Record device and app versions, actual outcomes and gaps; desktop
+  emulation alone does not establish mobile parity.
+- [ ] Verify mobile direct PDF editing remains unavailable and fails safely.
+  Enabling or implementing it requires a separate user decision; this testing
+  phase does not change the existing desktop-only editing scope.
+- [ ] With an available cloud-sync client and isolated synthetic files, test
+  synced annotation edits, overlapping external changes, offline/reconnection
+  and interrupted sync. Verify persisted bytes, conflict/recovery behavior and
+  temporary-stage propagation on each endpoint. Record client versions and
+  configurations; do not use a personal vault or account without authorization
+  or generalize results to untested services.
+- [ ] Resolve or explicitly document platform-specific failures and rerun the
+  affected checks. Do not equate an app test, a single sync client or a VM
+  crash with universal sync or physical power-loss durability.
+
+**Exit:** Apple, mobile and cloud-sync results are recorded for the tested
+configurations, remaining gaps and unsupported features are explicit, and no
+platform or sync parity claim exceeds the evidence.

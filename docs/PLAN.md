@@ -163,6 +163,11 @@ tell the user. Never leave the docs describing a workflow nobody follows.
 
 ## Decision log
 
+- 2026-12-19: Defer Apple, mobile and cloud-sync testing to the final HTML++/
+  PDF++ integration Stage 13.8. Earlier checkpoints do not require those tests,
+  but cannot claim unverified platform or sync parity. Mobile direct PDF
+  editing remains outside the approved scope.
+
 - HTML++/PDF++ integration is inserted after completed keyboard-peek Stage 12. The previous Stage 13 becomes Stage 14; the integration plan records checkpoints, open decisions and the unchanged HTML++ Phase 16 gate (D16).
 
 - 2026-11-22: Split Watchword (video/transcript UI) from Saver using the plugin template, with a private repository and `main` baseline plus `commons-adoption`. Preserve serialized panes and note formats, import preferences explicitly, and use public workspace events for cross-bundle transcript overwrite approvals and note-open folding. Shared-format tests now live with commons.
