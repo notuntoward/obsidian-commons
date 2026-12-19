@@ -1,11 +1,16 @@
-# Next session: Evaluate PDF annotation writers (Stage 13.5)
+# Next session: PDF annotation writer decision
 
-The user accepted the Stage 13.4 toolbar and highlight-action checkpoint for
-now. Start from the [Stage 13.5 plan](../pdf-annotator/PLAN.md#stage-135--direct-pdf-annotation-feasibility-and-engine-choice)
-and [current handoff](../HANDOFF.md). Compare writer options using synthetic
-PDF copies; do not add runtime writing, choose an engine in advance, change
-the viewer, or alter vault links or settings. Verify that existing `annotation=`
-links retain their target after edits, not just that a new annotation is visible.
+The [Stage 13.5 assessment](../pdf-annotator/PLAN.md#stage-135--direct-pdf-annotation-feasibility-and-engine-choice)
+ended with the user approving opt-in direct PDF editing on desktop. Use
+Cantoo, the library PDF++ uses, and save through the staged file, conflict
+check and rename described in the
+[comparison](../pdf-annotator/WRITER-COMPARISON.md#recommendation-and-gates).
+Do not save with a plain overwrite such as PDF++'s `modifyBinary` path.
+
+Stage 13.6 is approved and has a desktop implementation. Mobile is out of
+scope. Use disposable PDFs and vaults until real-user verification, macOS/Linux,
+power-loss and comprehensive malformed-PDF safety gates pass; do not alter vault
+links or settings, or publish without a specific instruction.
 
 The Stage 13.4 investigation below is historical. Reopen it only if the same
 scroll or preview symptom returns; do not reapply its earlier publication

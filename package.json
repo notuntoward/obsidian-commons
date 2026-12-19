@@ -24,6 +24,7 @@
 		"./flash": "./src/flash/index.ts",
 		"./search": "./src/search/index.ts",
 		"./pdf": "./src/pdf/index.ts",
+		"./pdf/direct-edit": "./src/pdf/direct-edit.ts",
 		"./preview-focus": "./src/preview-focus/index.ts",
 		"./text-anchor": "./src/text-anchor/index.ts",
 		"./links": "./src/links/index.ts",
@@ -83,6 +84,9 @@
 			],
 			"pdf": [
 				"src/pdf/index.ts"
+			],
+			"pdf/direct-edit": [
+				"src/pdf/direct-edit.ts"
 			],
 			"preview-focus": [
 				"src/preview-focus/index.ts"
@@ -150,6 +154,7 @@
 		"vitest": "^5.0.5"
 	},
 	"dependencies": {
+		"@cantoo/pdf-lib": "2.11.1",
 		"stopword": "^3.1.5"
 	}
 }

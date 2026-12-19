@@ -1,8 +1,78 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { WorkspaceLeaf } from 'obsidian';
 import { MockApp, MockTFile } from '../src/testing/obsidian-mock';
-import { discoverPdfBacklinks, installPdfBacklinkHighlights } from '../src/pdf';
+import { discoverPdfBacklinks, installPdfBacklinkHighlights, pdfNativeHighlightsAtPoint, type PdfHighlightActionTarget } from '../src/pdf';
 
 describe('PDF backlink discovery and highlights', () => {
+    it('finds only highlight annotations on the target page under the pointer', () => {
+        const container = document.createElement('div');
+        container.innerHTML = '<div class="page"><span aria-owns="one two elsewhere note">text</span><section id="one" class="highlightAnnotation" data-annotation-id="1R"></section><section id="two" class="highlightAnnotation" data-annotation-id="2R"></section><section id="note" class="textAnnotation" data-annotation-id="3R"></section></div><div class="page"><section id="elsewhere" class="highlightAnnotation" data-annotation-id="4R"></section></div>';
+        document.body.append(container);
+        const rect = new DOMRect(20, 30, 50, 18);
+        const rects = Object.assign([rect], { item: (index: number): DOMRect | null => index === 0 ? rect : null });
+        for (const section of container.querySelectorAll('section')) section.getClientRects = () => rects;
+        try {
+            const span = container.querySelector('span')!;
+            expect(pdfNativeHighlightsAtPoint(span, 25, 35).map((element) => element.id)).toEqual(['one', 'two']);
+            expect(pdfNativeHighlightsAtPoint(span, 0, 0)).toEqual([]);
+        } finally {
+            container.remove();
+        }
+    });
+
+    it('finds text-layer highlights when aria-owns points elsewhere and detects overlaps', () => {
+        const container = document.createElement('div');
+        container.innerHTML = '<div class="page"><div class="textLayer"><span aria-owns="note">text</span></div><div class="annotationLayer"><section id="one" class="highlightAnnotation" data-annotation-id="1R"></section><section id="two" class="highlightAnnotation" data-annotation-id="2R"></section><section id="note" class="textAnnotation" data-annotation-id="3R"></section></div></div><div class="page"><section id="elsewhere" class="highlightAnnotation" data-annotation-id="4R"></section></div>';
+        document.body.append(container);
+        const rect = new DOMRect(20, 30, 50, 18);
+        const rects = Object.assign([rect], { item: (index: number): DOMRect | null => index === 0 ? rect : null });
+        for (const section of container.querySelectorAll('section')) section.getClientRects = () => rects;
+        try {
+            const span = container.querySelector('span')!;
+            const second = container.querySelector('#two')!;
+            second.remove();
+            expect(pdfNativeHighlightsAtPoint(span, 25, 35).map((element) => element.id)).toEqual(['one']);
+            container.querySelector('.annotationLayer')!.append(second);
+            expect(pdfNativeHighlightsAtPoint(span, 25, 35).map((element) => element.id)).toEqual(['one', 'two']);
+            expect(pdfNativeHighlightsAtPoint(span, 0, 0)).toEqual([]);
+            expect(pdfNativeHighlightsAtPoint(container.querySelector('#note')!, 25, 35)).toEqual([]);
+        } finally {
+            container.remove();
+        }
+    });
+
+    it.each([
+        ['click', 'pdfjs_internal_id_7R'],
+        ['contextmenu', 'pdfjs_internal_id_7R'],
+        ['click', 'unrelated'],
+        ['contextmenu', 'unrelated'],
+    ])('routes %s on text over a PDF annotation to shared actions with aria-owns %s', (type, owns) => {
+        const app = new MockApp();
+        const pdf = new MockTFile('sample.pdf', 'sample');
+        app.vault.getMarkdownFiles = () => [];
+        const container = document.createElement('div');
+        container.innerHTML = `<div class="page" data-page-number="1"><div class="textLayer"><span aria-owns="${owns}">text</span></div><div class="annotationLayer"><section id="pdfjs_internal_id_7R" class="highlightAnnotation" data-annotation-id="7R"></section></div></div>`;
+        const leaf = { view: { getViewType: () => 'pdf', file: pdf, containerEl: container } };
+        Reflect.set(app.workspace, 'getLeavesOfType', () => [leaf]);
+        document.body.append(container);
+        const highlight = container.querySelector<HTMLElement>('.highlightAnnotation')!;
+        const rect = new DOMRect(20, 30, 50, 18);
+        const rects = Object.assign([rect], { item: (index: number): DOMRect | null => index === 0 ? rect : null });
+        highlight.getClientRects = () => rects;
+        const actions = vi.fn((_leaf: WorkspaceLeaf, _target: PdfHighlightActionTarget, _event: MouseEvent) => true);
+        const dispose = installPdfBacklinkHighlights(app as never, { onHighlightActions: actions });
+        try {
+            const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: type === 'click' ? 0 : 2, clientX: 25, clientY: 35 });
+            container.querySelector('.textLayer span')!.dispatchEvent(event);
+            expect(actions).toHaveBeenCalledOnce();
+            expect(actions.mock.calls[0][1]).toMatchObject({ anchor: highlight, subpath: '#page=1&annotation=7R' });
+            expect(event.defaultPrevented).toBe(true);
+        } finally {
+            dispose();
+            container.remove();
+        }
+    });
+
     it('renders saved PDF backlink highlights at a legible opacity', () => {
         const app = new MockApp();
         const pdf = new MockTFile('sample.pdf', 'sample');

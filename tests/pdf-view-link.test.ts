@@ -3,6 +3,7 @@ import {
     buildPdfPageSubpath,
     buildPdfRectSubpath,
     buildPdfViewSubpath,
+    capturePdfAnnotationGeometry,
     capturePdfRectSubpath,
     capturePdfViewPosition,
     parsePdfSubpath,
@@ -51,6 +52,23 @@ describe('PDF page and view links', () => {
             ...viewport,
             convertToPdfPoint: () => [Number.NaN, 0],
         }, new DOMRect(150, 250, 100, 100))).toBeNull();
+    });
+
+    it('maps each selected line into separate rotated PDF quadrilaterals', () => {
+        const page = document.createElement('div');
+        page.dataset.pageNumber = '5';
+        page.getBoundingClientRect = () => new DOMRect(100, 200, 400, 600);
+        const viewport = {
+            width: 800, height: 1200, offset: 50,
+            convertToPdfPoint(x: number, y: number): [number, number] { return [y + this.offset, 820 - x]; },
+        };
+        expect(capturePdfAnnotationGeometry(page, viewport, [
+            new DOMRect(150, 250, 100, 20),
+            new DOMRect(150, 300, 75, 20),
+        ])).toEqual({
+            rect: [150, 520, 290, 720],
+            quads: [150, 720, 150, 520, 190, 720, 190, 520, 250, 720, 250, 570, 290, 720, 290, 570],
+        });
     });
 
     it('rounds captured rectangle coordinates to PDF++ copy precision', () => {

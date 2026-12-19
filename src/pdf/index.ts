@@ -35,7 +35,7 @@ export { readPdfOutlineLinks, readPdfOutlineLinkForElement } from './outline';
 export type { PdfOutlineLink } from './outline';
 export { installReadingPdfPreview } from './reading-preview';
 export type { ReadingPdfPreviewOptions } from './reading-preview';
-export { discoverPdfBacklinks, installPdfBacklinkHighlights } from './backlinks';
+export { discoverPdfBacklinks, installPdfBacklinkHighlights, pdfNativeHighlightsAtPoint } from './backlinks';
 export type { PdfBacklinkHighlightOptions, PdfBacklinkOccurrence, PdfBacklinks, PdfBacklinkStatus, PdfHighlightActionTarget } from './backlinks';
 
 import type { PdfTextSelection } from './pdf-plus-format';
@@ -211,18 +211,17 @@ export function scrollToPdfViewPosition(handle: PdfViewerHandle, position: PdfVi
     return true;
 }
 
-/** Build a PDF++ rectangle link from a client-space rectangle on one rendered page. */
-export function capturePdfRectSubpath(
+/** Map rendered selection fragments into PDF user-space quadrilaterals. */
+export function capturePdfAnnotationGeometry(
     pageElement: HTMLElement,
     viewport: Required<Pick<PdfViewportLike, 'width' | 'height' | 'convertToPdfPoint'>>,
-    clientRect: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>,
-): string | null {
+    clientRects: readonly Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>[],
+): { rect: [number, number, number, number]; quads: number[] } | null {
     const page = Number(pageElement.dataset.pageNumber);
-    const { width, height, convertToPdfPoint } = viewport;
+    const { width, height } = viewport;
     if (!Number.isInteger(page) || page < 1 ||
-        !Number.isFinite(width) || !width ||
-        !Number.isFinite(height) || !height ||
-        ![clientRect.left, clientRect.top, clientRect.right, clientRect.bottom].every(Number.isFinite)) return null;
+        !Number.isFinite(width) || width <= 0 ||
+        !Number.isFinite(height) || height <= 0) return null;
 
     const bounds = pageElement.getBoundingClientRect();
     const pageLeft = bounds.left + pageElement.clientLeft;
@@ -232,38 +231,47 @@ export function capturePdfRectSubpath(
     if (!(pageWidth > 0) || !(pageHeight > 0)) return null;
     const pageRight = pageLeft + pageWidth;
     const pageBottom = pageTop + pageHeight;
-    const left = Math.max(pageLeft, Math.min(clientRect.left, clientRect.right));
-    const top = Math.max(pageTop, Math.min(clientRect.top, clientRect.bottom));
-    const right = Math.min(pageRight, Math.max(clientRect.left, clientRect.right));
-    const bottom = Math.min(pageBottom, Math.max(clientRect.top, clientRect.bottom));
-    if (!(right > left) || !(bottom > top)) return null;
-
     const toViewportPoint = (x: number, y: number): [number, number] => [
         (x - pageLeft) * width / pageWidth,
         (y - pageTop) * height / pageHeight,
     ];
-    const corners = [
-        toViewportPoint(left, top),
-        toViewportPoint(right, top),
-        toViewportPoint(left, bottom),
-        toViewportPoint(right, bottom),
-    ];
-    let points: number[][];
+    const points: number[][] = [];
     try {
-        points = corners.map(([x, y]) => convertToPdfPoint.call(viewport, x, y));
+        for (const clientRect of clientRects) {
+            if (![clientRect.left, clientRect.top, clientRect.right, clientRect.bottom].every(Number.isFinite)) return null;
+            const left = Math.max(pageLeft, Math.min(clientRect.left, clientRect.right));
+            const top = Math.max(pageTop, Math.min(clientRect.top, clientRect.bottom));
+            const right = Math.min(pageRight, Math.max(clientRect.left, clientRect.right));
+            const bottom = Math.min(pageBottom, Math.max(clientRect.top, clientRect.bottom));
+            if (!(right > left) || !(bottom > top)) return null;
+            const corners = [
+                toViewportPoint(left, top), toViewportPoint(right, top),
+                toViewportPoint(left, bottom), toViewportPoint(right, bottom),
+            ];
+            points.push(...corners.map(([x, y]) => viewport.convertToPdfPoint(x, y)));
+        }
     } catch {
         return null;
     }
-    if (points.some((point) => point.length < 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1]))) return null;
+    if (!points.length || points.some((point) => point.length < 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1]))) return null;
     const xs = points.map(([x]) => x);
     const ys = points.map(([, y]) => y);
-    const rect: [number, number, number, number] = [
-        Math.round(Math.min(...xs)),
-        Math.round(Math.min(...ys)),
-        Math.round(Math.max(...xs)),
-        Math.round(Math.max(...ys)),
-    ];
-    return buildPdfRectSubpath(page, rect);
+    return {
+        rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+        quads: points.flatMap(([x, y]) => [x, y]),
+    };
+}
+
+/** Build a PDF++ rectangle link from a client-space rectangle on one rendered page. */
+export function capturePdfRectSubpath(
+    pageElement: HTMLElement,
+    viewport: Required<Pick<PdfViewportLike, 'width' | 'height' | 'convertToPdfPoint'>>,
+    clientRect: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>,
+): string | null {
+    const geometry = capturePdfAnnotationGeometry(pageElement, viewport, [clientRect]);
+    if (!geometry) return null;
+    const [left, bottom, right, top] = geometry.rect.map(Math.round);
+    return buildPdfRectSubpath(Number(pageElement.dataset.pageNumber), [left, bottom, right, top]);
 }
 
 function viewerElementFor(root: HTMLElement): HTMLElement | null {

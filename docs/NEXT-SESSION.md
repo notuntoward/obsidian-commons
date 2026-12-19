@@ -1,11 +1,16 @@
 # Start a commons-suite session
 
 For the keyboard peek initiative, use [`keyboard-peek/NEXT-SESSION.md`](keyboard-peek/NEXT-SESSION.md) as the stage-specific start prompt.
-For HTML++/PDF++ annotation integration, start at
-[`pdf-annotator/PLAN.md`](pdf-annotator/PLAN.md#stage-135--direct-pdf-annotation-feasibility-and-engine-choice)
-Stage 13.5. Read the latest [handoff](HANDOFF.md) for Stage 13.4 evidence and
-known regressions. Evaluate writers on disposable PDF copies only; Stage 13.6
-and writes to user PDFs require a separate decision.
+For HTML++/PDF++ annotation integration, read the
+[Stage 13.5 decision](pdf-annotator/PLAN.md#stage-135--direct-pdf-annotation-feasibility-and-engine-choice)
+and latest [handoff](HANDOFF.md). The user approved opt-in direct editing on
+desktop with a staged save and conflict check; Stage 13.6 implements it and
+now has an experimental desktop implementation, disposable binary undo/redo
+and staged recovery tests. Real-user verification, macOS/Linux, power-loss
+and comprehensive malformed-PDF safety gates remain open; mobile is out of
+scope. After Stage 13.6's gates, begin
+[Stage 13.7](pdf-annotator/PLAN.md#stage-137--remaining-parity-and-integration)
+with the deferred attached PDF note-link workflow and its HTML/PDF parity tests.
 
 Start in the original `obsidian-commons` checkout and read:
 

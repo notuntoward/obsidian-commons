@@ -1,6 +1,6 @@
 export type { LeafLocation, NavigationModel, Recency, TabEntry, TabGroup, WindowEntry } from './types';
 export { LeafRecency, NO_RECENCY } from './recency';
-export { registerOpenLinkReuse } from './link-reuse';
+export { registerHighlightLinkRouting, registerOpenLinkReuse, type HighlightLinkRoutingOptions } from './link-reuse';
 export { getSessionWindowIndex, getWindowIdentity, resetSessionWindowIndices, type WindowIdentitySource } from './window-identity';
 export {
     capturePaneArrangement, restorePaneArrangement, isPaneArrangement, paneArrangementKeys,

@@ -211,7 +211,7 @@ or settings migration has started.
 | Decision | Current proposal | Status / later gate |
 |---|---|---|
 | Core parity | Compatible link following, Markdown backlink highlights, selection-to-link/copy workflow, colors and rectangle links are required; investigate search separately. | Recorded; gates 13.1 scope. |
-| PDF storage and editing safety | Markdown-backed links/overlays first; assess writers in 13.5 and require separate approval before any writes in 13.6. | Recorded; direct writes remain gated. |
+| PDF storage and editing safety | Opt-in desktop direct editing with Cantoo (the PDF++ library): staged save, atomic rename and a conflict check; Save As on conflict. Markdown-backed links/overlays remain. | User approved 2026-12-18; mobile out of scope. Stage 13.6 is experimental; disposable PDFs only until its gates pass. |
 | PDF++ coexistence | Coexist per feature; do not auto-disable, uninstall or override PDF++. | Recorded; gates 13.1 ownership matrix. |
 | Steady Links alone | Preserve current behavior until equivalence is proven, then decide long-term ownership. | Recorded; gates settings/provider migration. |
 | Mobile | Preserve current mobile behavior; claim full parity only after platform tests. | Recorded; gates supported-platform matrix. |
@@ -419,43 +419,69 @@ that limitation forward; it is not a passing preview gate.
 
 ## Stage 13.5 — Direct PDF annotation feasibility and engine choice
 
-This stage is required to assess the requested direct-PDF annotation features;
-shipping writes remains gated by the user's recorded storage/safety decision.
+**Assessment concluded: go for opt-in direct editing on desktop.** The user
+approved the design on 2026-12-18 and excluded mobile. Tests stay on
+disposable PDFs until Stage 13.6 passes its gates.
 
-- [ ] Compare the existing PDF++/pdf-lib approach, MuPDF.js, PDFium/EmbedPDF
+- [x] Compare the existing PDF++/pdf-lib approach, MuPDF.js, PDFium/EmbedPDF
   and any suitable maintained TypeScript alternative against the required
   operations. Record exact versions, licenses/obligations, bundle and memory
   costs, offline packaging, worker feasibility, API coverage and platform
   limits; verify Obsidian distribution constraints rather than assuming WASM
   must be embedded in `main.js`.
-- [ ] On disposable copies, create/read/edit/delete annotations and validate
-  actual output in independent PDF readers and PDF++/Obsidian. Check existing
-  `annotation=` links and object identities across saves; a new `/NM` alone
-  is not proof that existing links survive. Exercise rotated/multiline quads,
-  appearance streams, external edits and unusual documents.
-- [ ] Determine whether incremental saves preserve the exact properties
-  required; test failure modes and no silent full-save fallback. Refuse signed,
-  encrypted, damaged or otherwise unsupported files unless a separate policy
-  is explicitly approved and verified. Incremental bytes alone do not prove
-  signature validity or safe undo.
-- [ ] Record a recommendation and unresolved limits. Require a user decision
-  before introducing PDF-file writes or choosing a substantially different
-  viewer/distribution model.
 
-**Exit:** reproducible comparison and explicit write/no-write decision, not a
-preselected engine or an assertion of complete interoperability.
+- [x] On disposable PDFs, exercise create/read/contents-edit/delete,
+  rotated/multiline quads, explicit and custom appearance streams, and classic
+  and compressed cross-references. Inspect persisted IDs and paint in
+  independent readers, and follow an existing PDF++/Obsidian link after Cantoo
+  saves. These are bounded tests, not universal interoperability.
+- [x] Test incremental versus full saves, unsupported-document signals,
+  external edits, interruption and recovery. Plain in-place overwrite can
+  truncate the PDF and lose external edits; a staged save with a conflict
+  check and atomic rename passed 13 Windows cases, leaving only a
+  milliseconds-wide window between the final check and the rename. Incremental
+  append can invalidate whole-file signature coverage, and appearance
+  regeneration can erase visible artwork.
+- [x] Record the recommendation and limits in
+  [WRITER-COMPARISON.md](WRITER-COMPARISON.md): edit in place with the
+  PDF++-compatible Cantoo fork behind the staged save; keep foreign
+  appearances untouched. PDFium's public low-level binding works
+  incrementally but is not needed for the tested new shapes.
 
-## Stage 13.6 — Direct PDF editing, conditional on approval
+**Exit:** Reproducible comparison and an approved direct-editing design.
+Obsidian integration of the staged save, production preflight, macOS/Linux,
+cloud-sync clients and power-loss durability are not verified; they are
+Stage 13.6 gates.
 
+## Stage 13.6 — Direct PDF editing on desktop
+
+Experimental and incomplete. Scope and save protocol are in
+[WRITER-COMPARISON.md](WRITER-COMPARISON.md#recommendation-and-gates);
+mobile is out of scope.
+
+- Current implementation covers note, highlight and square creation, content
+  edits and confirmed deletion, revision-bound writes and bounded in-memory
+  undo/redo. Synthetic PDF++ coexistence, native copy and PDF note undo/redo
+  passed. Poppler independently painted the generated shapes correctly. A
+  conservative cross-reference check rejects sampled damaged files and
+  unsupported hybrid xrefs, but cannot prove every damaged PDF is refused.
+  Manual recovery copies staged files without deleting live stages; unverified
+  stages can be incomplete. Save As and recovery require hard-link support.
+  PDF++ keeps its menu; selecting an annotation there enables separate
+  command-palette edit/delete actions. An intermittent PDF.js worker error
+  occurred during repeated history tests.
 - [ ] Implement the approved operations behind a narrow writer boundary;
-  preserve existing annotations and links, report unsupported files and
-  failures, and use conflict detection against external edits before writing.
-- [ ] Design binary-safe undo/recovery, backups and bounded memory separately
-  from HTML history. Never restore stale bytes over an external change. Test
-  interruption, save failure, external modification, reload and multiple views.
+  preserve existing annotations and links, refuse unsupported files visibly,
+  and save through the staged file, conflict check and rename, with Save As
+  after a conflict. Verify Obsidian notices the change, ignores the
+  temporary file and refreshes open PDF views, including PDF++'s.
+- [ ] Finish binary-safe undo and bounded memory separately from HTML
+  history. Never restore stale bytes over an external change. Test
+  interruption, save failure, locked files, external modification, reload and
+  multiple views in a disposable vault.
 - [ ] Verify written bytes, object references, appearance and reopened behavior
-  in the approved reader matrix. Test signed/encrypted refusal and the chosen
-  worker/offline packaging in supported runtimes.
+  in the reader matrix. Test signed/encrypted refusal without the research-only
+  MuPDF check, and run the save experiment on macOS before claiming it.
 
 **Exit:** approved direct-edit workflows pass interoperability and recovery
 gates; anything unsupported is visible and documented. If writes are declined,
@@ -463,6 +489,15 @@ record that decision and leave this stage unimplemented, not falsely complete.
 
 ## Stage 13.7 — Remaining parity and integration
 
+- [ ] Implement a link that opens an attached PDF annotation note, including
+  HTML's conditional "Copy note link" action. The user deferred this parity
+  work from Stage 13.6; a highlight link alone does not open the note.
+  Reuse the shared `HighlightActions.copyNote` menu path rather than adding a
+  PDF-only menu. Define and test a distinguishable note target that preserves
+  ordinary PDF annotation links and PDF++ compatibility; route it to the
+  attached note, not just the highlight. Cover notes present, absent, removed,
+  and edited, plus HTML/PDF menu parity and actual link navigation in the
+  disposable app with PDF++ enabled and disabled.
 - [ ] Complete the approved 13.0 parity matrix, including PDF-to-note workflows
   and viewer actions not already delivered. Track each deferred or excluded
   feature with its decision and evidence; do not declare full parity otherwise.

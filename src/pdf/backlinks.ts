@@ -117,6 +117,26 @@ export interface PdfHighlightActionTarget {
     backlinks: PdfBacklinkOccurrence[];
 }
 
+export function pdfNativeHighlightsAtPoint(target: Element, x: number, y: number): HTMLElement[] {
+    const page = target.closest('.page');
+    const win = target.ownerDocument.defaultView;
+    if (!page || !win) return [];
+    const direct = target.closest<HTMLElement>('section.highlightAnnotation[data-annotation-id]');
+    if (direct && page.contains(direct)) return [direct];
+    if (target.closest('.textLayer')) {
+        return Array.from(page.querySelectorAll<HTMLElement>('section.highlightAnnotation[data-annotation-id]'))
+            .filter((element) => Array.from(element.getClientRects()).some((rect) =>
+                x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom));
+    }
+    const ids = new Set(target.closest('[aria-owns]')?.getAttribute('aria-owns')?.split(/\s+/) ?? []);
+    return Array.from(ids, (id) => target.ownerDocument.getElementById(id)).filter((element): element is HTMLElement => {
+        if (!(element instanceof win.HTMLElement) || !page.contains(element) ||
+            !element.matches('section.highlightAnnotation[data-annotation-id]')) return false;
+        return Array.from(element.getClientRects()).some((rect) =>
+            x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom);
+    });
+}
+
 function removeLeafLayers(leaf: WorkspaceLeaf): void {
     const view = leaf.view as unknown as { containerEl?: HTMLElement };
     const root = view.containerEl;
@@ -206,7 +226,9 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
                 const element = event.target;
                 if (!(element instanceof container.ownerDocument.defaultView!.Element) ||
                     element.closest('button, a, .popupWrapper')) return;
-                const native = element.closest<HTMLElement>('section.highlightAnnotation[data-annotation-id]');
+                const natives = pdfNativeHighlightsAtPoint(element, event.clientX, event.clientY);
+                if (natives.length > 1) return;
+                const native = natives[0];
                 const id = native?.dataset.annotationId;
                 const page = Number(native?.closest<HTMLElement>('.page')?.dataset.pageNumber);
                 const matches = backlinksAtPoint(event);

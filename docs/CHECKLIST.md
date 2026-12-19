@@ -98,6 +98,33 @@ decisions, incomplete work and verification gates.
 
 ## Remaining library work
 
+- [x] Stage 13.5 assessment: five-engine comparison and approved opt-in
+  desktop direct editing with Cantoo (the PDF++ fork) behind a staged save,
+  conflict check and atomic rename. See
+  [`pdf-annotator/WRITER-COMPARISON.md`](pdf-annotator/WRITER-COMPARISON.md)
+  for scripts, reader results and the Windows save experiments.
+- [ ] Stage 13.6 direct editing on desktop: experimental writer and in-memory
+  PDF undo/redo exist, but the stage is not complete. Use disposable PDFs only.
+  Preflight checks classic and stream cross-references but cannot guarantee
+  refusal of every damaged file. Manual recovery copies staged candidates
+  without deleting them; Save As and recovery require hard-link support.
+  A focused Poppler pixel regression covers generated appearances, not general
+  reader interoperability. Disposable PDF++ coexistence and multiple-view
+  tests pass; a repeated history test still produced an intermittent PDF.js
+  worker error. Real-user verification, macOS/Linux and power-loss gates remain
+  open; mobile is out of scope.
+- [ ] Verify the latest HTML/PDF highlight parity in the user's apps: newly
+  created PDF highlights keep selected text separate from comments, use the
+  HTML palette, and share HTML++'s toolbar and menu. Markdown highlight links
+  use a default-on, reusable left group. Check PDF-XChange's flags and existing
+  highlights separately; foreign or externally changed appearances cannot be
+  recolored safely. Verify the zoom popup fix and HTML/PDF toolbar persistence
+  in the real app; the PDF++ native-toolbar regression now passes in the
+  isolated comparison. The user verified the text-layer hit-test fix on one
+  highlight that previously showed a native text popup. PDF attached-note
+  links are deferred to Stage 13.7 by user decision. Commons and HTML++ full
+  local checks passed; see the handoff for consumer results and remaining
+  real-app and cross-platform gates.
 - [ ] Resolve remaining Stage 13.3 evidence gaps: the desktop checkpoint and
   latest paint were accepted and the affected full gates passed. Disposable
   tests cover reopening, reload, zoom/rotation, overlap, simultaneous views and

@@ -261,6 +261,14 @@ export function installPdfSubpathNavigation(app: App): () => void {
                 void preparation.then(() => {
                     if (!disposed && leaf.view === view && preparedDestinations.get(leaf) === destination) handle(leaf, subpath);
                 }).catch((error: unknown) => {
+                    if (error && typeof error === 'object' && 'name' in error &&
+                        error.name === 'RenderingCancelledException') {
+                        if (!disposed && leaf.view === view && preparedDestinations.get(leaf) === destination &&
+                            leaf.view.containerEl.isConnected && leaf.view.containerEl.getClientRects().length > 0) {
+                            handle(leaf, subpath);
+                        }
+                        return;
+                    }
                     console.error('commons/pdf: rendering the destination page failed', error);
                 });
             } else handle(leaf, subpath);

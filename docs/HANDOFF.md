@@ -8,6 +8,215 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Stage 13.6 — stage-gate validation
+
+- Commons `npm run check` passed with 1,017 tests. After the later test-only
+  edits, HTML++ `npm run build` passed with 397 tests; its separate browser
+  suite passed 209 tests before those edits. The rebuilt artifact has the same
+  fingerprint as in the next entry.
+- All 11 other impacted consumer builds passed on `commons-adoption`. Their
+  root bundles were rebuilt; the changed routing literal was verified in
+  Steady Links, while the other bundles were checked for freshness and hashes.
+  Their separate browser suites were not run.
+- The disposable PDF editing, recovery, multi-view, PDF++ and parity run
+  passed 16 of 17 cases. The remaining multiline case expected selected text
+  in PDF comments, contrary to the new separate-field design; its corrected
+  test verifies the persisted selected text and empty comment. The complete
+  run then passed all 17 cases.
+- Commons' preflight tests exercise encrypted and synthetic signature-shaped
+  inputs without MuPDF. Four new HTML++ save-boundary cases separately mock
+  those refusal results and verify the original, staging directory and undo
+  history remain unchanged; the focused save suite passed all 46 tests.
+- A later undo run produced the previously observed unhandled PDF.js
+  `Worker was terminated` error. Eleven instrumented repetitions passed, so
+  its source remains unknown; instrumentation was removed. Do not treat
+  these repetitions as proof the intermittent error is fixed.
+- Windows has no installed WSL distribution, and Docker's Linux backend is
+  unavailable; no remote agent hosts are connected. macOS save testing, Linux,
+  cloud-sync and power-loss behavior remain unverified. Stage 13.6 remains
+  incomplete and experimental. The user authorized publishing commons with
+  these gates still open; the HTML++ checkout remains separate.
+- The in-place prototype now distinguishes Windows' open-handle behavior from
+  the expected macOS/Linux behavior. Its 13 Windows cases passed again; the
+  new platform branch still requires actual macOS and Linux runs.
+- Stage 13.7 now records the shared menu seam and the required note-link
+  navigation, compatibility and parity regressions.
+
+## Stage 13.6 — zoom popup follow-up
+
+- The user chose to defer direct links to attached PDF notes to Stage 13.7.
+  Existing PDF annotation notes and their editor are part of Stage 13.6;
+  copying a highlight link does not open its attached note.
+- The user verified zoom persistence on one highlight but saw the native
+  annotation popup on another. A content-free trace of the failing click
+  showed one geometric highlight, zero hit-test candidates and one aria-owns
+  reference; it did not identify what that reference pointed to. Commons now
+  checks highlight geometry for text-layer clicks, preserving overlap
+  ambiguity and native note interactions. The regression failed before the
+  fix; 17 targeted commons tests, typecheck, and targeted normal/community
+  lint passed. After reloading, the user confirmed the previously failing
+  highlight opens the shared toolbar; a read-only app observation also showed
+  its selected outline and no native popup.
+- The isolated comparison forces text-layer clicks and mismatched aria-owns on
+  adjacent synthetic highlights; PDF and HTML controls match with PDF++
+  enabled and disabled. All 34 parity and required preview app cases passed
+  with native throttling. Temporary tracing was removed.
+- Current HTML++ artifact: `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`,
+  SHA-256 `ca4f003797805bd156437f05a93098501d672312c465e828905dd4aec02785d2`.
+- With PDF++ enabled, its native zoom controls remain outside HTML++'s
+  integrated zoom container; their pointer-down dismissed the shared toolbar.
+  The dismissal guard now recognizes both layouts. The comparison failed before
+  the fix and passes with and without PDF++, including painted PDF outline
+  pixels after zoom; four main/pop-out unit cases also cover both layouts.
+- Popup suppression now removes only the selected highlight's popup, including
+  one recreated during layer rendering, instead of hiding other annotation
+  popups. Delayed hover checks pass on the synthetic test annotations, but the
+  user's reported text popup on other highlights remains unverified.
+- Previous focused validation: 13 unit tests, typecheck, targeted source and
+  community lint, and six isolated Obsidian parity/zoom tests passed. The
+  isolated app used native throttling and PDF++ 0.40.31 where enabled; it is
+  not a substitute for checking the user's visible app. Full gates remain
+  deferred until user verification.
+- Previous HTML++ artifact: `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`,
+  SHA-256 `c96d48b04ffb8ce92bc40040c77a6f99f4258b87aca93b4c6b2ccddb8e3c4592`.
+- The user reproduced the copy-only popup while zooming. Installed Obsidian
+  1.15.1 creates it on pointer-up before the shared toolbar handles the click;
+  it was hidden only until that toolbar closed. HTML++ now removes the matching
+  native highlight popup without removing other annotation popups. The user
+  confirmed the old popup disappeared, but the shared toolbar still closed.
+- The subsequent fix keeps the PDF toolbar selected through zoom and scroll,
+  repositions it and the shared outline when the annotation layer rerenders,
+  and preserves outside-click dismissal. Focused main-document and pop-out
+  stand-in regressions failed before their respective fixes and passed after;
+  14 targeted unit tests, typecheck and targeted normal/community lint passed.
+- Real-app zoom-time toolbar persistence remains unverified. Reload HTML++
+  and verify it before the full gate.
+
+## Stage 13.6 — selected-highlight outline
+
+- HTML and PDF use one selected-highlight region renderer. The disposable
+  app compared their controls, outline geometry, styles and painted pixels;
+  six parity and zoom cases passed twice, with and without PDF++. The focused
+  HTML browser regression and nine targeted unit tests passed, as did
+  typecheck and targeted normal/community lint.
+- The user confirmed new highlights look normal in PDF-XChange. Earlier
+  synthetic annotations and newly created highlights passed after rendering
+  settled, but those tests did not check the zoom transition.
+
+## Stage 13.6 — highlight parity follow-up
+
+- HTML and PDF highlights use the HTML action toolbar and menu, including
+  with PDF++; text-layer and annotation-layer hit testing share one resolver.
+  PDF recoloring is limited to intact HTML++-owned appearances. New highlights
+  store selected text separately from optional comments; existing highlights
+  are not rewritten.
+- Markdown HTML and PDF highlight links use a default-on, per-window left
+  tab group, reusing a tab for the same file. PDF++ retains unrelated link
+  handling and menus. A cancelled PDF.js render is retried when its target is
+  still active and ignored when superseded.
+- Focused checks passed: 97 commons tests, 90 HTML++ tests, both typechecks,
+  targeted normal/community lint, and Poppler pixel checks for all four
+  palette colors. Disposable Obsidian checks compare real toolbar/menu
+  controls with and without PDF++, painted yellow/pink pixels against the
+  SingleFile stylesheet, left-group reuse, notes, recoloring and undo/redo.
+  The PDF note test sets the owner active window because its hidden test app
+  does not have normal desktop focus. Full gates remain deferred until user
+  verification. After the last source change, the combined disposable parity,
+  editing, left-group, PDF++ coexistence and unified-preview run passed 24/24.
+- The PDF++ coexistence test passed three consecutive runs after directing
+  command-palette keys to its input; earlier intermittent selection and prompt
+  failures are not conclusively explained. An attached PDF highlight note
+  still lacks HTML's conditional "Copy note link": a highlight link alone
+  does not open its note.
+- The current HTML++ artifact is
+  `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`, SHA-256
+  `03afade23909739a3083dcc0cb3ca3d5a3e03654d2c9d06a0856214c6bad485a`.
+- The PDF-XChange flag cause remains unverified there; test newly created
+  highlights in that application. The prior intermittent PDF.js worker error
+  and wider reader, platform and power-loss limitations remain open.
+
+## Stage 13.6 — experimental writer, undo and recovery
+
+- HTML++ shares toolbar controls with its HTML history and keeps PDF
+  incremental undo/redo in memory, bounded to 16 MB across files and keyed by
+  file identity. The history follows a rename but not a replacement file, and
+  is lost on plugin unload. Square annotations use the chosen palette color.
+- A conservative preflight validates classic and compressed cross-references,
+  object streams and revision chains; sampled signed, encrypted, form and
+  damaged inputs are refused. Hybrid xrefs are unsupported, and the checks
+  cannot guarantee refusal of all malformed documents.
+- A command recovers a copy of a selected stage without deleting the original
+  or a live writer's stage. `.ready` stages were verified; `.tmp` stages can
+  be incomplete. Recovery and conflict Save As require hard-link support;
+  ordinary saves fall back to unverified stages if hard links are unavailable.
+  Foreign appearances remain untouched. The last hash check and rename are
+  not atomic against another writer.
+- With PDF++ enabled, right-clicking an annotation records it without replacing
+  PDF++'s native menu; command-palette actions edit or delete it. The
+  disposable coexistence test covers note edit/delete/undo, highlight editing,
+  and clearing the target when an empty page area is clicked.
+- Focused validation: 27 commons tests, typecheck, targeted normal/community
+  lint and Poppler pixel checks; 63 HTML++ tests, typecheck and targeted
+  normal/community lint; 32 disposable Obsidian tests covering previews,
+  recovery, PDF++ coexistence, multiple views and annotations. A blue square
+  regression failed before the palette fix and passed afterward.
+- In five additional history repetitions, one emitted PDF.js `Worker was
+  terminated` despite correct persisted bytes. Twenty later instrumented
+  repetitions and a same-session 20-cycle undo/redo probe passed without
+  capturing its origin; temporary diagnostics were removed. The intermittent
+  lifecycle issue is not resolved.
+- HTML++ artifact: `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`,
+  SHA-256 `7dc2efcb33a226c7a08a7a85163ea8b892be0370acb996c457dc674ed7fd592f`.
+  Full commons/consumer gates await user verification per `AGENTS.md`.
+  User verification, macOS/Linux, power-loss, sync-client and broad
+  interoperability testing remain open. Use disposable PDFs only.
+
+## 2026-12-18 — Stage 13.6 initial writer implementation
+
+- Added a shared `commons/pdf/direct-edit` Cantoo boundary for incremental
+  highlight, square and text-note creation, contents editing and deletion,
+  plus an initial, not production-proven preflight.
+- HTML++ exposes opt-in desktop direct editing, creates direct highlights,
+  rectangles and notes, deletes saved PDF annotations, stages each save,
+  hashes the source before rename, retries Windows locks and offers Save As
+  after an external conflict.
+- Validation: Commons `npm run check` passed with 983 tests; HTML++
+  `npm run build` passed with 321 unit tests; HTML++ `npm run test:browser`
+  passed 209 browser tests. The desktop writer artifact
+  `C:\Users\scott\repos\obsidian-html-plus-plus\main.js` contains the
+  `pdfDirectEditing` fingerprint.
+- The validation above preceded the undo changes. It does not establish
+  direct-edit safety or completion of the stage.
+
+## 2026-12-18 — Stage 13.5 feasibility decision
+
+- **Go for opt-in direct editing on desktop.** The user approved editing the
+  PDF in place, as PDF++ does, with Cantoo plus two guards: a staged
+  temporary file renamed over the original, and a hash check that refuses
+  to save over an external change (Save As instead). Mobile is out of
+  scope. Stage 13.6 is approved but not started; no plugin, vault, user PDF
+  or dependency manifest changed.
+- Cantoo generated new highlight and square
+  appearances without WASM; edits retained IDs and paint, and deleted marks
+  disappeared. Rotated two-line highlights preserved the text and gap.
+  Prior disposable PDF++ navigation retained the existing link. Arbitrary
+  appearance regeneration can erase artwork; leave foreign appearances
+  untouched.
+- The public low-level PDFium binding also passed incremental annotation
+  CRUD on xref tables and streams; the high-level save rewrites. The
+  comparison is runnable with PDF.js, MuPDF and Poppler. The sampled
+  unsupported-document refusals are not a production preflight.
+- The 13-case Windows in-place experiment showed a plain overwrite killed
+  mid-write truncates the PDF, while the staged save always leaves the old
+  or new file, refuses after external changes, and retries Windows `EPERM`
+  locks (rename fails while any process holds the PDF open). An external
+  write between the final check and the rename is still lost. The earlier
+  eight-case copy test backs the Save As path. Power-loss durability,
+  macOS and Obsidian integration are untested.
+- Both reproducible commands and the full tradeoffs are in
+  [WRITER-COMPARISON.md](pdf-annotator/WRITER-COMPARISON.md). Research changes
+  are local on `commons-adoption`; no application build or consumer sweep.
+
 ## 2026-12-18 — Share HTML++ highlight actions and link formats
 
 - Commons exposes a saved-highlight action target for native PDF annotations
