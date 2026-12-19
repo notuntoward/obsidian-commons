@@ -111,7 +111,7 @@ decisions, incomplete work and verification gates.
   A focused Poppler pixel regression covers generated appearances, not general
   reader interoperability. Disposable PDF++ coexistence and multiple-view
   tests pass; rapid history actions reproduced an intermittent PDF.js worker
-  error before teardown. Its cause and user impact are deferred to Stage 13.7; see
+  error before teardown; Stage 13.7 found and fixed its cause; see
   [`HANDOFF.md`](HANDOFF.md). An Alpine ext4 guest crash test covers the save
   code; a separate Ubuntu Obsidian smoke test covers note/highlight persistence
   and undo/redo.
@@ -120,10 +120,11 @@ decisions, incomplete work and verification gates.
   remains desktop-only.
 - [ ] Stage 13.7: verify PDF note cards and copied links in the user's Obsidian.
   Disposable tests cover the shared note appearance, note-specific and ordinary
-  links, read-only arrival, edits and cleared notes. The refreshed viewer passes
-  repeated undo/redo and hidden-tab tests with native throttling, but the
-  original worker load failure and real-user behavior are not established.
-  PDF++ View Sync coexistence and the full stage gates remain open.
+  links, read-only arrival, edits and cleared notes. The PDF.js worker error
+  during rapid undo/redo is fixed (refresh now waits for the new document) and
+  covered by the history spec. The PDF++ View Sync TypeError is an upstream
+  PDF++ null-check bug, documented in the handoff. Real-user verification, the
+  mixed-version Steady Links path and the full stage gates remain open.
   See [`pdf-annotator/PLAN.md`](pdf-annotator/PLAN.md#stage-137--remaining-parity-and-integration).
 - [ ] Stage 13.8 final platform and sync testing: verify desktop workflows on
   macOS, existing mobile behavior on real iOS/iPadOS and Android devices, and

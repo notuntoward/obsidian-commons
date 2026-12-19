@@ -23,9 +23,20 @@ Detailed history through 2026-11-15 remains in:
   Ordinary annotation links did not open a card, and a cleared note reported
   that it was gone without losing the highlight destination.
 - The copied-link matrix passed with PDF++ off and with PDF++ 0.40.31 on and
-  View Sync page following off. With the latter setting on, PDF++'s debounced
-  `pagechanging` callback threw reading `this.file.path` after the viewer
-  unloaded. The assertion was not suppressed. No real vault settings changed.
+  View Sync page following off. With it on (PDF++'s default), repeat runs failed
+  about 1 in 6 with `TypeError: Cannot read properties of null (reading 'path')`
+  at `plugin:pdf-plus:77:16898`. Cause, in PDF++: its debounced (0.3 s)
+  `pagechanging` View Sync callback reads `this.file.path` with no null check,
+  but Obsidian's `PdfViewerChild.loadFile` sets `file = null` for the whole
+  document load. Any in-place reload of the active PDF clears it; Obsidian's own
+  `onModify` reload left it null for ~160 ms in a probe, and in-test timestamps
+  placed the throw inside a save refresh about 170 ms after a link-follow page
+  change. Impact: one uncaught console error and one skipped View Sync page
+  message; saved bytes and views are unaffected. HTML++ cannot guard PDF++'s
+  timer, so the test keeps that setting off with this explanation; report
+  upstream (`this.file && ...` or cancel the debounce on unload). A
+  standalone HTML++-disabled repro did not emit View Sync events in the
+  disposable profile, so the trigger without HTML++ is inferred, not shown.
 - Before the refresh change, rapid undo/redo reproduced `Worker was terminated`
   and separately `Transport destroyed` before teardown. `openFile` returned
   before the worker loaded, and the next reload overlapped it. Exact disk bytes
@@ -36,12 +47,16 @@ Detailed history through 2026-11-15 remains in:
   for a hidden canvas. Viewer failures do not block a verified PDF write.
   With native timer throttling restored, the disposable history and multiview
   checks passed twice: six consecutive undo/redo pairs per history run matched
-  exact disk bytes and reopened the note without logged PDF.js errors.
+  exact disk bytes and reopened the note without logged PDF.js errors. The
+  history spec fails on any page error or console error, including
+  `Transport destroyed`; the pre-fix bundle failed it. Worker cause resolved:
+  `refreshPdfLeaves` returned before the new document rendered.
 - The verified HTML++ bundle is `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`
   (SHA-256 `1c7c2930b430e52d69a94e2189c6de2e9fbf377ff2bfec13699404d390d17d9f`).
   Test in Obsidian on a disposable PDF before running the full commons and
-  consumer gates. The mixed-version Steady Links-first navigation path, the
-  PDF++ View Sync failure, and manual verification remain open. See the
+  consumer gates. The mixed-version Steady Links-first navigation path and
+  manual verification remain open; the PDF++ View Sync error is an upstream
+  PDF++ bug documented above. See the
   [Stage 13.7 scope](pdf-annotator/PLAN.md#stage-137--remaining-parity-and-integration).
 
 ## Stage 13.8 — deferred Apple, mobile and cloud-sync testing

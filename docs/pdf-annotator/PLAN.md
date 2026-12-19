@@ -470,8 +470,8 @@ mobile is out of scope.
   stages can be incomplete. Save As and recovery require hard-link support.
   PDF++ keeps its menu; selecting an annotation there enables separate
   command-palette edit/delete actions. Rapid history actions reproduced an
-  intermittent PDF.js worker error before teardown; its cause and user impact
-  remain open and are deferred to Stage 13.7. See
+  intermittent PDF.js worker error before teardown; Stage 13.7 traced it to the
+  refresh returning before the new document loaded and fixed it. See
   [HANDOFF.md](../HANDOFF.md#stage-137--pdf-note-cards-links-and-viewer-refresh).
 - [ ] Implement the approved operations behind a narrow writer boundary;
   preserve existing annotations and links, refuse unsupported files visibly,
@@ -489,7 +489,7 @@ mobile is out of scope.
 
 **Exit:** approved direct-edit workflows pass the non-deferred interoperability
 and recovery gates; anything unsupported is visible and documented. The worker
-issue remains open in Stage 13.7; Apple, mobile and cloud-sync testing remain
+issue was fixed in Stage 13.7; Apple, mobile and cloud-sync testing remain
 open in Stage 13.8. If writes are declined, record that decision and leave this
 stage unimplemented, not falsely complete.
 
@@ -510,10 +510,11 @@ stage unimplemented, not falsely complete.
   and edited, plus HTML/PDF menu parity and actual link navigation in the
   disposable app with PDF++ enabled and disabled. The PDF++ run disables its
   page-following View Sync callback in the disposable profile; see below.
-- [ ] Investigate and resolve the intermittent PDF.js worker termination during
-  rapid undo/redo. Establish the cause and user impact, add a regression that
-  reproduces the failure, and verify saved bytes and reopened views after the
-  fix without suppressing errors. See
+- [x] Investigate and resolve the intermittent PDF.js worker termination during
+  rapid undo/redo. Cause: the refresh returned from `openFile` before the new
+  document loaded, so the next reload overlapped it. The refresh now waits for
+  the new document's current page; the disposable history spec fails on any
+  logged error and passes six rapid undo/redo pairs with exact bytes. See
   [HANDOFF.md](../HANDOFF.md#stage-137--pdf-note-cards-links-and-viewer-refresh).
 - [ ] Complete the approved 13.0 parity matrix, including PDF-to-note workflows
   and viewer actions not already delivered. Apple, mobile and cloud-sync testing
@@ -534,8 +535,8 @@ stage unimplemented, not falsely complete.
 | Link consumers, backlink highlights, colors, search and rectangles | Stages 13.1-13.4 supply the shared paths. Their existing compatibility limitations still apply. Do not infer other readers or mixed plugin versions pass from the HTML++ note-link test. |
 | PDF-to-Markdown output and viewer actions | Page, view, outline, rectangle, selection, annotation and attached-note links share the PDF output mode. Stage 13.4 covers native thumbnails, TOC reveal and page/view actions. The separate PDF++ PDF-to-Markdown preview was already excluded by decision; no new note creation or PDF rewrite is implied by link output. |
 | Native PDF annotations and notes | Desktop saves, inline note cards and ordinary vs. note link arrivals have disposable coverage. Attached-note destinations are `#page=<page>&annotation=<ref>&note=<ref>`; both references must match. Native PDF annotation links remain fallbacks for readers that do not open the card. |
-| Rapid history and multiple views | The old bundle reproduced the worker errors and the first wait stalled on a hidden tab. The updated bundle restores exact bytes and the rendered note in repeat tests with native throttling. Real-user impact and the original worker load failure are unverified. |
-| PDF++ and Steady Links coexistence | PDF++ 0.40.31 passes note arrival with View Sync page following off. With it on, its delayed callback can read a cleared file during unload. Older Steady Links builds that install shared navigation first do not carry the note-arrival dispatch; test updated artifacts in both load orders at the consumer gate. |
+| Rapid history and multiple views | The old bundle reproduced the worker errors; the refresh now waits for the new document's current page (not hidden canvases). Repeat runs restore exact bytes and the rendered note with native throttling and no logged errors. Real-user impact is unverified. |
+| PDF++ and Steady Links coexistence | PDF++ 0.40.31 passes note arrival with View Sync page following off. With it on (default), PDF++'s debounced callback reads `child.file.path` while any in-place reload has cleared it, logging one TypeError; this is an upstream PDF++ bug (see HANDOFF). Older Steady Links builds that install shared navigation first do not carry the note-arrival dispatch; test updated artifacts in both load orders at the consumer gate. |
 | Additional viewer enhancements | Page-label and outline editing, page composition, Vim, bibliography popovers, template-variable equivalence and external-app integration remain unapproved for implementation in this checkpoint. Existing behaviors must not be disabled to approximate parity. |
 | Platform and durable storage | Stage 13.8 owns Apple, mobile and cloud-sync checks. Physical power-loss evidence is still open. Windows evidence is from disposable Obsidian; keep direct edits experimental. |
 
