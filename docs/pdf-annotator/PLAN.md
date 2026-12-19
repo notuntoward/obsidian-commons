@@ -495,11 +495,10 @@ stage unimplemented, not falsely complete.
 
 ## Stage 13.7 — Remaining parity and integration
 
-- [ ] Investigate and resolve the intermittent PDF.js worker termination during
-  rapid undo/redo. Establish the cause and user impact, add a regression that
-  reproduces the failure, and verify saved bytes and reopened views after the
-  fix without suppressing errors. See
-  [HANDOFF.md](../HANDOFF.md#stage-137--pdf-worker-investigation).
+- [ ] Implement pdf notes based on the html notes implementation.  Reuse as much 
+    html note code as possible, refactoring as necessary.  Avoid duplication.
+    Regression tests must verify that pdf note appearance and behavior matches 
+    that of html notes.
 - [ ] Implement a link that opens an attached PDF annotation note, including
   HTML's conditional "Copy note link" action. The user deferred this parity
   work from Stage 13.6; a highlight link alone does not open the note.
@@ -509,6 +508,11 @@ stage unimplemented, not falsely complete.
   attached note, not just the highlight. Cover notes present, absent, removed,
   and edited, plus HTML/PDF menu parity and actual link navigation in the
   disposable app with PDF++ enabled and disabled.
+- [ ] Investigate and resolve the intermittent PDF.js worker termination during
+  rapid undo/redo. Establish the cause and user impact, add a regression that
+  reproduces the failure, and verify saved bytes and reopened views after the
+  fix without suppressing errors. See
+  [HANDOFF.md](../HANDOFF.md#stage-137--pdf-worker-investigation).
 - [ ] Complete the approved 13.0 parity matrix, including PDF-to-note workflows
   and viewer actions not already delivered. Apple, mobile and cloud-sync testing
   is deferred to Stage 13.8. Track each deferred or excluded feature with its

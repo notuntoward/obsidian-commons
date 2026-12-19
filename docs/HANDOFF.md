@@ -10,26 +10,27 @@ Detailed history through 2026-11-15 remains in:
 
 ## Stage 13.7 — PDF worker investigation
 
+- Implement html-style notes for pdfs. See PLAN.md for details.
+  
 - The user deferred this unresolved issue from Stage 13.6 to Stage 13.7.
-
-- Rapid toolbar undo/redo on a synthetic PDF reproduced the unhandled PDF.js
-  `Worker was terminated` error before test teardown, including with the
-  diagnostic instrumentation disabled. A correlated run showed a redo
-  starting a new `openFile` reload, followed by the preceding worker's
-  rejection and closure. `openFile` had already returned while worker loading
-  continued. The worker stack is `ensureNotTerminated` from `onFailure` in
-  Obsidian's PDF.js worker; the original load failure is not established.
-- Saved bytes matched the expected revisions and the final note reopened in
-  the tested synthetic reproduction. That does not establish safety for all
-  PDFs or actual user sessions. A separate rapid-history run produced
-  `Transport destroyed` and a PDF.js loading error; their relationship to
-  the worker rejection and any real-user view disruption are unverified.
-- A stock-Obsidian control reopened two alternating synthetic PDF revisions
-  180 times without these errors, but did not replicate the HTML++ save path.
-  A readiness-wait experiment passed six instrumented runs; an earlier run
-  timed out waiting for the rendered annotation, with no established cause.
-  Neither result proves ownership or a fix. Keep the error and view lifecycle
-  investigation open; do not suppress the errors or claim a solution.
+	- Rapid toolbar undo/redo on a synthetic PDF reproduced the unhandled PDF.js
+	  `Worker was terminated` error before test teardown, including with the
+	  diagnostic instrumentation disabled. A correlated run showed a redo
+	  starting a new `openFile` reload, followed by the preceding worker's
+	  rejection and closure. `openFile` had already returned while worker loading
+	  continued. The worker stack is `ensureNotTerminated` from `onFailure` in
+	  Obsidian's PDF.js worker; the original load failure is not established.
+	- Saved bytes matched the expected revisions and the final note reopened in
+	  the tested synthetic reproduction. That does not establish safety for all
+	  PDFs or actual user sessions. A separate rapid-history run produced
+	  `Transport destroyed` and a PDF.js loading error; their relationship to
+	  the worker rejection and any real-user view disruption are unverified.
+	- A stock-Obsidian control reopened two alternating synthetic PDF revisions
+	  180 times without these errors, but did not replicate the HTML++ save path.
+	  A readiness-wait experiment passed six instrumented runs; an earlier run
+	  timed out waiting for the rendered annotation, with no established cause.
+	  Neither result proves ownership or a fix. Keep the error and view lifecycle
+	  investigation open; do not suppress the errors or claim a solution.
 
 ## Stage 13.8 — deferred Apple, mobile and cloud-sync testing
 
