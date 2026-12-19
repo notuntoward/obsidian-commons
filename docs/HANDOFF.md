@@ -8,6 +8,34 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Stage 13.7 — PDF notes match HTML notes (margin pins, placement, parity spec)
+
+- Commons adds native PDF note create/read/update/delete with standard
+  `/Popup`, `/Rect` and `/Open` fields, so other readers show a sensible
+  note, plus `src/pdf/text-blocks.ts` for detecting the paragraphs a note can
+  anchor to. Notes anchor to a detected block, or to their highlight when linked.
+- HTML++ moves the HTML note chrome (pins, tooltips, menus, card header and
+  toolbar tint) into the shared `note-chrome.ts`. `PdfNotesController` reuses
+  it for collapsed margin pins, pin hover (anchor outline and tooltip), drag or
+  click placement on blocks and highlights, linked-highlight flash, autosave
+  and the shared pin and category menus. PDF.js's own note icons are hidden in
+  the viewer only.
+- Root causes of the flaky note-link flash: `setNotePinIcon` never recorded
+  `data-icon`, so every layout rebuilt the SVG and the MutationObserver looped.
+  The commons `setIcon` mock sets `data-icon`, which real Obsidian does not,
+  so it hid the bug; `tests/note-chrome.test.ts` mocks the real behavior.
+  Also, toggling a margin class resized `.pdf-viewer-container`, making
+  PDF.js re-fit and re-render mid-navigation. Every PDF leaf now reserves a
+  constant 40 px right gutter from first layout, even with no notes.
+- `tests/obsidian-app/note-parity.spec.ts` drives the same steps on an HTML
+  and a PDF note and requires equal observations: toolbar tint and title,
+  placement candidates and label, card color and header, pin placement, color,
+  tooltip and hover outline, pin menu (it caught a different category order,
+  now shared via `addHighlightCategories`), reopen text and linked-note flash.
+  Light theme only.
+- Deferred: the N key in PDF, "Add note to this paragraph" in the context menu,
+  image anchors, drafts and the recovery dialog. Real-app verification pending.
+
 ## Stage 13.7 — PDF note cards, links and viewer refresh
 
 - HTML++ uses shared HTML note styling for standalone PDF note creation and

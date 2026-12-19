@@ -1,5 +1,5 @@
 import {
-    EncryptedPDFError, PDFArray, PDFContentStream, PDFContext, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber,
+    EncryptedPDFError, PDFArray, PDFBool, PDFContentStream, PDFContext, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber,
     PDFObjectParser, PDFParser, PDFRawStream, PDFRef, PDFString, PDFXRefStreamParser, decodePDFRawStream,
     fill, rectangle, setFillingRgbColor, setGraphicsState, setLineWidth, setStrokingRgbColor, stroke,
 } from '@cantoo/pdf-lib';
@@ -32,9 +32,44 @@ export interface PdfSquareCreateOptions {
 
 export interface PdfTextNoteCreateOptions {
     page: number;
+    /** Where other annotators draw the note icon. */
     point: PdfAnnotationPoint;
     contents: string;
+    color?: [number, number, number];
+    /** Card bounds in page coordinates, stored as the standard /Popup rectangle. */
+    popupRect?: PdfAnnotationRect;
+    /** False when the note is collapsed to its margin pin. */
+    open?: boolean;
+    /** The block or image the note is attached to. */
+    anchor?: string;
+    title?: string;
 }
+
+export interface PdfNoteUpdate {
+    contents?: string;
+    color?: [number, number, number];
+    popupRect?: PdfAnnotationRect;
+    open?: boolean;
+    anchor?: string;
+    point?: PdfAnnotationPoint;
+}
+
+export interface PdfNoteRecord {
+    id: string;
+    page: number;
+    /** A text note, or a highlight whose comment is its linked note. */
+    kind: 'text' | 'highlight';
+    contents: string;
+    color?: [number, number, number];
+    rect: PdfAnnotationRect;
+    popupRect?: PdfAnnotationRect;
+    open?: boolean;
+    anchor?: string;
+    /** The standard Popup annotation, which viewers render separately and HTML++ hides. */
+    popupId?: string;
+}
+
+const NOTE_ICON_HALF_SIZE = 8;
 
 function text(value: string): PDFHexString {
     return PDFHexString.fromText(value);
@@ -604,23 +639,162 @@ export async function createPdfSquare(
     return { bytes: output, id: annotationRefId(ref) };
 }
 
+function noteIconRect([x, y]: PdfAnnotationPoint): PdfAnnotationRect {
+    if (![x, y].every(Number.isFinite)) throw new Error('The PDF note has an invalid position.');
+    return [x - NOTE_ICON_HALF_SIZE, y - NOTE_ICON_HALF_SIZE, x + NOTE_ICON_HALF_SIZE, y + NOTE_ICON_HALF_SIZE];
+}
+
+function assertRect(rect: PdfAnnotationRect): PdfAnnotationRect {
+    if (rect.length !== 4 || !rect.every(Number.isFinite) || rect[2] <= rect[0] || rect[3] <= rect[1]) {
+        throw new Error('The PDF note card has invalid bounds.');
+    }
+    return rect;
+}
+
+function setNotePopup(
+    pdf: PDFDocument, page: ReturnType<PDFDocument['getPage']>, ref: PDFRef, annotation: PDFDict,
+    popupRect: PdfAnnotationRect | undefined, open: boolean | undefined,
+): void {
+    const existing = annotation.get(PDFName.of('Popup'));
+    let popup = existing instanceof PDFRef ? pdf.context.lookupMaybe(existing, PDFDict) : undefined;
+    if (!popup) {
+        if (!popupRect) return;
+        popup = pdf.context.obj({ Type: PDFName.of('Annot'), Subtype: PDFName.of('Popup'), Parent: ref });
+        const popupRef = pdf.context.register(popup);
+        annotation.set(PDFName.of('Popup'), popupRef);
+        page.node.addAnnot(popupRef);
+    }
+    if (popupRect) popup.set(PDFName.of('Rect'), pdf.context.obj(assertRect(popupRect)));
+    if (open !== undefined) popup.set(PDFName.of('Open'), open ? PDFBool.True : PDFBool.False);
+}
+
+function removeNotePopup(pdf: PDFDocument, annotation: PDFDict): void {
+    const popupRef = annotation.get(PDFName.of('Popup'));
+    annotation.delete(PDFName.of('Popup'));
+    if (!(popupRef instanceof PDFRef)) return;
+    for (let index = 0; index < pdf.getPageCount(); index++) {
+        const annots = pdf.getPage(index).node.Annots();
+        if (annots?.asArray().some((ref) => ref === popupRef)) pdf.getPage(index).node.removeAnnot(popupRef);
+    }
+}
+
 export async function createPdfTextNote(
     bytes: Uint8Array,
     options: PdfTextNoteCreateOptions,
 ): Promise<{ bytes: Uint8Array; id: string }> {
     const pdf = await loadIncremental(bytes);
     const { page } = assertPage(pdf, options.page);
-    const [x, y] = options.point;
     const context = pdf.context;
-    const ref = context.register(context.obj({
+    const open = options.open ?? true;
+    const annotation = context.obj({
         Type: PDFName.of('Annot'),
         Subtype: PDFName.of('Text'),
-        Rect: context.obj([x - 8, y - 8, x + 8, y + 8]),
+        Name: PDFName.of('Comment'),
+        Rect: context.obj(noteIconRect(options.point)),
         Contents: text(options.contents),
-    }));
+        Open: open ? PDFBool.True : PDFBool.False,
+        ...(options.color ? { C: context.obj(options.color) } : {}),
+        ...(options.title ? { T: text(options.title) } : {}),
+        ...(options.anchor ? { HTMLPlusPlusNoteAnchor: text(options.anchor) } : {}),
+        HTMLPlusPlusNote: PDFName.of('v1'),
+    });
+    const ref = context.register(annotation);
     page.node.addAnnot(ref);
+    setNotePopup(pdf, page, ref, annotation, options.popupRect, open);
     const output = await pdf.save({ useObjectStreams: false, updateFieldAppearances: false });
     return { bytes: output, id: annotationRefId(ref) };
+}
+
+function readNumbers(dict: PDFDict, key: string, size: number): number[] | undefined {
+    const value = dict.lookupMaybe(PDFName.of(key), PDFArray);
+    if (!value || value.size() !== size) return undefined;
+    const result = value.asArray().map((entry) => entry instanceof PDFNumber ? entry.asNumber() : NaN);
+    return result.every(Number.isFinite) ? result : undefined;
+}
+
+function readBool(dict: PDFDict | undefined, key: string): boolean | undefined {
+    const value = dict?.get(PDFName.of(key));
+    return value instanceof PDFBool ? value.asBoolean() : undefined;
+}
+
+/** Lists Text notes and highlight comments that HTML++ can show and edit. */
+export async function readPdfNotes(bytes: Uint8Array): Promise<PdfNoteRecord[]> {
+    const pdf = await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: false, preserveXFA: true });
+    const notes: PdfNoteRecord[] = [];
+    for (let index = 0; index < pdf.getPageCount(); index++) {
+        for (const ref of pdf.getPage(index).node.Annots()?.asArray() ?? []) {
+            if (!(ref instanceof PDFRef)) continue;
+            const annotation = pdf.context.lookupMaybe(ref, PDFDict);
+            if (!annotation) continue;
+            const subtype = annotation.get(PDFName.of('Subtype'));
+            const owned = annotation.get(PDFName.of('HTMLPlusPlusAppearance')) === PDFName.of('v1');
+            if (annotation.has(PDFName.of('AP')) && !owned) continue;
+            const kind = subtype === PDFName.of('Text') ? 'text' : subtype === PDFName.of('Highlight') ? 'highlight' : null;
+            if (!kind) continue;
+            const contents = annotation.lookupMaybe(PDFName.of('Contents'), PDFString, PDFHexString)?.decodeText() ?? '';
+            if (kind === 'highlight' && !contents) continue;
+            const rect = readNumbers(annotation, 'Rect', 4);
+            if (!rect) continue;
+            const popupRef = annotation.get(PDFName.of('Popup'));
+            const popup = popupRef instanceof PDFRef ? pdf.context.lookupMaybe(popupRef, PDFDict) : undefined;
+            const color = readNumbers(annotation, 'C', 3);
+            const popupRect = popup ? readNumbers(popup, 'Rect', 4) : undefined;
+            const open = readBool(popup, 'Open') ?? readBool(annotation, 'Open');
+            const anchor = annotation.lookupMaybe(PDFName.of('HTMLPlusPlusNoteAnchor'), PDFString, PDFHexString)?.decodeText();
+            notes.push({
+                id: annotationRefId(ref), page: index + 1, kind, contents,
+                ...(color ? { color: color as [number, number, number] } : {}),
+                rect: rect as PdfAnnotationRect,
+                ...(popupRect ? { popupRect: popupRect as PdfAnnotationRect } : {}),
+                ...(open !== undefined ? { open } : {}),
+                ...(anchor ? { anchor } : {}),
+                ...(popup && popupRef instanceof PDFRef ? { popupId: annotationRefId(popupRef) } : {}),
+            });
+        }
+    }
+    return notes;
+}
+
+/** Updates a note's text, card, collapsed state, color or anchor in one incremental revision. */
+export async function updatePdfNote(bytes: Uint8Array, id: string, update: PdfNoteUpdate): Promise<Uint8Array> {
+    const pdf = await loadIncremental(bytes);
+    const found = findAnnotationRef(pdf, id);
+    if (!found) throw new Error(`PDF annotation ${id} no longer exists.`);
+    const { annotation, page, ref } = found;
+    const isText = annotation.get(PDFName.of('Subtype')) === PDFName.of('Text');
+    const isHighlight = annotation.get(PDFName.of('Subtype')) === PDFName.of('Highlight');
+    if (!isText && !isHighlight) throw new Error('Only text notes and highlight comments are PDF notes.');
+    if (update.color && !isText) throw new Error('Recolor a highlight with recolorPdfHighlight.');
+    if ((update.point || update.anchor !== undefined) && !isText) {
+        throw new Error('A highlight note stays attached to its highlight.');
+    }
+    if (update.contents !== undefined) {
+        if (update.contents) annotation.set(PDFName.of('Contents'), text(update.contents));
+        else annotation.delete(PDFName.of('Contents'));
+    }
+    if (update.color) annotation.set(PDFName.of('C'), pdf.context.obj(update.color));
+    if (update.point) annotation.set(PDFName.of('Rect'), pdf.context.obj(noteIconRect(update.point)));
+    if (update.anchor !== undefined) {
+        if (update.anchor) annotation.set(PDFName.of('HTMLPlusPlusNoteAnchor'), text(update.anchor));
+        else annotation.delete(PDFName.of('HTMLPlusPlusNoteAnchor'));
+    }
+    if (update.open !== undefined && isText) annotation.set(PDFName.of('Open'), update.open ? PDFBool.True : PDFBool.False);
+    setNotePopup(pdf, page, ref, annotation, update.popupRect, update.open);
+    return pdf.save({ useObjectStreams: false, updateFieldAppearances: false });
+}
+
+/** Deletes a text note, or removes a highlight's linked note while keeping the highlight. */
+export async function deletePdfNote(bytes: Uint8Array, id: string): Promise<Uint8Array> {
+    const pdf = await loadIncremental(bytes);
+    const found = findAnnotationRef(pdf, id);
+    if (!found) throw new Error(`PDF annotation ${id} no longer exists.`);
+    removeNotePopup(pdf, found.annotation);
+    if (found.annotation.get(PDFName.of('Subtype')) === PDFName.of('Highlight')) {
+        found.annotation.delete(PDFName.of('Contents'));
+    } else {
+        found.page.node.removeAnnot(found.ref);
+    }
+    return pdf.save({ useObjectStreams: false, updateFieldAppearances: false });
 }
 
 function findAnnotationRef(pdf: PDFDocument, id: string): { page: ReturnType<PDFDocument['getPage']>; ref: PDFRef; annotation: PDFDict } | null {
@@ -725,6 +899,7 @@ export async function deletePdfAnnotation(bytes: Uint8Array, id: string): Promis
     const pdf = await loadIncremental(bytes);
     const found = findAnnotationRef(pdf, id);
     if (!found) throw new Error(`PDF annotation ${id} no longer exists.`);
+    removeNotePopup(pdf, found.annotation);
     found.page.node.removeAnnot(found.ref);
     return pdf.save({ useObjectStreams: false, updateFieldAppearances: false });
 }

@@ -495,11 +495,13 @@ stage unimplemented, not falsely complete.
 
 ## Stage 13.7 — Remaining parity and integration
 
-- [ ] Verify the HTML-style PDF note cards in the user's app. Shared
-  presentation, inline standalone notes and attached notes, editor focus,
-  Escape and linked-highlight reveal have disposable coverage. Autosave,
-  movable cards and margin pins are still HTML-only; PDF writes use the
-  revision-guarded annotation save and explicit cancellation.
+- [ ] Verify the HTML-style PDF notes in the user's app. PDF now shares the
+  HTML note chrome: collapsed margin pins, pin hover outline and tooltip,
+  toolbar drag/click placement on detected blocks or highlights, linked
+  highlight flash, autosave and shared menus. Notes are written with standard
+  `/Popup`, `/Rect` and `/Open` fields for other readers. The disposable
+  `note-parity.spec.ts` requires equal HTML and PDF observations. Deferred:
+  PDF N key, paragraph context-menu note, image anchors, drafts and recovery.
 - [x] Implement a link that opens an attached PDF annotation note, including
   HTML's conditional "Copy note link" action. The user deferred this parity
   work from Stage 13.6; a highlight link alone does not open the note.

@@ -118,6 +118,10 @@ decisions, incomplete work and verification gates.
   Real-user verification and physical power-loss gates remain open. macOS,
   mobile and cloud-sync testing are deferred to Stage 13.8; direct PDF editing
   remains desktop-only.
+- [ ] Stage 13.7: verify PDF margin pins, placement, hover and menus match HTML
+  in the user's Obsidian. Disposable `note-parity.spec.ts` compares HTML and
+  PDF observations directly (light theme). Deferred: PDF N key, paragraph
+  context-menu note, image anchors, drafts and recovery dialog.
 - [ ] Stage 13.7: verify PDF note cards and copied links in the user's Obsidian.
   Disposable tests cover the shared note appearance, note-specific and ordinary
   links, read-only arrival, edits and cleared notes. The PDF.js worker error
