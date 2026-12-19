@@ -472,7 +472,7 @@ mobile is out of scope.
   command-palette edit/delete actions. Rapid history actions reproduced an
   intermittent PDF.js worker error before teardown; its cause and user impact
   remain open and are deferred to Stage 13.7. See
-  [HANDOFF.md](../HANDOFF.md#stage-137--pdf-worker-investigation).
+  [HANDOFF.md](../HANDOFF.md#stage-137--pdf-note-cards-links-and-viewer-refresh).
 - [ ] Implement the approved operations behind a narrow writer boundary;
   preserve existing annotations and links, refuse unsupported files visibly,
   and save through the staged file, conflict check and rename, with Save As
@@ -495,11 +495,12 @@ stage unimplemented, not falsely complete.
 
 ## Stage 13.7 — Remaining parity and integration
 
-- [ ] Implement pdf notes based on the html notes implementation.  Reuse as much 
-    html note code as possible, refactoring as necessary.  Avoid duplication.
-    Regression tests must verify that pdf note appearance and behavior matches 
-    that of html notes.
-- [ ] Implement a link that opens an attached PDF annotation note, including
+- [ ] Verify the HTML-style PDF note cards in the user's app. Shared
+  presentation, inline standalone notes and attached notes, editor focus,
+  Escape and linked-highlight reveal have disposable coverage. Autosave,
+  movable cards and margin pins are still HTML-only; PDF writes use the
+  revision-guarded annotation save and explicit cancellation.
+- [x] Implement a link that opens an attached PDF annotation note, including
   HTML's conditional "Copy note link" action. The user deferred this parity
   work from Stage 13.6; a highlight link alone does not open the note.
   Reuse the shared `HighlightActions.copyNote` menu path rather than adding a
@@ -507,12 +508,13 @@ stage unimplemented, not falsely complete.
   ordinary PDF annotation links and PDF++ compatibility; route it to the
   attached note, not just the highlight. Cover notes present, absent, removed,
   and edited, plus HTML/PDF menu parity and actual link navigation in the
-  disposable app with PDF++ enabled and disabled.
+  disposable app with PDF++ enabled and disabled. The PDF++ run disables its
+  page-following View Sync callback in the disposable profile; see below.
 - [ ] Investigate and resolve the intermittent PDF.js worker termination during
   rapid undo/redo. Establish the cause and user impact, add a regression that
   reproduces the failure, and verify saved bytes and reopened views after the
   fix without suppressing errors. See
-  [HANDOFF.md](../HANDOFF.md#stage-137--pdf-worker-investigation).
+  [HANDOFF.md](../HANDOFF.md#stage-137--pdf-note-cards-links-and-viewer-refresh).
 - [ ] Complete the approved 13.0 parity matrix, including PDF-to-note workflows
   and viewer actions not already delivered. Apple, mobile and cloud-sync testing
   is deferred to Stage 13.8. Track each deferred or excluded feature with its
@@ -520,9 +522,22 @@ stage unimplemented, not falsely complete.
 - [ ] Run affected unit, browser and disposable app regressions at the
   appropriate user-approved stage gate; validate the real visible behavior and
   artifacts, report manual checks and refresh documentation/settings guidance.
-- [ ] Decide whether the deferred multi-format Stage 14 still adds value after
-  HTML/PDF work. Keep external formats and upstream-watch automation separately
-  scoped; do not introduce a scheduled workflow without authorization.
+- [x] Keep [Stage 14](../keyboard-peek/PLAN.md#stage-14--multi-format-annotation-providers-and-upstream-sync-not-started)
+  deferred. The HTML/PDF work already covers local annotation and backlink
+  workflows; a new provider adds value only for an actual external format the
+  user chooses. Keep upstream-watch automation separately scoped and unstarted.
+
+### Desktop parity status
+
+| Surface | Evidence and remaining gate |
+| --- | --- |
+| Link consumers, backlink highlights, colors, search and rectangles | Stages 13.1-13.4 supply the shared paths. Their existing compatibility limitations still apply. Do not infer other readers or mixed plugin versions pass from the HTML++ note-link test. |
+| PDF-to-Markdown output and viewer actions | Page, view, outline, rectangle, selection, annotation and attached-note links share the PDF output mode. Stage 13.4 covers native thumbnails, TOC reveal and page/view actions. The separate PDF++ PDF-to-Markdown preview was already excluded by decision; no new note creation or PDF rewrite is implied by link output. |
+| Native PDF annotations and notes | Desktop saves, inline note cards and ordinary vs. note link arrivals have disposable coverage. Attached-note destinations are `#page=<page>&annotation=<ref>&note=<ref>`; both references must match. Native PDF annotation links remain fallbacks for readers that do not open the card. |
+| Rapid history and multiple views | The old bundle reproduced the worker errors and the first wait stalled on a hidden tab. The updated bundle restores exact bytes and the rendered note in repeat tests with native throttling. Real-user impact and the original worker load failure are unverified. |
+| PDF++ and Steady Links coexistence | PDF++ 0.40.31 passes note arrival with View Sync page following off. With it on, its delayed callback can read a cleared file during unload. Older Steady Links builds that install shared navigation first do not carry the note-arrival dispatch; test updated artifacts in both load orders at the consumer gate. |
+| Additional viewer enhancements | Page-label and outline editing, page composition, Vim, bibliography popovers, template-variable equivalence and external-app integration remain unapproved for implementation in this checkpoint. Existing behaviors must not be disabled to approximate parity. |
+| Platform and durable storage | Stage 13.8 owns Apple, mobile and cloud-sync checks. Physical power-loss evidence is still open. Windows evidence is from disposable Obsidian; keep direct edits experimental. |
 
 **Exit:** accepted scoped feature matrix, no unacknowledged preview or HTML
 regressions, documented compatibility limits and explicit remaining work.

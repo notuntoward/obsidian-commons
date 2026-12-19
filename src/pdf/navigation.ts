@@ -18,6 +18,8 @@ import {
 const PDF_PAGE_RENDER_FINISHED = 3;
 const PDF_PAGE_STABLE_CHECKS = 3;
 
+export const PDF_NOTE_OPEN_EVENT = 'commons-pdf-note-open';
+
 export function installPdfSubpathNavigation(app: App): () => void {
     const pending = new Map<WorkspaceLeaf, () => void>();
     const viewerHooks = new Map<WorkspaceLeaf, { view: unknown; dispose: () => void }>();
@@ -220,6 +222,12 @@ export function installPdfSubpathNavigation(app: App): () => void {
                     const target = findPdfPreviewTarget(handle, subpath);
                     if (target && (target.kind === 'selection' || target.kind === 'rect' || target.kind === 'annotation')) {
                         cancelFlash = flashPdfTarget(handle, subpath, cancel);
+                        if (parsed.note && target.section) {
+                            const Event = target.section.ownerDocument.defaultView?.Event;
+                            if (Event) target.section.dispatchEvent(new Event(PDF_NOTE_OPEN_EVENT, { bubbles: true }));
+                            if (!cancelFlash) cancel();
+                            return;
+                        }
                     }
                     if (cancelFlash) return;
                 }

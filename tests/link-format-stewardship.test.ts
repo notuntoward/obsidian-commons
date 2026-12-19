@@ -12,7 +12,7 @@ type FormatExample =
 
 const root = path.resolve(__dirname, '..');
 const requiredFormats = ['markdown', 'markdown-embed', 'wiki', 'wiki-embed', 'heading', 'block',
-    'html-highlight', 'html-quote', 'html-note', 'pdf-selection', 'pdf-rectangle', 'pdf-annotation',
+    'html-highlight', 'html-quote', 'html-note', 'pdf-selection', 'pdf-rectangle', 'pdf-annotation', 'pdf-note',
     'youtube-timestamp', 'zotero-uri'];
 
 function syntaxOffenders(file: string, text: string): string[] {

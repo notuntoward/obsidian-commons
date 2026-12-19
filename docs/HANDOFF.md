@@ -8,29 +8,41 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
-## Stage 13.7 — PDF worker investigation
+## Stage 13.7 — PDF note cards, links and viewer refresh
 
-- Implement html-style notes for pdfs. See PLAN.md for details.
-  
-- The user deferred this unresolved issue from Stage 13.6 to Stage 13.7.
-	- Rapid toolbar undo/redo on a synthetic PDF reproduced the unhandled PDF.js
-	  `Worker was terminated` error before test teardown, including with the
-	  diagnostic instrumentation disabled. A correlated run showed a redo
-	  starting a new `openFile` reload, followed by the preceding worker's
-	  rejection and closure. `openFile` had already returned while worker loading
-	  continued. The worker stack is `ensureNotTerminated` from `onFailure` in
-	  Obsidian's PDF.js worker; the original load failure is not established.
-	- Saved bytes matched the expected revisions and the final note reopened in
-	  the tested synthetic reproduction. That does not establish safety for all
-	  PDFs or actual user sessions. A separate rapid-history run produced
-	  `Transport destroyed` and a PDF.js loading error; their relationship to
-	  the worker rejection and any real-user view disruption are unverified.
-	- A stock-Obsidian control reopened two alternating synthetic PDF revisions
-	  180 times without these errors, but did not replicate the HTML++ save path.
-	  A readiness-wait experiment passed six instrumented runs; an earlier run
-	  timed out waiting for the rendered annotation, with no established cause.
-	  Neither result proves ownership or a fix. Keep the error and view lifecycle
-	  investigation open; do not suppress the errors or claim a solution.
+- HTML++ uses shared HTML note styling for standalone PDF note creation and
+  editing and for highlight-attached notes. The attached card focuses the
+  editor and can flash its highlight. Save and Escape use the revision-guarded
+  PDF write; Cancel makes no write. HTML autosave, movable cards and margin
+  pins are not implemented for PDF. Disposable Obsidian compared painted
+  category and background pixels at narrow/light and normal/dark widths.
+- **Copy note link** appears on highlights with note text and follows the PDF
+  link output preference. Commons preserves the ordinary annotation fragment
+  and adds `&note=<annotation-id>` for note arrival. Clicking copied links
+  opened the exact current note, including read-only with direct editing off.
+  Ordinary annotation links did not open a card, and a cleared note reported
+  that it was gone without losing the highlight destination.
+- The copied-link matrix passed with PDF++ off and with PDF++ 0.40.31 on and
+  View Sync page following off. With the latter setting on, PDF++'s debounced
+  `pagechanging` callback threw reading `this.file.path` after the viewer
+  unloaded. The assertion was not suppressed. No real vault settings changed.
+- Before the refresh change, rapid undo/redo reproduced `Worker was terminated`
+  and separately `Transport destroyed` before teardown. `openFile` returned
+  before the worker loaded, and the next reload overlapped it. Exact disk bytes
+  still matched; the original worker load failure and real-user impact were not
+  established. The first render-wait attempt also stalled on a hidden tab.
+- The serialized refresh now snapshots old PDF.js documents before publishing,
+  waits for a new document's current page in visible panes, and does not wait
+  for a hidden canvas. Viewer failures do not block a verified PDF write.
+  With native timer throttling restored, the disposable history and multiview
+  checks passed twice: six consecutive undo/redo pairs per history run matched
+  exact disk bytes and reopened the note without logged PDF.js errors.
+- The verified HTML++ bundle is `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`
+  (SHA-256 `1c7c2930b430e52d69a94e2189c6de2e9fbf377ff2bfec13699404d390d17d9f`).
+  Test in Obsidian on a disposable PDF before running the full commons and
+  consumer gates. The mixed-version Steady Links-first navigation path, the
+  PDF++ View Sync failure, and manual verification remain open. See the
+  [Stage 13.7 scope](pdf-annotator/PLAN.md#stage-137--remaining-parity-and-integration).
 
 ## Stage 13.8 — deferred Apple, mobile and cloud-sync testing
 

@@ -118,8 +118,12 @@ decisions, incomplete work and verification gates.
   Real-user verification and physical power-loss gates remain open. macOS,
   mobile and cloud-sync testing are deferred to Stage 13.8; direct PDF editing
   remains desktop-only.
-- [ ] Stage 13.7: resolve the intermittent PDF.js worker error during rapid
-  undo/redo, with a reproducing regression and saved/reopened-result checks.
+- [ ] Stage 13.7: verify PDF note cards and copied links in the user's Obsidian.
+  Disposable tests cover the shared note appearance, note-specific and ordinary
+  links, read-only arrival, edits and cleared notes. The refreshed viewer passes
+  repeated undo/redo and hidden-tab tests with native throttling, but the
+  original worker load failure and real-user behavior are not established.
+  PDF++ View Sync coexistence and the full stage gates remain open.
   See [`pdf-annotator/PLAN.md`](pdf-annotator/PLAN.md#stage-137--remaining-parity-and-integration).
 - [ ] Stage 13.8 final platform and sync testing: verify desktop workflows on
   macOS, existing mobile behavior on real iOS/iPadOS and Android devices, and
@@ -134,10 +138,10 @@ decisions, incomplete work and verification gates.
   recolored safely. Verify the zoom popup fix and HTML/PDF toolbar persistence
   in the real app; the PDF++ native-toolbar regression now passes in the
   isolated comparison. The user verified the text-layer hit-test fix on one
-  highlight that previously showed a native text popup. PDF attached-note
-  links are deferred to Stage 13.7 by user decision. Commons and HTML++ full
-  local checks passed; see the handoff for consumer results and remaining
-  real-app and cross-platform gates.
+  highlight that previously showed a native text popup. The Stage 13.7
+  attached-note link has disposable coverage; see above. Prior commons and
+  HTML++ full local checks passed; see the handoff for consumer results and
+  remaining real-app and cross-platform gates.
 - [ ] Resolve remaining Stage 13.3 evidence gaps: the desktop checkpoint and
   latest paint were accepted and the affected full gates passed. Disposable
   tests cover reopening, reload, zoom/rotation, overlap, simultaneous views and

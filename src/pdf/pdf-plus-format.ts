@@ -4,6 +4,7 @@ export interface PdfSubpath {
     page?: number;
     selection?: [number, number, number, number];
     annotation?: string;
+    note?: string;
     rect?: [number, number, number, number];
     offset?: { left: number; top: number; zoom?: number };
     search?: string;
@@ -43,6 +44,12 @@ export function buildPdfPageSubpath(page: number): string | null {
     return `#page=${page}`;
 }
 
+export function buildPdfNoteSubpath(page: number, annotation: string): string | null {
+    if (!Number.isInteger(page) || page < 1 || !/^\d+R(?:\d+)?$/.test(annotation)) return null;
+    const encoded = encodeURIComponent(annotation);
+    return `#page=${page}&annotation=${encoded}&note=${encoded}`;
+}
+
 export function buildPdfViewSubpath(position: Omit<PdfViewPosition, 'zoom'> & { zoom?: number }): string | null {
     const { page, left, top, zoom } = position;
     if (!Number.isInteger(page) || page < 1 ||
@@ -80,6 +87,8 @@ export function parsePdfSubpath(subpath: string): PdfSubpath {
     if (selection) result.selection = selection as [number, number, number, number];
     const annotation = params.get('annotation');
     if (annotation) result.annotation = annotation;
+    const note = params.get('note');
+    if (note && note === annotation) result.note = note;
     const rect = numericTuple(params.get('rect'), [4]);
     if (rect) result.rect = rect as [number, number, number, number];
     const offset = numericTuple(params.get('offset'), [2, 3]);

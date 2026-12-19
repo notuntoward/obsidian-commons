@@ -13,6 +13,7 @@
     {"kind":"path-rewrite","id":"pdf-rectangle-embed-width","original":"![[old.pdf#page=2&rect=1,2,3,4|240]]","replacementPath":"new.pdf","expected":"![[new.pdf#page=2&rect=1,2,3,4|240]]"},
     {"kind":"path-rewrite","id":"pdf-outline-position","original":"[[old.pdf#page=46&offset=54,744|heading]]","replacementPath":"new.pdf","expected":"[[new.pdf#page=46&offset=54,744|heading]]"},
     {"kind":"path-rewrite","id":"pdf-annotation","original":"[[old.pdf#page=3&annotation=12R|highlight]]","replacementPath":"new.pdf","expected":"[[new.pdf#page=3&annotation=12R|highlight]]"},
+    {"kind":"path-rewrite","id":"pdf-note","original":"[[old.pdf#page=3&annotation=12R&note=12R|note]]","replacementPath":"new.pdf","expected":"[[new.pdf#page=3&annotation=12R&note=12R|note]]"},
     {"kind":"path-rewrite","id":"pdf-search","original":"[[old.pdf#search=exact%20words&phrase=true&caseSensitive=true&highlightAll=false|search]]","replacementPath":"new.pdf","expected":"[[new.pdf#search=exact%20words&phrase=true&caseSensitive=true&highlightAll=false|search]]"},
     {"kind":"youtube","id":"youtube-timestamp","original":"[01:05](https://youtu.be/dQw4w9WgXcQ?t=1m5s)","url":"https://youtu.be/dQw4w9WgXcQ?t=1m5s","expected":{"videoId":"dQw4w9WgXcQ","seconds":65}},
     {"kind":"zotero-uri","id":"zotero-uri","original":"[Open item](zotero://select/library/items/ABCD1234)","url":"zotero://select/library/items/ABCD1234","expected":{"protocol":"zotero:","host":"select","pathname":"/library/items/ABCD1234"}}

@@ -18,6 +18,11 @@ Fragments, labels, titles, escaping and delimiters outside the path are retained
 verbatim. Unsupported or ambiguous input returns `undefined`; callers must leave
 it unchanged. This is not a resolver, URL rewriter, or validator of vault paths.
 
+`commons/pdf` builds attached-note destinations with `buildPdfNoteSubpath`.
+For example, `#page=2&annotation=40R1&note=40R1` keeps the ordinary PDF annotation
+destination. Navigation requests the note only when `note` matches `annotation`.
+Readers that do not implement notes can still follow the annotation link.
+
 `tests/link-format-stewardship.test.ts` requires the current catalog IDs, runs
 each example using its declared kind, and scans commons `src/**/*.ts`
 (except `src/testing`) for known shared parser function names and literal regex

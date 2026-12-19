@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     applyPdfRectEmbed,
+    buildPdfNoteSubpath,
     installPdfSubpathNavigation,
+    PDF_NOTE_OPEN_EVENT,
     PDF_PLUS_COMPAT_VERSION,
     parsePdfSubpath,
     preparePdfPreview,
@@ -78,6 +80,8 @@ describe('PDF++ format golden fixtures', () => {
         ['#page=3&selection=1,0,5,12&color=yellow', { page: 3, selection: [1, 0, 5, 12], color: 'yellow' }],
         ['#page=2&rect=100,200,300,400', { page: 2, rect: [100, 200, 300, 400] }],
         ['#page=1&annotation=42R', { page: 1, annotation: '42R' }],
+        ['#page=2&annotation=40R1&note=40R1', { page: 2, annotation: '40R1', note: '40R1' }],
+        ['#page=2&annotation=40R1&note=41R', { page: 2, annotation: '40R1' }],
         ['#page=2&rect=60,180,540,420&width=300', { page: 2, rect: [60, 180, 540, 420] }],
         ['#page=2&search=hello%20world%20%26%20PDF%2B%2B', { page: 2, search: 'hello world & PDF++' }],
         ['#search=Exact&phrase=true&caseSensitive=true&matchDiacritics=false&entireWord=true&highlightAll=false', {
@@ -101,6 +105,12 @@ describe('PDF++ format golden fixtures', () => {
     ])('rejects malformed tuple %s', (input, expected) => {
         expect(parsePdfSubpath(input)).toEqual(expected);
     });
+
+    it('builds a PDF++-compatible attached-note target', () => {
+        expect(buildPdfNoteSubpath(2, '40R1')).toBe('#page=2&annotation=40R1&note=40R1');
+        expect(buildPdfNoteSubpath(0, '40R1')).toBeNull();
+        expect(buildPdfNoteSubpath(2, 'bad&id')).toBeNull();
+    });
 });
 
 describe('parsePdfSubpath extensions', () => {
@@ -119,6 +129,61 @@ describe('parsePdfSubpath extensions', () => {
 });
 
 describe('PDF subpath navigation', () => {
+    it('dispatches an attached-note request on the exact annotation, but not for a normal link', async () => {
+        vi.useFakeTimers();
+        const container = document.createElement('div');
+        container.getBoundingClientRect = () => domRect(0, 0, 600, 800);
+        const page = document.createElement('div');
+        page.dataset.pageNumber = '2';
+        page.getBoundingClientRect = () => domRect(0, 0, 600, 800);
+        const annotation = document.createElement('section');
+        annotation.className = 'highlightAnnotation';
+        annotation.dataset.annotationId = '40R1';
+        annotation.getBoundingClientRect = () => domRect(20, 20, 60, 16);
+        page.append(annotation);
+        container.append(page);
+        document.body.append(container);
+        let opened = 0;
+        annotation.addEventListener(PDF_NOTE_OPEN_EVENT, () => opened++);
+        const pdfViewer = {
+            currentScale: 1,
+            currentPageNumber: 2,
+            pdfDocument: { numPages: 2 },
+            getPageView: () => ({ renderingState: 3, div: page }),
+        };
+        const child = { containerEl: container, pdfViewer: { pdfViewer }, applySubpath: vi.fn() };
+        const pdfView = { getViewType: () => 'pdf', file: { extension: 'pdf' }, containerEl: container, viewer: { child } };
+        class FakeLeaf {
+            constructor(readonly view: typeof pdfView) {}
+            setEphemeralState(state: unknown): unknown { return state; }
+        }
+        const leaf = new FakeLeaf(pdfView);
+        const app = {
+            workspace: {
+                activeLeaf: leaf,
+                openLinkText: vi.fn(),
+                iterateAllLeaves: (callback: (candidate: FakeLeaf) => void) => callback(leaf),
+                getLeavesOfType: () => [leaf],
+                on: () => ({}),
+                offref: vi.fn(),
+                onLayoutReady: (callback: () => void) => callback(),
+            },
+        };
+        const dispose = installPdfSubpathNavigation(app as never);
+        try {
+            leaf.setEphemeralState({ subpath: '#page=2&annotation=40R1' });
+            await vi.advanceTimersByTimeAsync(50);
+            expect(opened).toBe(0);
+            leaf.setEphemeralState({ subpath: '#page=2&annotation=40R1&note=40R1' });
+            await vi.advanceTimersByTimeAsync(500);
+            expect(opened).toBe(1);
+        } finally {
+            dispose();
+            container.remove();
+            vi.useRealTimers();
+        }
+    });
+
     it.each([undefined, 1, 1.5])('restores the linked offset at zoom %s', async (zoom) => {
         vi.useFakeTimers();
         const container = document.createElement('div');
@@ -519,6 +584,7 @@ describe('patchLeafSetEphemeralState', () => {
         dispose?.();
         leaf.setEphemeralState({ subpath: '#page=3' });
         expect(seen).toEqual(['#page=2&rect=1,2,3,4']);
+
     });
 
     it('notifies independent subscribers and disables each when disposed under another wrapper', () => {
