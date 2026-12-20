@@ -8,6 +8,23 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Stage 13.7 — Left-group links and note drafts on quit
+
+- HTML++ "Open linked PDF and HTML files to the left" (renamed from "Open
+  linked highlights to the left") now routes every PDF link and every HTML
+  link opened by HTML++, with or without a highlight subpath, through
+  `registerHighlightLinkRouting`. The old matcher accepted only highlight
+  subpaths, so plain file links ignored the setting.
+- HTML++ registers a workspace `quit` handler that adds Obsidian quit tasks
+  for every open HTML view and PDF notes controller. A debounced note
+  autosave pending at quit is saved instead of left as a startup draft.
+- The startup draft notice names the affected files and has a Recover
+  button. The user's reported notice came from a real unsaved draft on
+  `Runge25LaboratoryMiceEngrafted.pdf` (typed while that PDF was refused),
+  not from the HTML file they had just edited.
+- The first-attempt HTML note notice could not be reproduced by the user;
+  dropped.
+
 ## Stage 13.7 — PDF edits allowed for unsigned AcroForm PDFs
 
 - `preflightPdfDirectEdit` no longer refuses every `/AcroForm`. It refuses
@@ -15,10 +32,6 @@ Detailed history through 2026-11-15 remains in:
   (`damaged`). The user's `Runge25LaboratoryMiceEngrafted.pdf` has an empty
   form (`/Fields [ ]`) and now passes preflight.
 - HTML++ reports the remaining refusal as "XFA form".
-- Open live reports: "Open linked highlights to the left" has no effect in
-  the user's vault (disposable Reading and Live Preview tests pass; needs a
-  live click trace), and the first HTML note attempt shows an error notice
-  (exact text pending from the user).
 
 ## Stage 13.7 — PDF note shortcuts, menus, image anchors and drafts
 

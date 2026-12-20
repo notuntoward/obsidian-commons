@@ -123,8 +123,9 @@ decisions, incomplete work and verification gates.
   PDF observations directly (light theme), including the N key, the paragraph
   context-menu note, image anchors and menu, drafts and the recovery dialog.
 - [x] Stage 13.7: allow direct edits of unsigned, non-XFA AcroForm PDFs.
-- [ ] Stage 13.7: fix "Open linked highlights to the left" in the user's vault.
-- [ ] Stage 13.7: fix the first-attempt HTML note error notice.
+- [x] Stage 13.7: open every PDF and HTML link in the left group when the setting is on.
+- [x] Stage 13.7: save pending note edits on quit; name files in the draft notice.
+- [ ] Stage 13.7: first-attempt HTML note notice (not reproducible; dropped unless it recurs).
 - [x] Stage 13.7: add `findPdfImageBlocks` image anchors (`image:l,b,r,t`)
   for PDF notes.
 - [ ] Stage 13.7: verify PDF note cards and copied links in the user's Obsidian.
