@@ -122,6 +122,9 @@ decisions, incomplete work and verification gates.
   in the user's Obsidian. Disposable `note-parity.spec.ts` compares HTML and
   PDF observations directly (light theme), including the N key, the paragraph
   context-menu note, image anchors and menu, drafts and the recovery dialog.
+- [x] Stage 13.7: allow direct edits of unsigned, non-XFA AcroForm PDFs.
+- [ ] Stage 13.7: fix "Open linked highlights to the left" in the user's vault.
+- [ ] Stage 13.7: fix the first-attempt HTML note error notice.
 - [x] Stage 13.7: add `findPdfImageBlocks` image anchors (`image:l,b,r,t`)
   for PDF notes.
 - [ ] Stage 13.7: verify PDF note cards and copied links in the user's Obsidian.

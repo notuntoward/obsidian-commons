@@ -248,7 +248,8 @@ recovery implementation. Broader signatures, real write failures,
 interruption and race-safe recovery still require a separately designed writer.
 The disposable preflight combines MuPDF repair detection and Cantoo parsing.
 It refuses the sampled password and empty-password encryption, truncated xref,
-all AcroForm entries (including an empty form, signature field and XFA),
+AcroForm entries with XFA or signature `SigFlags` (an unsigned form without
+XFA has been allowed since 2026-12-19),
 catalog permissions and DSS dictionaries, and a detached timestamp object.
 It checks for signature-like indirect dictionaries and rejects full-rewrite
 outputs. This is not exhaustive signature or damage detection; the MuPDF
@@ -365,7 +366,9 @@ check, but cannot eliminate the race between that check and the rename.
 1. **Scope.** Desktop only, opt-in, assuming one writer at a time. Create
    supported shapes and notes; edit contents and delete annotations. Leave
    foreign annotations' appearances untouched; never regenerate them.
-   Refuse signed, encrypted, form (AcroForm/XFA) and damaged PDFs at first.
+   Refuse signed (`SigFlags`), encrypted, XFA and damaged PDFs. Since
+   2026-12-19 an unsigned AcroForm without XFA is edited; its fields and
+   widgets are left untouched.
    Incremental deletion is not redaction: old revisions still contain data.
 2. **Staged save.** Write the Cantoo incremental output to a hidden temporary
    file in the same folder with exclusive creation, flush it, reread it and

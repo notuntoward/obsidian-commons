@@ -518,7 +518,16 @@ export async function preflightPdfDirectEdit(bytes: Uint8Array): Promise<PdfDire
     } catch {
         return { ok: false, reason: 'damaged' };
     }
-    if (pdf.catalog.has(PDFName.of('AcroForm'))) return { ok: false, reason: 'forms' };
+    // Annotations are appended incrementally and never touch the form, so an unsigned AcroForm is safe;
+    // XFA forms can replace page rendering, and SigFlags declares signatures.
+    const form = pdf.catalog.lookup(PDFName.of('AcroForm'));
+    if (form instanceof PDFDict) {
+        if (form.has(PDFName.of('XFA'))) return { ok: false, reason: 'forms' };
+        const flags = form.lookup(PDFName.of('SigFlags'));
+        if (flags instanceof PDFNumber && (flags.asNumber() & 3) !== 0) return { ok: false, reason: 'signed' };
+    } else if (form) {
+        return { ok: false, reason: 'damaged' };
+    }
     if (pdf.catalog.has(PDFName.of('Perms')) || pdf.catalog.has(PDFName.of('DSS'))) {
         return { ok: false, reason: 'signed' };
     }

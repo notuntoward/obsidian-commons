@@ -12,7 +12,7 @@ import {
 } from '../src/pdf/direct-edit';
 import {
     decodePDFRawStream, PDFArray, PDFContext, PDFDict, PDFDocument, PDFHexString, PDFName, PDFObjectParser,
-    PDFNumber, PDFRawStream, PDFRef, PDFStreamWriter, PDFXRefStreamParser,
+    PDFNumber, PDFRawStream, PDFRef, PDFStreamWriter, PDFString, PDFXRefStreamParser,
 } from '@cantoo/pdf-lib';
 
 async function fixture(): Promise<Uint8Array> {
@@ -328,6 +328,31 @@ describe('PDF direct editing', () => {
         await expect(preflightPdfDirectEdit(new Uint8Array([37, 80, 68, 70]))).resolves.toEqual({ ok: false, reason: 'damaged' });
     });
 
+    it('edits PDFs with an unsigned AcroForm and leaves the form untouched', async () => {
+        const empty = await PDFDocument.load(await fixture());
+        empty.catalog.set(PDFName.of('AcroForm'), empty.context.obj({ Fields: [] }));
+        await expect(preflightPdfDirectEdit(await empty.save())).resolves.toEqual({ ok: true });
+
+        const filled = await PDFDocument.load(await fixture());
+        const widget = filled.context.register(filled.context.obj({
+            Type: PDFName.of('Annot'), Subtype: PDFName.of('Widget'), FT: PDFName.of('Tx'),
+            T: PDFString.of('name'), V: PDFString.of('kept'), Rect: [40, 40, 140, 60],
+        }));
+        filled.getPage(0).node.addAnnot(widget);
+        filled.catalog.set(PDFName.of('AcroForm'), filled.context.obj({ Fields: [widget] }));
+        const original = await filled.save({ useObjectStreams: false });
+        await expect(preflightPdfDirectEdit(original)).resolves.toEqual({ ok: true });
+
+        const note = await createPdfTextNote(original, { page: 1, point: [200, 160], contents: 'form note' });
+        expect(note.bytes.subarray(0, original.length)).toEqual(original);
+        const reopened = await PDFDocument.load(note.bytes, { updateMetadata: false });
+        const fields = reopened.catalog.lookup(PDFName.of('AcroForm'), PDFDict).lookup(PDFName.of('Fields'), PDFArray);
+        expect(fields.asArray()).toEqual([widget]);
+        const annots = reopened.getPage(0).node.Annots()!.asArray();
+        expect(annots).toContain(widget);
+        expect(annots.map((ref) => (ref as PDFRef).objectNumber)).toContain(Number(note.id.replace(/R.*$/, '')));
+    });
+
     it('accepts classic, xref-stream, and incremental cross-reference chains', async () => {
         const classic = await fixture();
         const compressedPdf = await PDFDocument.create();
@@ -492,10 +517,15 @@ describe('PDF direct editing', () => {
         restricted.catalog.set(PDFName.of('Perms'), restricted.context.obj({}));
         await expect(preflightPdfDirectEdit(await restricted.save())).resolves.toEqual({ ok: false, reason: 'signed' });
 
-        const form = await PDFDocument.create();
-        form.addPage();
-        form.catalog.set(PDFName.of('AcroForm'), form.context.obj({}));
-        await expect(preflightPdfDirectEdit(await form.save())).resolves.toEqual({ ok: false, reason: 'forms' });
+        const xfa = await PDFDocument.create();
+        xfa.addPage();
+        xfa.catalog.set(PDFName.of('AcroForm'), xfa.context.obj({ Fields: [], XFA: [] }));
+        await expect(preflightPdfDirectEdit(await xfa.save())).resolves.toEqual({ ok: false, reason: 'forms' });
+
+        const signedForm = await PDFDocument.create();
+        signedForm.addPage();
+        signedForm.catalog.set(PDFName.of('AcroForm'), signedForm.context.obj({ Fields: [], SigFlags: 3 }));
+        await expect(preflightPdfDirectEdit(await signedForm.save())).resolves.toEqual({ ok: false, reason: 'signed' });
 
         const encrypted = await PDFDocument.create();
         encrypted.addPage();

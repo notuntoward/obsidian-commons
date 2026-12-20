@@ -163,6 +163,12 @@ tell the user. Never leave the docs describing a workflow nobody follows.
 
 ## Decision log
 
+- 2026-12-19: Direct PDF editing now accepts an unsigned AcroForm without
+  XFA. Many ordinary PDFs carry an empty `/AcroForm` (`/Fields []`), and the
+  blanket refusal blocked the user's own library. XFA, `SigFlags` signatures,
+  a non-dictionary AcroForm, encryption and repair-needed files remain
+  refused. Note writes are incremental and never change fields or widgets.
+
 - 2026-12-19: Defer Apple, mobile and cloud-sync testing to the final HTML++/
   PDF++ integration Stage 13.8. Earlier checkpoints do not require those tests,
   but cannot claim unverified platform or sync parity. Mobile direct PDF

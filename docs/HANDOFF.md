@@ -8,6 +8,18 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Stage 13.7 — PDF edits allowed for unsigned AcroForm PDFs
+
+- `preflightPdfDirectEdit` no longer refuses every `/AcroForm`. It refuses
+  XFA (`forms`), `SigFlags & 3` (`signed`) and a non-dictionary AcroForm
+  (`damaged`). The user's `Runge25LaboratoryMiceEngrafted.pdf` has an empty
+  form (`/Fields [ ]`) and now passes preflight.
+- HTML++ reports the remaining refusal as "XFA form".
+- Open live reports: "Open linked highlights to the left" has no effect in
+  the user's vault (disposable Reading and Live Preview tests pass; needs a
+  live click trace), and the first HTML note attempt shows an error notice
+  (exact text pending from the user).
+
 ## Stage 13.7 — PDF note shortcuts, menus, image anchors and drafts
 
 - Commons `findPdfImageBlocks` reads a page's PDF.js operator list, tracks the
