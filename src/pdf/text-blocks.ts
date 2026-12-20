@@ -6,8 +6,10 @@ export interface PdfTextRun {
     height: number;
 }
 
-/** A paragraph-like block a note can be attached to, in PDF page coordinates. */
+/** A paragraph-like block or painted image a note can be attached to, in PDF page coordinates. */
 export interface PdfTextBlock {
+    /** Present only for image blocks, whose `text` is empty. */
+    kind?: 'image';
     index: number;
     /** [left, bottom, right, top] */
     rect: [number, number, number, number];
@@ -29,6 +31,79 @@ const PARAGRAPH_GAP = 0.8;
 const SIZE_RATIO = 1.25;
 const ANCHOR_TEXT_LENGTH = 48;
 const POINT_SNAP = 24;
+const MIN_IMAGE_SIZE = 12;
+
+/** The PDF.js `OPS` codes image detection reads. */
+export interface PdfImageOps {
+    save: number;
+    restore: number;
+    transform: number;
+    paintFormXObjectBegin: number;
+    paintFormXObjectEnd: number;
+    paintImageXObject: number;
+    paintInlineImageXObject: number;
+    paintImageMaskXObject: number;
+}
+
+/** PDF.js `OPS` values, unchanged across the PDF.js versions Obsidian ships. */
+export const PDFJS_IMAGE_OPS: PdfImageOps = {
+    save: 10, restore: 11, transform: 12, paintFormXObjectBegin: 74, paintFormXObjectEnd: 75,
+    paintImageMaskXObject: 83, paintImageXObject: 85, paintInlineImageXObject: 86,
+};
+
+/** The subset of a PDF.js `getOperatorList()` result image detection reads. */
+export interface PdfOperatorList {
+    fnArray: ArrayLike<number>;
+    argsArray: ArrayLike<unknown>;
+}
+
+type Matrix = [number, number, number, number, number, number];
+
+function multiply(a: Matrix, b: Matrix): Matrix {
+    return [
+        a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1],
+        a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3],
+        a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5],
+    ];
+}
+
+function matrixOf(value: unknown): Matrix | null {
+    return Array.isArray(value) && value.length >= 6 && value.slice(0, 6).every((n) => typeof n === 'number' && Number.isFinite(n))
+        ? value.slice(0, 6) as Matrix : null;
+}
+
+/** Finds painted images in a page's operator list: each covers the unit square under the current transform. */
+export function findPdfImageBlocks(list: PdfOperatorList, ops: PdfImageOps = PDFJS_IMAGE_OPS): PdfTextBlock[] {
+    let ctm: Matrix = [1, 0, 0, 1, 0, 0];
+    const stack: Matrix[] = [];
+    const rects: [number, number, number, number][] = [];
+    const paints = new Set([ops.paintImageXObject, ops.paintInlineImageXObject, ops.paintImageMaskXObject]);
+    for (let index = 0; index < list.fnArray.length; index++) {
+        const fn = list.fnArray[index];
+        const args = list.argsArray[index];
+        if (fn === ops.save) stack.push(ctm);
+        else if (fn === ops.restore || fn === ops.paintFormXObjectEnd) ctm = stack.pop() ?? ctm;
+        else if (fn === ops.transform) {
+            const matrix = matrixOf(args);
+            if (matrix) ctm = multiply(ctm, matrix);
+        } else if (fn === ops.paintFormXObjectBegin) {
+            stack.push(ctm);
+            const matrix = matrixOf(Array.isArray(args) ? args[0] : null);
+            if (matrix) ctm = multiply(ctm, matrix);
+        } else if (paints.has(fn)) {
+            const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => [
+                ctm[0] * x + ctm[2] * y + ctm[4], ctm[1] * x + ctm[3] * y + ctm[5],
+            ]);
+            const xs = corners.map((corner) => corner[0]);
+            const ys = corners.map((corner) => corner[1]);
+            const rect: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+            if (rect[2] - rect[0] >= MIN_IMAGE_SIZE && rect[3] - rect[1] >= MIN_IMAGE_SIZE) rects.push(rect);
+        }
+    }
+    return rects
+        .sort((a, b) => b[3] - a[3] || a[0] - b[0])
+        .map((rect, index) => ({ kind: 'image', index, rect, text: '', size: rect[3] - rect[1] }));
+}
 
 function normalized(value: string): string {
     return value.replace(/\s+/g, ' ').trim();
@@ -100,6 +175,7 @@ export function findPdfTextBlocks(runs: readonly PdfTextRun[]): PdfTextBlock[] {
 
 /** The anchor key stored with a note so it can find its block again after the page re-renders. */
 export function pdfTextBlockAnchor(block: PdfTextBlock): string {
+    if (block.kind === 'image') return `image:${block.rect.map((value) => Math.round(value)).join(',')}`;
     return `block:${block.text.slice(0, ANCHOR_TEXT_LENGTH)}`;
 }
 

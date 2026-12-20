@@ -500,8 +500,9 @@ stage unimplemented, not falsely complete.
   toolbar drag/click placement on detected blocks or highlights, linked
   highlight flash, autosave and shared menus. Notes are written with standard
   `/Popup`, `/Rect` and `/Open` fields for other readers. The disposable
-  `note-parity.spec.ts` requires equal HTML and PDF observations. Deferred:
-  PDF N key, paragraph context-menu note, image anchors, drafts and recovery.
+  `note-parity.spec.ts` requires equal HTML and PDF observations, including
+  the N key, the paragraph context-menu note, image anchors with Copy image,
+  local drafts and the recovery dialog.
 - [x] Implement a link that opens an attached PDF annotation note, including
   HTML's conditional "Copy note link" action. The user deferred this parity
   work from Stage 13.6; a highlight link alone does not open the note.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPdfTextBlock, findPdfTextBlocks, pdfTextBlockAnchor } from '../src/pdf/text-blocks';
+import { findPdfImageBlocks, findPdfTextBlock, findPdfTextBlocks, pdfTextBlockAnchor } from '../src/pdf/text-blocks';
 
 function item(str: string, x: number, y: number, width: number, size = 10) {
     return { str, transform: [size, 0, 0, size, x, y], width, height: size };
@@ -48,5 +48,43 @@ describe('PDF text blocks', () => {
         expect(findPdfTextBlock(blocks, 'block:Beta block')).toBe(blocks[1]);
         expect(findPdfTextBlock(blocks, 'block:Gone', [100, 665])).toBe(blocks[1]);
         expect(findPdfTextBlock(blocks, 'block:Gone')).toBeNull();
+    });
+});
+
+describe('PDF image blocks', () => {
+    const OPS = {
+        save: 10, restore: 11, transform: 12, paintFormXObjectBegin: 74, paintFormXObjectEnd: 75,
+        paintImageMaskXObject: 83, paintImageXObject: 85, paintInlineImageXObject: 86,
+    };
+
+    it('finds painted images through nested transforms and ignores tiny ones', () => {
+        const blocks = findPdfImageBlocks({
+            fnArray: [
+                OPS.save, OPS.transform, OPS.paintImageXObject, OPS.restore,
+                OPS.save, OPS.transform, OPS.save, OPS.transform, OPS.paintInlineImageXObject, OPS.restore, OPS.restore,
+                OPS.save, OPS.transform, OPS.paintImageXObject, OPS.restore,
+                OPS.paintFormXObjectBegin, OPS.save, OPS.transform, OPS.paintImageMaskXObject, OPS.restore, OPS.paintFormXObjectEnd,
+            ],
+            argsArray: [
+                null, [200, 0, 0, 100, 50, 500], ['img1'], null,
+                null, [1, 0, 0, 1, 300, 100], null, [80, 0, 0, 60, 0, 0], [{}], null, null,
+                null, [4, 0, 0, 4, 10, 10], ['icon'], null,
+                [[1, 0, 0, 1, 0, 400], [0, 0, 100, 100]], null, [50, 0, 0, 40, 20, 20], [{}], null, null,
+            ],
+        }, OPS);
+        expect(blocks.map((block) => block.rect)).toEqual([
+            [50, 500, 250, 600],
+            [20, 420, 70, 460],
+            [300, 100, 380, 160],
+        ]);
+        expect(blocks.every((block) => block.kind === 'image' && block.text === '')).toBe(true);
+        expect(blocks.map((block) => block.index)).toEqual([0, 1, 2]);
+    });
+
+    it('anchors an image note by rounded position and finds it again', () => {
+        const [image] = findPdfImageBlocks({ fnArray: [12, 85], argsArray: [[100.4, 0, 0, 80.2, 40.6, 300], ['img']] });
+        expect(pdfTextBlockAnchor(image)).toBe('image:41,300,141,380');
+        const text = findPdfTextBlocks([item('Caption below', 40, 280, 90)]);
+        expect(findPdfTextBlock([...text, image], 'image:41,300,141,380')).toBe(image);
     });
 });

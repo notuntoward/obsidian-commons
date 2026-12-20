@@ -8,6 +8,26 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Stage 13.7 — PDF note shortcuts, menus, image anchors and drafts
+
+- Commons `findPdfImageBlocks` reads a page's PDF.js operator list, tracks the
+  transform matrix and returns drawn images of 12 pt or more as
+  `kind: "image"` blocks. `pdfTextBlockAnchor` stores them as
+  `image:l,b,r,t`.
+- HTML++ PDF notes now match HTML for:
+  - N: starts placement, or adds a note to the paragraph containing the selection.
+  - "Add note to this paragraph" in the PDF selection context menu.
+  - Image right-click: Copy image (a canvas crop) and Add note.
+  - Image placement candidates.
+  - Local note drafts, the save-failure recovery dialog and the
+    `recover-note-drafts` command. HTML's draft token helper is shared.
+- The PDF card's textarea is inside a shadow root, so a document key listener
+  sees the card host as the target. The N handler checks
+  `composedPath()[0]`; otherwise typing "n" in a note started placement.
+- The second test in `note-parity.spec.ts` drives these entry points on HTML
+  and PDF and requires equal observations. Before the HTML++ fix it failed on
+  the PDF side. Real-app verification is pending.
+
 ## Stage 13.7 — PDF notes match HTML notes (margin pins, placement, parity spec)
 
 - Commons adds native PDF note create/read/update/delete with standard
@@ -33,8 +53,8 @@ Detailed history through 2026-11-15 remains in:
   tooltip and hover outline, pin menu (it caught a different category order,
   now shared via `addHighlightCategories`), reopen text and linked-note flash.
   Light theme only.
-- Deferred: the N key in PDF, "Add note to this paragraph" in the context menu,
-  image anchors, drafts and the recovery dialog. Real-app verification pending.
+- The N key, the paragraph context-menu note, image anchors and drafts were
+  completed in the entry above. Real-app verification pending.
 
 ## Stage 13.7 — PDF note cards, links and viewer refresh
 

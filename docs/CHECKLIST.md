@@ -120,8 +120,10 @@ decisions, incomplete work and verification gates.
   remains desktop-only.
 - [ ] Stage 13.7: verify PDF margin pins, placement, hover and menus match HTML
   in the user's Obsidian. Disposable `note-parity.spec.ts` compares HTML and
-  PDF observations directly (light theme). Deferred: PDF N key, paragraph
-  context-menu note, image anchors, drafts and recovery dialog.
+  PDF observations directly (light theme), including the N key, the paragraph
+  context-menu note, image anchors and menu, drafts and the recovery dialog.
+- [x] Stage 13.7: add `findPdfImageBlocks` image anchors (`image:l,b,r,t`)
+  for PDF notes.
 - [ ] Stage 13.7: verify PDF note cards and copied links in the user's Obsidian.
   Disposable tests cover the shared note appearance, note-specific and ordinary
   links, read-only arrival, edits and cleared notes. The PDF.js worker error
