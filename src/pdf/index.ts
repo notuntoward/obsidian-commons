@@ -36,7 +36,7 @@ export type { PdfOutlineLink } from './outline';
 export { installReadingPdfPreview } from './reading-preview';
 export type { ReadingPdfPreviewOptions } from './reading-preview';
 export { discoverPdfBacklinks, installPdfBacklinkHighlights, pdfNativeHighlightsAtPoint } from './backlinks';
-export { findPdfImageBlocks, findPdfTextBlock, PDFJS_IMAGE_OPS, findPdfTextBlocks, pdfTextBlockAnchor } from './text-blocks';
+export { findPdfFigureBlocks, findPdfImageBlocks, findPdfTextBlock, PDFJS_FIGURE_OPS, PDFJS_IMAGE_OPS, findPdfTextBlocks, pdfTextBlockAnchor } from './text-blocks';
 export type { PdfImageOps, PdfOperatorList, PdfTextBlock, PdfTextRun } from './text-blocks';
 export type { PdfBacklinkHighlightOptions, PdfBacklinkOccurrence, PdfBacklinks, PdfBacklinkStatus, PdfHighlightActionTarget } from './backlinks';
 

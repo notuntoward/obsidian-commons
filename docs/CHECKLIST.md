@@ -6,6 +6,13 @@ decisions, incomplete work and verification gates.
 
 ## Completed foundations
 
+- [x] PDF figure regions cluster painted images and vector graphics while skipping page backgrounds and annotations.
+- [x] HTML++ functional regressions check reopened HTML/PDF pin arrows without hover and click navigation, safe PDF image crops, and Copy image/Add note on a disposable copy of the supplied Runge PDF.
+- [x] HTML/PDF pins retain their object icon with an offscreen arrow badge; long-document groups enforce one-third direction caps, preserve current-view pins, allocate individual pins proportionally, and navigate from group choices.
+- [ ] Confirm persistent arrows in Main after reloading HTML++; diagnose the reported real image-copy stall using bounded copy timings. Full gates remain deferred, and the additional PDF note-color app case and community-review lint remain red (see handoff).
+- [x] PDF text blocks keep tight two-column gutters apart and bridge citation superscript gaps without
+  merging columns; unit-tested in `tests/pdf-text-blocks.test.ts`.
+
 - [x] Optional `commons/os` frame styles suppress dynamic iframe overlays during
   composited capture, resolve only the uniquely named frame in its owning window,
   require a decoded video frame when requested, and restore styles on failure.

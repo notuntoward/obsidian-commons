@@ -8,6 +8,35 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## Follow-up: persistent arrows and unresolved Windows clipboard stall
+
+- HTML++ now retains each pin's normal object icon with a separate arrow badge, in both formats. Long-document offscreen groups obey the user's hard one-third-per-direction cap (including group controls), preserve current-view pins, and allocate individual pins proportionally above/below, keeping the nearest anchors individual. Group selection navigates to the chosen anchor. Allocation/icon/browser and real-PDF regressions cover this; no commons runtime source changed.
+- Final focused HTML++ evidence: 73 unit + two README tests, 14 browser cases, four selected app cases and the supplied-PDF figure case pass. A CSS hidden-state override found during screenshot review was fixed and is guarded by actual rendered visibility counts. Native group controls are fully visible at 960px; narrow/dark standalone checks use 320px, not a claim about the native host at that width.
+- The user clarified arrows must always show for offscreen anchors, not only on hover. HTML++ removes both hover guards and now tests arrows before hover plus click navigation. Ten focused browser cases and both paragraph/highlight app cases pass; the pre-fix missing-arrow failure was verified. No additional commons runtime source changed.
+- The user confirms Copy image/Add note work, but a real PDF image copy still stalls Obsidian until recovery. The disposable test intercepts the clipboard and cannot establish native Windows latency. HTML++ now retains bounded, content-free copy stage/event-loop timings for one user reproduction; the freeze remains unresolved.
+- HTML++ artifact: `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`, SHA-256 `794daaef63dff5a92bc4dd13c8d138c87854154337d4f57a1cec25910e585448`. User reload/recheck and full acceptance gates remain pending. See the newest HTML++ handoff for diagnostic retrieval and cleanup.
+
+## Note-pin and image-action regression verification
+
+- HTML++ retains the pending figure/column changes and restores hover-only pin arrows. Its real-app regressions now reopen saved paragraph and highlight-linked notes and check the actual arrow SVG/pixels, click navigation and anchor flash in HTML and PDF.
+- Three HTML++ clipboard regressions fail with the old wrong-canvas, unbounded-bitmap and unrendered-geometry behavior. Copy image and Add note pass on a disposable copy of the supplied Runge PDF, including decoded image pixels and the saved image anchor.
+- This session ran only focused commons checks: 18 text-block/guardrail tests, changed-source lint and typecheck passed. HTML++ passed 63 focused unit tests, 10 HTML hover browser cases, 10 note-parity app cases and 26 preview app cases. An additional note-color app test intermittently reports PDF.js `injectLinkAnnotations` before its menu opens; community-review lint also remains red on documented source findings.
+- User acceptance and full commons/consumer gates remain pending. Main was inspected read-only and still had an older loaded plugin; no reload or vault writes were performed. HTML++'s verified `C:\Users\scott\repos\obsidian-html-plus-plus\main.js` has SHA-256 `ecaa2a986cacbb6f53d40195bec62bf3e45b62b1bca814f5b787b05a50c2a02e`.
+
+## PDF figure blocks for vector graphics
+
+- `findPdfFigureBlocks` merges nearby `constructPath` vector graphics with painted images into image blocks (25pt clustering gap, 30x24 minimum), skipping full-page backgrounds and annotation paths. HTML++ PDF page blocks use it so vector/mixed figures get Copy image/Add note targets.
+- Covered by `tests/pdf-text-blocks.test.ts`; commons check passes 81 files / 1038 tests.
+
+## PDF text-block geometry for columns and citation superscripts
+
+- `findPdfTextBlocks` uses a 0.9em line-join gap so tight two-column gutters do not merge, and re-joins
+  superscript-split line fragments only when a vertically overlapping run sits inside the gap (consuming
+  that bridge run into the paragraph). Multi-column pages of the supplied Runge PDF now produce per-column
+  blocks instead of page-wide blocks.
+- `tests/pdf-text-blocks.test.ts` covers a tight two-column gutter and a superscript citation gap; commons
+  check passes (81 files, 1037 tests).
+
 ## Stage 13.7 — Left-group links and note drafts on quit
 
 - HTML++ "Open linked PDF and HTML files to the left" (renamed from "Open

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPdfImageBlocks, findPdfTextBlock, findPdfTextBlocks, pdfTextBlockAnchor } from '../src/pdf/text-blocks';
+import { findPdfFigureBlocks, findPdfImageBlocks, findPdfTextBlock, findPdfTextBlocks, pdfTextBlockAnchor } from '../src/pdf/text-blocks';
 
 function item(str: string, x: number, y: number, width: number, size = 10) {
     return { str, transform: [size, 0, 0, size, x, y], width, height: size };
@@ -31,6 +31,35 @@ describe('PDF text blocks', () => {
         expect(blocks.map((block) => block.text)).toEqual(['Left column left two', 'Right column right two']);
     });
 
+    it('keeps two tight columns apart instead of merging them into one page-wide block', () => {
+        const blocks = findPdfTextBlocks([
+            item('Left column first line', 40, 700, 252, 9),
+            item('Right column first line', 306, 700, 252, 9),
+            item('Left column second line', 40, 688, 252, 9),
+            item('Right column second line', 306, 688, 252, 9),
+        ]);
+        expect(blocks.map((block) => block.text)).toEqual([
+            'Left column first line Left column second line',
+            'Right column first line Right column second line',
+        ]);
+        expect(blocks[0].rect).toEqual([40, 688, 292, 709]);
+        expect(blocks[1].rect).toEqual([306, 688, 558, 709]);
+    });
+
+    it('bridges a superscript citation gap in a line without merging across a column gutter', () => {
+        const blocks = findPdfTextBlocks([
+            item('data across institutions', 40, 700, 156, 8.2),
+            item('15,21', 196.4, 703.5, 17, 4.9),
+            item('. This poses a gap-', 221.6, 700, 73, 8.2),
+            item('Right column words', 306, 700, 100, 8.2),
+        ]);
+        expect(blocks.map((block) => block.text)).toEqual([
+            'data across institutions 15,21. This poses a gap-',
+            'Right column words',
+        ]);
+        expect(blocks[0].rect).toEqual([40, 700, 294.6, 708.4]);
+    });
+
     it('starts a new block when the font size changes', () => {
         const blocks = findPdfTextBlocks([
             item('Heading', 50, 720, 80, 18),
@@ -56,6 +85,30 @@ describe('PDF image blocks', () => {
         save: 10, restore: 11, transform: 12, paintFormXObjectBegin: 74, paintFormXObjectEnd: 75,
         paintImageMaskXObject: 83, paintImageXObject: 85, paintInlineImageXObject: 86,
     };
+
+    it('clusters vector paths into figure regions and skips page backgrounds and annotation paths', () => {
+        const path = (rect: number[]) => [22, [], new Float32Array(rect)];
+        const blocks = findPdfFigureBlocks({
+            fnArray: [91, 91, 91, 80, 91, 81, 10, 12, 85, 11],
+            argsArray: [
+                path([0, 0, 600, 800]),
+                path([80, 300, 180, 400]),
+                path([130, 300, 190, 360]),
+                ['annot'],
+                path([10, 10, 200, 220]),
+                ['end'],
+                [0, 0, 0],
+                [50, 0, 0, 40, 400, 500],
+                ['img'],
+                [0, 0, 0],
+            ],
+        }, 600, 800);
+        expect(blocks.map((block) => block.rect)).toEqual([
+            [400, 500, 450, 540],
+            [80, 300, 190, 400],
+        ]);
+        expect(blocks.every((block) => block.kind === 'image' && block.text === '')).toBe(true);
+    });
 
     it('finds painted images through nested transforms and ignores tiny ones', () => {
         const blocks = findPdfImageBlocks({
