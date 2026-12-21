@@ -8,6 +8,15 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-12-21 - Published checkpoint; resume the cold PDF image-copy investigation
+
+- The user paused this incomplete stage and requested commit/push of all related work, followed by a new-session handoff. Both original checkouts remain on `commons-adoption`. Published source checkpoints: commons `a635bd91bca3a453e6fe4fa8d527134a50f766d7`, HTML++ `477198b18531e2322d748902ab284a33fb6e55dc`. Previously unpushed PDF/note commits were also inspected and pushed; neither default branch was changed and no release/tag was made.
+- **Pins are accepted:** the user explicitly said the pin behavior all works. Persistent arrows, retained object icons, click navigation/flash, proportional grouping and hard one-third direction caps are done. Do not reopen that work to investigate copying.
+- **Still unresolved:** the first copy of a figure from the supplied Runge PDF can freeze input for about 30 seconds after Obsidian starts; subsequent copies work. Existing disposable tests intercept the OS clipboard and do not establish native clipboard responsiveness. Two retained real copies completed in 77/78 ms; a later genuine restart/copy did not freeze. Neither observation establishes a fix.
+- The only subsequent runtime change extended HTML++'s temporary renderer watch from five to 60 seconds, with a `watch.end` stage. Latest verified artifact: `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`, SHA-256 `642bfeaa5f84f7cd45134400e03b7ba04fa869244d47a28fef1c91098f1a4ab6`. Ten PDF-note unit tests, typecheck, changed-file lint, bundling and fingerprints passed after that edit. Reuse earlier unchanged pin/browser/app evidence below; full build/check/consumer gates are not claimed green.
+- Continue from the newest [HTML++ handoff](https://github.com/notuntoward/obsidian-html-plus-plus/blob/commons-adoption/docs/HANDOFF.md), which records the cold/warm timing distinction, interrupted last reproduction, bounded read-only probe, machine-local native-watch evidence and remaining gates. Read existing diagnostics before any restart/reload. The temporary root watchdog source was removed; its source/binary/logs remain outside Git in session storage.
+- This entry supersedes older pending pin-acceptance and artifact statuses below. The intermittent PDF.js note-color error and community-review lint findings are still open. No speculative clipboard replacement, Main automation, vault relinking or dependency changes were made during the cold-copy investigation.
+
 ## Follow-up: persistent arrows and unresolved Windows clipboard stall
 
 - HTML++ now retains each pin's normal object icon with a separate arrow badge, in both formats. Long-document offscreen groups obey the user's hard one-third-per-direction cap (including group controls), preserve current-view pins, and allocate individual pins proportionally above/below, keeping the nearest anchors individual. Group selection navigates to the chosen anchor. Allocation/icon/browser and real-PDF regressions cover this; no commons runtime source changed.
