@@ -89,13 +89,13 @@ function matrixOf(value: unknown): Matrix | null {
         ? value.slice(0, 6) as Matrix : null;
 }
 
-/** Finds painted images in a page's operator list: each covers the unit square under the current transform. */
-export function findPdfImageBlocks(list: PdfOperatorList, ops: PdfImageOps = PDFJS_IMAGE_OPS): PdfTextBlock[] {
+function* collectPdfImageBlocks(list: PdfOperatorList, ops: PdfImageOps): Generator<void, PdfTextBlock[]> {
     let ctm: Matrix = [1, 0, 0, 1, 0, 0];
     const stack: Matrix[] = [];
     const rects: [number, number, number, number][] = [];
     const paints = new Set([ops.paintImageXObject, ops.paintInlineImageXObject, ops.paintImageMaskXObject]);
     for (let index = 0; index < list.fnArray.length; index++) {
+        if (index > 0 && index % 4096 === 0) yield;
         const fn = list.fnArray[index];
         const args = list.argsArray[index];
         if (fn === ops.save) stack.push(ctm);
@@ -114,12 +114,23 @@ export function findPdfImageBlocks(list: PdfOperatorList, ops: PdfImageOps = PDF
             const xs = corners.map((corner) => corner[0]);
             const ys = corners.map((corner) => corner[1]);
             const rect: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-            if (rect[2] - rect[0] >= MIN_IMAGE_SIZE && rect[3] - rect[1] >= MIN_IMAGE_SIZE) rects.push(rect);
+            if (rect.every(Number.isFinite) && rect[2] - rect[0] >= MIN_IMAGE_SIZE && rect[3] - rect[1] >= MIN_IMAGE_SIZE) rects.push(rect);
         }
     }
     return rects
         .sort((a, b) => b[3] - a[3] || a[0] - b[0])
         .map((rect, index) => ({ kind: 'image', index, rect, text: '', size: rect[3] - rect[1] }));
+}
+
+function finishFigureWork<T>(work: Generator<void, T>): T {
+    let result = work.next();
+    while (!result.done) result = work.next();
+    return result.value;
+}
+
+/** Finds painted images in a page's operator list: each covers the unit square under the current transform. */
+export function findPdfImageBlocks(list: PdfOperatorList, ops: PdfImageOps = PDFJS_IMAGE_OPS): PdfTextBlock[] {
+    return finishFigureWork(collectPdfImageBlocks(list, ops));
 }
 
 /**
@@ -132,12 +143,42 @@ export function findPdfFigureBlocks(
     pageHeight?: number,
     ops: PdfFigureOps = PDFJS_FIGURE_OPS,
 ): PdfTextBlock[] {
-    const rects: [number, number, number, number][] = findPdfImageBlocks(list, ops).map((block) => block.rect);
+    return finishFigureWork(collectPdfFigureBlocks(list, pageWidth, pageHeight, ops));
+}
+
+/** Detects the same figures while yielding to the owning window during large PDF pages. */
+export async function findPdfFigureBlocksAsync(
+    list: PdfOperatorList,
+    win: Window,
+    pageWidth?: number,
+    pageHeight?: number,
+    ops: PdfFigureOps = PDFJS_FIGURE_OPS,
+): Promise<PdfTextBlock[]> {
+    const work = collectPdfFigureBlocks(list, pageWidth, pageHeight, ops);
+    let sliceStart = win.performance.now();
+    for (;;) {
+        const result = work.next();
+        if (result.done) return result.value;
+        if (win.performance.now() - sliceStart >= 8) {
+            await new Promise<void>((resolve) => win.setTimeout(resolve, 0));
+            sliceStart = win.performance.now();
+        }
+    }
+}
+
+function* collectPdfFigureBlocks(
+    list: PdfOperatorList,
+    pageWidth: number | undefined,
+    pageHeight: number | undefined,
+    ops: PdfFigureOps,
+): Generator<void, PdfTextBlock[]> {
+    const rects: [number, number, number, number][] = (yield* collectPdfImageBlocks(list, ops)).map((block) => block.rect);
     let ctm: Matrix = [1, 0, 0, 1, 0, 0];
     const stack: Matrix[] = [];
     let annotationDepth = 0;
     const paints = new Set([ops.paintImageXObject, ops.paintInlineImageXObject, ops.paintImageMaskXObject]);
     for (let index = 0; index < list.fnArray.length; index++) {
+        if (index > 0 && index % 4096 === 0) yield;
         const fn = list.fnArray[index];
         const args = list.argsArray[index];
         if (fn === ops.beginAnnotation) { annotationDepth++; continue; }
@@ -166,6 +207,7 @@ export function findPdfFigureBlocks(
             const xs = corners.map((corner) => corner[0]);
             const ys = corners.map((corner) => corner[1]);
             const rect: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+            if (!rect.every(Number.isFinite)) continue;
             if (rect[2] - rect[0] <= 0.1 || rect[3] - rect[1] <= 0.1) continue;
             if (pageWidth && pageHeight && rect[2] - rect[0] >= pageWidth * 0.9 && rect[3] - rect[1] >= pageHeight * 0.9) continue;
             rects.push(rect);
@@ -186,26 +228,75 @@ export function findPdfFigureBlocks(
     };
     const gap = 25;
     const cell = Math.max(16, gap * 2);
-    const grid = new Map<string, number[]>();
+    type Bounds = [number, number, number, number];
+    type BucketGroup = { members: number[]; bounds: Bounds };
+    const near = (a: Bounds, b: Bounds): boolean =>
+        a[0] <= b[2] + gap && a[2] >= b[0] - gap && a[1] <= b[3] + gap && a[3] >= b[1] - gap;
+    const combine = (a: Bounds, b: Bounds): Bounds => [
+        Math.min(a[0], b[0]), Math.min(a[1], b[1]),
+        Math.max(a[2], b[2]), Math.max(a[3], b[3]),
+    ];
+    const grid = new Map<string, BucketGroup[]>();
+    const oversized: number[] = [];
+    let work = 0;
     for (let index = 0; index < rects.length; index++) {
         const rect = rects[index];
         const x0 = Math.floor((rect[0] - gap) / cell); const x1 = Math.floor((rect[2] + gap) / cell);
         const y0 = Math.floor((rect[1] - gap) / cell); const y1 = Math.floor((rect[3] + gap) / cell);
+        for (const other of oversized) {
+            if (++work >= 2048) { work = 0; yield; }
+            if (near(rect, rects[other])) union(index, other);
+        }
+        if (![x0, x1, y0, y1].every(Number.isSafeInteger) || (x1 - x0 + 1) * (y1 - y0 + 1) > 10_000) {
+            for (let other = 0; other < index; other++) {
+                if (++work >= 2048) { work = 0; yield; }
+                if (near(rect, rects[other])) union(index, other);
+            }
+            oversized.push(index);
+            continue;
+        }
         for (let x = x0; x <= x1; x++) {
             for (let y = y0; y <= y1; y++) {
+                if (++work >= 2048) { work = 0; yield; }
                 const key = `${x}:${y}`;
                 const bucket = grid.get(key);
-                if (!bucket) { grid.set(key, [index]); continue; }
-                for (const other of bucket) {
-                    const o = rects[other];
-                    if (rect[0] <= o[2] + gap && rect[2] >= o[0] - gap && rect[1] <= o[3] + gap && rect[3] >= o[1] - gap) union(index, other);
+                if (!bucket) { grid.set(key, [{ members: [index], bounds: rect }]); continue; }
+                for (const group of bucket) {
+                    if (++work >= 2048) { work = 0; yield; }
+                    if (find(index) === find(group.members[0]) || !near(rect, group.bounds)) continue;
+                    for (let member = group.members.length - 1; member >= 0; member--) {
+                        if (++work >= 2048) { work = 0; yield; }
+                        const other = group.members[member];
+                        if (near(rect, rects[other])) { union(index, other); break; }
+                    }
                 }
-                bucket.push(index);
+                const root = find(index);
+                const remaining: BucketGroup[] = [];
+                let joined: BucketGroup | undefined;
+                for (const group of bucket) {
+                    if (++work >= 2048) { work = 0; yield; }
+                    if (find(group.members[0]) !== root) { remaining.push(group); continue; }
+                    if (!joined) { joined = group; continue; }
+                    let source = group;
+                    if (joined.members.length < source.members.length) [joined, source] = [source, joined];
+                    for (const member of source.members) {
+                        if (++work >= 2048) { work = 0; yield; }
+                        joined.members.push(member);
+                    }
+                    joined.bounds = combine(joined.bounds, source.bounds);
+                }
+                if (!joined) joined = { members: [], bounds: rect };
+                joined.members.push(index);
+                joined.bounds = combine(joined.bounds, rect);
+                remaining.push(joined);
+                grid.set(key, remaining);
             }
         }
     }
     const groups = new Map<number, { rect: [number, number, number, number]; count: number }>();
-    rects.forEach((rect, index) => {
+    for (let index = 0; index < rects.length; index++) {
+        if (++work >= 2048) { work = 0; yield; }
+        const rect = rects[index];
         const root = find(index);
         const group = groups.get(root);
         if (!group) groups.set(root, { rect: [...rect], count: 1 });
@@ -216,7 +307,7 @@ export function findPdfFigureBlocks(
             ];
             group.count++;
         }
-    });
+    }
     const figures = [...groups.values()]
         .filter((group) => group.rect[2] - group.rect[0] >= 30 && group.rect[3] - group.rect[1] >= 24)
         .map((group) => group.rect);
@@ -251,7 +342,7 @@ export function findPdfTextBlocks(runs: readonly PdfTextRun[]): PdfTextBlock[] {
             continue;
         }
         line.itemIds.push(run.id);
-        const spaced = run.left - line.right > 0.15 * run.size && !/\s$/.test(line.parts.at(-1) ?? '') && !/^\s/.test(run.str);
+        const spaced = run.left - line.right > 0.15 * run.size && !/\s$/.test(line.parts[line.parts.length - 1] ?? '') && !/^\s/.test(run.str);
         line.parts.push(spaced ? ` ${run.str}` : run.str);
         line.left = Math.min(line.left, run.left);
         line.right = Math.max(line.right, run.right);
@@ -305,7 +396,7 @@ export function findPdfTextBlocks(runs: readonly PdfTextRun[]): PdfTextBlock[] {
         let best: (typeof blocks)[number] | null = null;
         let bestGap = Infinity;
         for (const block of blocks) {
-            const last = block.lines.at(-1)!;
+            const last = block.lines[block.lines.length - 1];
             const gap = last.bottom - line.top;
             const overlaps = Math.min(last.right, line.right) > Math.max(last.left, line.left);
             const ratio = Math.max(block.size, line.size) / Math.min(block.size, line.size);

@@ -72,6 +72,42 @@ export function findLinks(line: string): LinkSpan[] {
     return [...findMarkdownLinks(line), ...findWikiLinks(line)];
 }
 
+export function getEmbedWidth(link: LinkSyntax): number | null {
+    const match = /^(\d+)(?:x\d+)?$/.exec(link.text.slice(link.text.lastIndexOf('|') + 1));
+    const width = match ? Number(match[1]) : 0;
+    return width > 0 && Number.isFinite(width) ? width : null;
+}
+
+/** Set a native embed display width without changing its crop or HTML capture layout. */
+export function setEmbedWidth(source: string, width: number | null): string {
+    if (width !== null && (!Number.isSafeInteger(width) || width <= 0)) throw new Error('Embed width must be a positive whole number.');
+    const spans = findLinks(source);
+    const span = spans[0];
+    if (spans.length !== 1 || !span?.link.isEmbed || span.start !== 0 || span.end !== source.length) {
+        throw new Error('The selected source is not a single Markdown embed.');
+    }
+    const parts = parseLinkDestination(span.link);
+    if (parts.path.toLowerCase().endsWith('.pdf')) {
+        const destination = span.link.destination.replace(parts.linktext,
+            parts.linktext.replace(/([#&])width=\d+(?:\.\d+)?(&|$)/, (_match, prefix: string, next: string) => next ? prefix : ''));
+        if (destination !== span.link.destination) {
+            const start = span.link.isWiki ? source.indexOf(span.link.destination, 3) : source.indexOf('](') + 2;
+            source = source.slice(0, start) + destination + source.slice(start + span.link.destination.length);
+        }
+    }
+    if (span.link.isWiki) {
+        const pipe = source.lastIndexOf('|');
+        const target = pipe < 0 ? source.slice(0, -2) : source.slice(0, pipe);
+        const alias = pipe < 0 ? '' : source.slice(pipe + 1, -2);
+        return width === null
+            ? target + (alias && !/^\d+(?:x\d+)?$/.test(alias) ? `|${alias}` : '') + ']]'
+            : `${target}|${width}]]`;
+    }
+    const end = source.indexOf(']');
+    const label = source.slice(2, end).replace(/\|\d+(?:x\d+)?$/, '');
+    return `![${label}${width === null ? '' : `|${width}`}${source.slice(end)}`;
+}
+
 function coveringSpan(spans: LinkSpan[], cursorCh: number): LinkAtCursor | null {
     for (const span of spans) {
         if (cursorCh >= span.start && cursorCh <= span.end) {

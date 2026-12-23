@@ -1,4 +1,5 @@
-import type { App } from 'obsidian';
+import { loadPdfJs, MarkdownRenderChild, Notice } from 'obsidian';
+import type { App, EventRef, TFile } from 'obsidian';
 import { getHighlightColor, HIGHLIGHT_PALETTE } from '../color';
 import { centerScrollRect, panPreviewHorizontally } from '../geometry';
 import {
@@ -13,7 +14,9 @@ import {
 import { elementsXHeightRatio, perceivedFontPx as adjustPerceivedFontPx } from '../preview-focus/xheight';
 import { installOutlineStyles } from '../search';
 import { setTimeoutIn } from '../windows';
-import { getPdfEmbedComponentFor, getPdfEmbedDocument, getPdfViewContainer, patchPdfEmbedFactory, suppressPdfAnnotationHighlight } from '../internals';
+import { getOpenWindows, openPreviewFile } from '../workspace';
+import { observeAreaEmbedSize } from '../links/embed-size';
+import { getPdfEmbedComponentFor, getPdfEmbedDocument, getPdfViewContainer, patchPdfEmbedFactory, rememberPdfEmbedComponent, suppressPdfAnnotationHighlight } from '../internals';
 import { resolveNativePdfView, type PdfEventBus, type ResolvedPdfView } from './native';
 import { hasPdfPlusBridge, resolvePdfPlusPreview, resolvePdfPlusView } from './pdf-plus-bridge';
 import { buildPdfRectSubpath, parsePdfSubpath } from './pdf-plus-format';
@@ -36,7 +39,7 @@ export type { PdfOutlineLink } from './outline';
 export { installReadingPdfPreview } from './reading-preview';
 export type { ReadingPdfPreviewOptions } from './reading-preview';
 export { discoverPdfBacklinks, installPdfBacklinkHighlights, pdfNativeHighlightsAtPoint } from './backlinks';
-export { findPdfFigureBlocks, findPdfImageBlocks, findPdfTextBlock, PDFJS_FIGURE_OPS, PDFJS_IMAGE_OPS, findPdfTextBlocks, pdfTextBlockAnchor } from './text-blocks';
+export { findPdfFigureBlocks, findPdfFigureBlocksAsync, findPdfImageBlocks, findPdfTextBlock, PDFJS_FIGURE_OPS, PDFJS_IMAGE_OPS, findPdfTextBlocks, pdfTextBlockAnchor } from './text-blocks';
 export type { PdfImageOps, PdfOperatorList, PdfTextBlock, PdfTextRun } from './text-blocks';
 export type { PdfBacklinkHighlightOptions, PdfBacklinkOccurrence, PdfBacklinks, PdfBacklinkStatus, PdfHighlightActionTarget } from './backlinks';
 
@@ -533,8 +536,16 @@ export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string, o
 
     // Plain page links and position-only links (offset/search) preview the page
     // itself, marking the linked line rather than outlining text.
-    if (parsed.offset || parsed.search) {
-        const landing = parsed.offset ? pdfLandingFraction(pageView, parsed.offset.left, parsed.offset.top) : null;
+    if (parsed.search) {
+        const selected = Array.from(pageDiv.querySelectorAll<HTMLElement>('.textLayer .highlight.selected'))
+            .map((element) => element.getBoundingClientRect())
+            .filter((rect) => rect.width > 1 && rect.height > 1);
+        return {
+            page, fragments: selected, spans: [], painted: null, section: null, fontPx: null, kind: 'position', pageEl: pageDiv,
+        };
+    }
+    if (parsed.offset) {
+        const landing = pdfLandingFraction(pageView, parsed.offset.left, parsed.offset.top);
         return {
             page, fragments: [], spans: [], painted: null, section: null, fontPx: null, kind: 'position', pageEl: pageDiv,
             ...(landing === null ? {} : { landing }),
@@ -691,6 +702,10 @@ function installPdfStyles(doc: Document): void {
   width: var(--commons-pdf-crop-w) !important;
   height: var(--commons-pdf-crop-h) !important;
   max-width: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
 }
 .internal-embed.pdf-embed.commons-pdf-rect-embed .pdf-toolbar { display: none !important; }
 
@@ -936,7 +951,7 @@ export function createPdfPreviewController(
         }
     }
 
-    async function waitForRender(page: number): Promise<void> {
+    async function waitForRender(page: number, waitForTextLayer = false): Promise<void> {
         const bus = handle.pdfViewer.eventBus;
         if (!bus?.on || !bus.off) {
             await new Promise((resolve) => doc.defaultView?.setTimeout(resolve, 120));
@@ -955,7 +970,7 @@ export function createPdfPreviewController(
                 if (number === undefined || number === page) finish();
             };
             bus.on?.('textlayerrendered', onEvent);
-            bus.on?.('pagerendered', onEvent);
+            if (!waitForTextLayer) bus.on?.('pagerendered', onEvent);
             timer = doc.defaultView?.setTimeout(finish, 500) ?? 0;
         });
     }
@@ -975,12 +990,14 @@ export function createPdfPreviewController(
             return;
         }
         if (recenterAfter) recenterFirst();
-        await waitForRender(target?.page ?? 1);
+        const parsedSubpath = parsePdfSubpath(subpath);
+        await waitForRender(target?.page ?? 1, Boolean(parsedSubpath.selection || parsedSubpath.search));
         if (revision !== scaleRevision) return;
         applying = false;
         if (destroyed) return;
         target = findPdfPreviewTarget(handle, subpath) ?? target;
         decorate();
+        if (recenterAfter) recenterFirst();
     }
 
     async function start(): Promise<void> {
@@ -992,6 +1009,20 @@ export function createPdfPreviewController(
         try {
             if (!parsed.annotation && !parsed.selection && !parsed.rect && !parsed.page && !parsed.offset && !parsed.search) return;
             preparePdfPreview(root);
+            if (parsed.search && handle.pdfViewer.eventBus?.dispatch) {
+                handle.pdfViewer.eventBus.dispatch('find', {
+                    source: handle.pdfViewer,
+                    type: '',
+                    query: parsed.search,
+                    phraseSearch: true,
+                    caseSensitive: false,
+                    entireWord: false,
+                    highlightAll: true,
+                    findPrevious: false,
+                    matchDiacritics: false,
+                    ...parsed.searchOptions,
+                });
+            }
             let previous = '';
             let stable = 0;
             for (let attempt = 0; attempt < 120; attempt++) {
@@ -1000,6 +1031,7 @@ export function createPdfPreviewController(
                 target = findPdfPreviewTarget(handle, subpath);
                 if (!target || !scroller.clientWidth) continue;
                 if ((parsed.annotation || parsed.selection || parsed.rect) && target.kind === 'page' && attempt < 119) continue;
+                if (parsed.search && target.fragments.length === 0 && attempt < 39) continue;
                 const sample = [scale(), scroller.clientWidth, scroller.clientHeight, scroller.scrollTop,
                     scroller.scrollLeft, target.fontPx, ...target.fragments.flatMap((rect) => [rect.left, rect.top, rect.width, rect.height])].join(',');
                 stable = sample === previous ? stable + 1 : 0;
@@ -1012,6 +1044,11 @@ export function createPdfPreviewController(
             target = findPdfPreviewTarget(handle, subpath) ?? target;
             decorate();
             recenterFirst();
+            if (target.kind === 'page' || target.kind === 'position') {
+                const pageView = handle.pdfViewer.getPageView?.(target.page - 1) as { renderingState?: number } | null | undefined;
+                if (typeof pageView?.renderingState === 'number' && pageView.renderingState !== 3) await waitForRender(target.page);
+                if (!destroyed && !userPositioned) recenterFirst();
+            }
             root.classList.add('commons-pdf-preview-enhanced');
         } finally {
             initial = false;
@@ -1253,15 +1290,235 @@ export { patchLeafSetEphemeralState } from '../internals';
 
 export { patchPdfEmbedFactory } from '../internals';
 
+interface PdfDocumentForCrop {
+    getPage(page: number): Promise<unknown>;
+}
+
+interface PdfLoadingTask {
+    promise: Promise<PdfDocumentForCrop>;
+    destroy(): Promise<void>;
+}
+
+interface PdfRectEmbedControl {
+    pause(): void;
+    resume(): void;
+    onUnload(callback: () => void): () => void;
+}
+
+const PDF_RECT_EMBED_CONTROL = Symbol.for('notuntoward.commons.pdfRectEmbedControl.v1');
+
+function isPdfRectEmbedControl(value: unknown): value is PdfRectEmbedControl {
+    return !!value && typeof value === 'object' &&
+        typeof Reflect.get(value, 'pause') === 'function' &&
+        typeof Reflect.get(value, 'resume') === 'function' &&
+        typeof Reflect.get(value, 'onUnload') === 'function';
+}
+
+function isPdfJsLibrary(value: unknown): value is { getDocument(options: { data: Uint8Array }): PdfLoadingTask } {
+    return !!value && typeof value === 'object' && typeof Reflect.get(value, 'getDocument') === 'function';
+}
+
+class PdfRectEmbed extends MarkdownRenderChild {
+    private generation = 0;
+    private loadingTask: PdfLoadingTask | null = null;
+    private cancelCrop: (() => void) | null = null;
+    private modifyEvent: EventRef | null = null;
+    private paused = false;
+    private unloaded = false;
+    private readonly unloadListeners = new Set<() => void>();
+    private readonly status: HTMLElement;
+    private readonly open = (event: MouseEvent): void => {
+        if (event.target !== this.containerEl.querySelector('.commons-pdf-rect-canvas')) return;
+        event.stopPropagation();
+        const win = this.containerEl.ownerDocument.defaultView;
+        if (!win) {
+            new Notice('Could not open PDF area: its window is unavailable.');
+            return;
+        }
+        void openPreviewFile(this.app, this.file, { preferredWindow: win, newLeaf: false, subpath: this.subpath })
+            .catch((error: unknown) => new Notice(`Could not open PDF area: ${String(error)}`));
+    };
+    readonly [PDF_RECT_EMBED_CONTROL]: PdfRectEmbedControl = {
+        pause: () => this.pause(),
+        resume: () => this.resume(),
+        onUnload: (callback) => {
+            this.unloadListeners.add(callback);
+            return () => this.unloadListeners.delete(callback);
+        },
+    };
+
+    constructor(
+        private readonly app: App,
+        containerEl: HTMLElement,
+        private readonly file: TFile,
+        readonly subpath: string,
+    ) {
+        super(containerEl);
+        containerEl.classList.add('pdf-embed');
+        this.status = containerEl.ownerDocument.createElement('span');
+        this.status.className = 'commons-pdf-rect-status';
+    }
+
+    onload(): void {
+        this.unloaded = false;
+        this.listen();
+    }
+
+    loadFile(): Promise<void> {
+        return this.paused ? Promise.resolve() : this.start();
+    }
+
+    onunload(): void {
+        this.unloaded = true;
+        this.generation++;
+        this.unlisten();
+        this.clear();
+        this.status.remove();
+        for (const listener of this.unloadListeners) listener();
+        this.unloadListeners.clear();
+    }
+
+    private listen(): void {
+        if (this.modifyEvent || this.paused) return;
+        this.modifyEvent = this.app.vault.on('modify', (file) => {
+            if (file === this.file) void this.start();
+        });
+        this.containerEl.addEventListener('dblclick', this.open);
+    }
+
+    private unlisten(): void {
+        if (this.modifyEvent) this.app.vault.offref(this.modifyEvent);
+        this.modifyEvent = null;
+        this.containerEl.removeEventListener('dblclick', this.open);
+    }
+
+    private pause(): void {
+        if (this.paused || this.unloaded) return;
+        this.paused = true;
+        this.generation++;
+        this.unlisten();
+        this.clear();
+        this.status.textContent = 'PDF area preview is disabled. Reopen this note to view the PDF.';
+        this.containerEl.appendChild(this.status);
+    }
+
+    private resume(): void {
+        if (!this.paused || this.unloaded) return;
+        this.paused = false;
+        this.listen();
+        void this.start();
+    }
+
+    private clear(): void {
+        this.cancelCrop?.();
+        this.cancelCrop = null;
+        this.closeDocument();
+    }
+
+    private closeDocument(): void {
+        const task = this.loadingTask;
+        this.loadingTask = null;
+        if (task) void task.destroy().catch((error: unknown) => console.error('commons/pdf: could not close area document', error));
+    }
+
+    private start(): Promise<void> {
+        const generation = ++this.generation;
+        this.clear();
+        this.status.textContent = 'Loading PDF area…';
+        this.containerEl.appendChild(this.status);
+        return this.loadDocument(generation);
+    }
+
+    private async loadDocument(generation: number): Promise<void> {
+        try {
+            const pdfJsPromise: Promise<unknown> = loadPdfJs();
+            const [pdfJs, bytes] = await Promise.all([
+                pdfJsPromise,
+                this.app.vault.readBinary(this.file),
+            ]);
+            if (generation !== this.generation) return;
+            if (!isPdfJsLibrary(pdfJs)) throw new Error('Obsidian PDF.js is unavailable.');
+            const task = pdfJs.getDocument({ data: new Uint8Array(bytes) });
+            this.loadingTask = task;
+            const pdfDocument = await task.promise;
+            if (generation !== this.generation) return;
+            this.cancelCrop = applyPdfRectEmbed(this, {
+                pdfDocument,
+                onRendered: () => {
+                    this.status.remove();
+                    this.closeDocument();
+                },
+                onError: (error) => this.fail(generation, error),
+            });
+        } catch (error) {
+            this.fail(generation, error);
+        }
+    }
+
+    private fail(generation: number, error: unknown): void {
+        if (generation !== this.generation) return;
+        console.error('commons/pdf: could not render PDF area', error);
+        this.clear();
+        this.status.textContent = 'Could not render PDF area. Open the PDF to view it.';
+        this.containerEl.appendChild(this.status);
+    }
+}
+
 export function installPdfRectEmbeds(app: App): () => void {
     const cancels = new Set<() => void>();
-    const restore = patchPdfEmbedFactory(app, (component) => {
+    const controls = new Map<PdfRectEmbedControl, () => void>();
+    const track = (control: PdfRectEmbedControl): void => {
+        if (!controls.has(control)) controls.set(control, control.onUnload(() => controls.delete(control)));
+    };
+    const enhanced = new WeakSet<object>();
+    let active = true;
+    const enhance = (component: unknown): void => {
         const host = component as PdfRectEmbedHost;
-        if (!host?.containerEl || !host.subpath) return;
+        if (!active || !host?.containerEl || !host.subpath || enhanced.has(host) || !parsePdfSubpath(host.subpath).rect) return;
+        enhanced.add(host);
         cancels.add(applyPdfRectEmbed(host));
+    };
+    const restore = patchPdfEmbedFactory(app, enhance, ({ containerEl, file, subpath }) => {
+        const win = containerEl.ownerDocument.defaultView;
+        if (!active || !win || hasPdfPlusBridge(win) || containerEl.closest('.hover-popover') || !parsePdfSubpath(subpath).rect) return undefined;
+        const component = new PdfRectEmbed(app, containerEl, file, subpath);
+        enhanced.add(component);
+        track(component[PDF_RECT_EMBED_CONTROL]);
+        rememberPdfEmbedComponent(component);
+        return component;
     });
+    const scan = (): void => {
+        if (!active) return;
+        for (const win of getOpenWindows(app)) {
+            win.document.querySelectorAll<HTMLElement>('.internal-embed.pdf-embed').forEach((embed) => {
+                const component = getPdfEmbedComponentFor(embed);
+                if (component && typeof component === 'object') {
+                    const control: unknown = Reflect.get(component, PDF_RECT_EMBED_CONTROL);
+                    if (isPdfRectEmbedControl(control)) {
+                        if (!enhanced.has(component)) {
+                            enhanced.add(component);
+                            track(control);
+                            control.resume();
+                        }
+                        return;
+                    }
+                }
+                enhance(component);
+            });
+        }
+    };
+    scan();
+    app.workspace.onLayoutReady(scan);
+    const layout = app.workspace.on('layout-change', scan);
     return () => {
+        active = false;
+        app.workspace.offref(layout);
         restore?.();
+        for (const [control, untrack] of controls) {
+            untrack();
+            control.pause();
+        }
+        controls.clear();
         for (const cancel of cancels) cancel();
         cancels.clear();
     };
@@ -1282,12 +1539,18 @@ export interface PdfRectEmbedHost {
  * from the subpath, and shown in place of the stock viewer. Does nothing when
  * PDF++ is present. Returns a cleanup function.
  */
-export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: number; intervalMs?: number } = {}): () => void {
+export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: {
+    attempts?: number;
+    intervalMs?: number;
+    pdfDocument?: PdfDocumentForCrop;
+    onRendered?: () => void;
+    onError?: (error: unknown) => void;
+} = {}): () => void {
     const noop = (): void => undefined;
     const parsed = host.subpath ? parsePdfSubpath(host.subpath) : {};
     if (!parsed.rect) return noop;
     const win = host.containerEl.ownerDocument.defaultView;
-    if (!win || hasPdfPlusBridge(win)) return noop;
+    if (!win || (!options.pdfDocument && hasPdfPlusBridge(win))) return noop;
     installPdfStyles(host.containerEl.ownerDocument);
     const [a1, b1, a2, b2] = parsed.rect;
     const page = parsed.page ?? 1;
@@ -1309,10 +1572,12 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
     let timer = 0;
     let canvas: HTMLCanvasElement | null = null;
     let renderTask: { cancel?: () => void } | null = null;
+    let stopSizing: (() => void) | null = null;
 
     const cleanup = (): void => {
         cancelled = true;
         win.clearTimeout(timer);
+        stopSizing?.();
         try { renderTask?.cancel?.(); } catch { /* ignore */ }
         canvas?.remove();
         embed?.classList.remove('commons-pdf-rect-embed');
@@ -1325,7 +1590,7 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
         if (running) return false;
         if (host.containerEl.closest('.hover-popover')) return true;
         running = true;
-        const pdfDocument = getPdfEmbedDocument(host) as { getPage?: (n: number) => Promise<unknown> } | undefined;
+        const pdfDocument = options.pdfDocument ?? getPdfEmbedDocument(host) as { getPage?: (n: number) => Promise<unknown> } | undefined;
         if (!pdfDocument || typeof pdfDocument.getPage !== 'function') { running = false; return false; }
         let pdfPage: {
             getViewport: (options: { scale: number }) => {
@@ -1333,12 +1598,13 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
                 height: number;
                 convertToViewportRectangle: (rect: number[]) => [number, number, number, number];
             };
-            render: (options: { canvasContext: CanvasRenderingContext2D; viewport: unknown; transform?: number[] }) => { promise: Promise<void>; cancel?: () => void };
+            render: (options: { canvasContext: CanvasRenderingContext2D; viewport: unknown; transform?: number[]; annotationMode?: number }) => { promise: Promise<void>; cancel?: () => void };
         };
         try {
             pdfPage = (await pdfDocument.getPage(page)) as typeof pdfPage;
-        } catch {
+        } catch (error) {
             running = false;
+            if (options.onError) { options.onError(error); return true; }
             return false;
         }
         if (cancelled || host.containerEl.closest('.hover-popover') || !pdfPage?.getViewport) { running = false; return false; }
@@ -1349,7 +1615,8 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
         const displayH = Math.abs(baseY2 - baseY1);
         if (!(displayW > 0) || !(displayH > 0)) { running = false; return false; }
         const availableWidth = embed?.parentElement?.clientWidth ?? 0;
-        const cssW = Math.max(1, Math.round(width ?? (availableWidth || displayW)));
+        const requestedWidth = width ?? (availableWidth || displayW);
+        const cssW = Math.max(1, Math.round(availableWidth > 0 ? Math.min(requestedWidth, availableWidth) : requestedWidth));
         const cssH = Math.max(1, Math.round(cssW * (displayH / displayW)));
         const dpr = win.devicePixelRatio || 1;
         const scale = (cssW / displayW) * dpr;
@@ -1360,23 +1627,6 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
         const cropW = Math.abs(x2 - x1);
         const cropH = Math.abs(y2 - y1);
         if (!(cropW > 0) || !(cropH > 0)) { running = false; return false; }
-        // Render the whole page offscreen, then copy the region; this avoids
-        // PDF.js transform-origin ambiguities across versions.
-        const off = host.containerEl.ownerDocument.createElement('canvas');
-        off.width = Math.max(1, Math.ceil(viewport.width));
-        off.height = Math.max(1, Math.ceil(viewport.height));
-        const offContext = off.getContext('2d');
-        if (!offContext) return false;
-        const task = (pdfPage as { render: (o: { canvasContext: CanvasRenderingContext2D; viewport: unknown; annotationMode?: number }) => { promise: Promise<void>; cancel?: () => void } }).render({ canvasContext: offContext, viewport, annotationMode: 1 });
-        renderTask = task;
-        try {
-            await task.promise;
-        } catch {
-            // PDF.js reports cancellation when the view re-renders; retry later.
-            running = false;
-            return false;
-        }
-        if (cancelled || host.containerEl.closest('.hover-popover')) { running = false; return true; }
         canvas = host.containerEl.ownerDocument.createElement('canvas');
         canvas.className = 'commons-pdf-rect-canvas';
         canvas.width = Math.max(1, Math.round(cropW));
@@ -1385,17 +1635,21 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
         canvas.style.height = `${cssH}px`;
         const context = canvas.getContext('2d');
         if (!context) { running = false; return false; }
-        context.drawImage(
-            off,
-            cropLeft,
-            cropTop,
-            cropW,
-            cropH,
-            0,
-            0,
-            canvas.width,
-            canvas.height,
-        );
+        const task = pdfPage.render({
+            canvasContext: context, viewport,
+            transform: [1, 0, 0, 1, -cropLeft, -cropTop],
+            annotationMode: 0,
+        });
+        renderTask = task;
+        try {
+            await task.promise;
+        } catch (error) {
+            // PDF.js reports cancellation when the view re-renders; retry later.
+            running = false;
+            if (!cancelled && options.onError) { options.onError(error); return true; }
+            return false;
+        }
+        if (cancelled || host.containerEl.closest('.hover-popover')) { running = false; return true; }
         const existing = host.containerEl.querySelector('.commons-pdf-rect-canvas');
         if (existing && existing !== canvas) existing.remove();
         canvas.dataset.rendered = String(Date.now());
@@ -1404,7 +1658,16 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
             embed.classList.add('commons-pdf-rect-embed');
             embed.style.setProperty('--commons-pdf-crop-w', `${cssW}px`);
             embed.style.setProperty('--commons-pdf-crop-h', `${cssH}px`);
+            stopSizing = observeAreaEmbedSize(embed, displayW / displayH, (width, height) => {
+                if (canvas) {
+                    canvas.style.width = `${width}px`;
+                    canvas.style.height = `${height}px`;
+                }
+                embed.style.setProperty('--commons-pdf-crop-w', `${width}px`);
+                embed.style.setProperty('--commons-pdf-crop-h', `${height}px`);
+            }, subpathWidth(host.subpath ?? ''), displayW);
         }
+        options.onRendered?.();
         return true;
     };
 
@@ -1413,7 +1676,9 @@ export function applyPdfRectEmbed(host: PdfRectEmbedHost, options: { attempts?: 
         if (cancelled) return;
         start().then((done) => {
             if (!done && !cancelled && Date.now() < deadline) timer = win.setTimeout(tick, interval);
-        }).catch(() => {
+            else if (!done && !cancelled) options.onError?.(new Error('PDF area rendering timed out.'));
+        }).catch((error: unknown) => {
+            if (!cancelled && options.onError) { options.onError(error); return; }
             if (!cancelled && Date.now() < deadline) timer = win.setTimeout(tick, interval);
         });
     };

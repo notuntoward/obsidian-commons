@@ -100,6 +100,69 @@ it('keeps a rectangle centered when a late page render shifts its page', async (
     }
 });
 
+it('recenters a linked rectangle after the zoomed PDF layout renders', async () => {
+    vi.useFakeTimers();
+    const root = document.createElement('div');
+    root.className = 'pdf-embed';
+    const scroller = root.appendChild(document.createElement('div'));
+    scroller.className = 'pdf-viewer-container';
+    const page = scroller.appendChild(document.createElement('div'));
+    page.className = 'page';
+    document.body.appendChild(root);
+    Object.defineProperties(scroller, { clientWidth: { value: 400 }, clientHeight: { value: 300 } });
+    scroller.getBoundingClientRect = () => new DOMRect(0, 0, 400, 300);
+    const listeners = new Map<string, Set<(event: unknown) => void>>();
+    let layoutScale = 1;
+    const viewer = {
+        currentScale: 1, currentPageNumber: 1, pdfDocument: { numPages: 1 },
+        eventBus: {
+            on: (name: string, handler: (event: unknown) => void) => {
+                if (!listeners.has(name)) listeners.set(name, new Set());
+                listeners.get(name)!.add(handler);
+            },
+            off: (name: string, handler: (event: unknown) => void) => { listeners.get(name)?.delete(handler); },
+        },
+        getPageView: () => ({
+            div: page,
+            viewport: {
+                width: 600 * viewer.currentScale,
+                height: 800 * viewer.currentScale,
+                convertToViewportRectangle: ([x1, y1, x2, y2]: number[]) => [
+                    x1 * viewer.currentScale, (800 - y1) * viewer.currentScale,
+                    x2 * viewer.currentScale, (800 - y2) * viewer.currentScale,
+                ],
+            },
+        }),
+    };
+    page.getBoundingClientRect = () => new DOMRect(
+        -scroller.scrollLeft, -scroller.scrollTop, 600 * layoutScale, 800 * layoutScale,
+    );
+    rememberPdfEmbedComponent({ containerEl: root, viewer: { child: { pdfViewer: { pdfViewer: viewer } } } });
+    const subpath = '#page=1&rect=150,300,450,500';
+    const controller = createPdfPreviewController(root, subpath);
+    try {
+        const started = controller!.start();
+        await vi.advanceTimersByTimeAsync(200);
+        await started;
+        expect([scroller.scrollLeft, scroller.scrollTop]).toEqual([100, 250]);
+        expect(controller!.zoom('in')).toEqual({ percent: 115 });
+        layoutScale = viewer.currentScale;
+        for (const listener of [...listeners.get('pagerendered') ?? []]) listener({ pageNumber: 1 });
+        await vi.advanceTimersByTimeAsync(120);
+        expect(scroller.scrollLeft).toBeCloseTo(145);
+        expect(scroller.scrollTop).toBeCloseTo(310);
+        expect(controller!.zoom('reset')).toEqual({ percent: 100 });
+        layoutScale = viewer.currentScale;
+        for (const listener of [...listeners.get('pagerendered') ?? []]) listener({ pageNumber: 1 });
+        await vi.advanceTimersByTimeAsync(120);
+        expect(scroller.scrollLeft).toBeCloseTo(100);
+        expect(scroller.scrollTop).toBeCloseTo(250);
+    } finally {
+        controller?.destroy();
+        root.remove();
+    }
+});
+
 it('cleans up a pending shared PDF preview when its owner closes', async () => {
     vi.useFakeTimers();
     const root = document.createElement('div');

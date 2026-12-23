@@ -540,6 +540,19 @@ export class MockPlugin {
     }
 }
 
+export class MarkdownRenderChild {
+    private cleanup: Array<() => void> = [];
+    constructor(public containerEl: HTMLElement) {}
+    register(callback: () => void): void { this.cleanup.push(callback); }
+    unload(): void {
+        for (const callback of this.cleanup.splice(0)) callback();
+    }
+}
+
+export async function loadPdfJs(): Promise<never> {
+    throw new Error('PDF.js is unavailable in the Obsidian test mock.');
+}
+
 export class MockPluginSettingTab {
     constructor(
         public app: MockApp,

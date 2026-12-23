@@ -6,11 +6,16 @@ decisions, incomplete work and verification gates.
 
 ## Completed foundations
 
+- [ ] Verify shared area-embed resizing in Main: native width aliases, native-derived hover grips, keyboard/exact-width controls, presets/Fit, independent duplicate occurrences and PDF++ 0.40.31 compatibility now have paired disposable coverage. The user confirmed one real PDF area capture and paste; the shared size controls and HTML area actions still need a Main check. Full gates now pass; see [`HANDOFF.md`](HANDOFF.md).
+
+- [x] Verify the reported large-PDF paste freeze in Main. Sampled stacks identified dense figure clustering and hidden-page scans; after the fix the user confirmed one real capture and paste worked without freezing.
+
+- [ ] Complete PDF and HTML region links and actions, including SingleFile annotator-editor round-trip compatibility. The reported parity/crop regressions now have tests-first repairs, paired Reading/Live Preview crop-pixel checks and paste-event coverage; stock-editor round trips retain coverage. Full commons/consumer gates and HTML++ build/browser checks now pass; Main-session verification of region links and size controls remains. See [`HANDOFF.md`](HANDOFF.md).
 - [x] PDF figure regions cluster painted images and vector graphics while skipping page backgrounds and annotations.
 - [x] HTML++ functional regressions check reopened HTML/PDF pin arrows without hover and click navigation, safe PDF image crops, and Copy image/Add note on a disposable copy of the supplied Runge PDF.
 - [x] HTML/PDF pins retain their object icon with an offscreen arrow badge; long-document groups enforce one-third direction caps, preserve current-view pins, allocate individual pins proportionally, and navigate from group choices.
 - [x] User verified the persistent HTML/PDF pin arrows, object icons, grouping and navigation in Main.
-- [ ] Diagnose the first PDF image-copy freeze after Obsidian startup. Fast retained copy timings and one non-freezing cold attempt do not establish a fix; the latest reproduction was interrupted. Full gates remain deferred, and the additional PDF note-color app case and community-review lint remain open (see the newest handoff).
+- [ ] Diagnose the first PDF image-copy freeze after Obsidian startup. Fast retained copy timings and one non-freezing cold attempt do not establish a fix; the latest reproduction was interrupted. Full gates passed on 2026-12-22; the cold PDF image-copy outcome remains unverified (see the newest handoff).
 - [x] PDF text blocks keep tight two-column gutters apart and bridge citation superscript gaps without
   merging columns; unit-tested in `tests/pdf-text-blocks.test.ts`.
 
@@ -27,8 +32,11 @@ decisions, incomplete work and verification gates.
 - [x] Link path rewriting and executable format examples are centralized in
   `commons/links`; documented guardrails identify their coverage and gaps.
 - [ ] Page/offset PDF previews keep highlights undimmed and mark the linked line;
-  followed offset links show a fading landing marker. Unit-tested; awaiting a
-  user check in Main and the full gate.
+  followed offset links show a fading landing marker. Preview zoom now recenters
+  PDF annotations, selections, rects, pages, offsets and searches after the
+  zoomed layout renders, and HTML highlight/quote/note targets stay centered
+  through zoom and reset. Unit and disposable app tests pass; awaiting a user
+  check in Main.
 
 - [x] Obsidian-owned window/tab/focus/OS/modal/search/property/color/test helpers
   extracted and covered by guardrails.
@@ -141,8 +149,9 @@ decisions, incomplete work and verification gates.
   links, read-only arrival, edits and cleared notes. The PDF.js worker error
   during rapid undo/redo is fixed (refresh now waits for the new document) and
   covered by the history spec. The PDF++ View Sync TypeError is an upstream
-  PDF++ null-check bug, documented in the handoff. Real-user verification, the
-  mixed-version Steady Links path and the full stage gates remain open.
+  PDF++ null-check bug, documented in the handoff. Updated Steady Links and
+  HTML++ pass in both load orders and the full stage gates pass; real-user
+  verification and old mixed-version Steady Links builds remain open.
   See [`pdf-annotator/PLAN.md`](pdf-annotator/PLAN.md#stage-137--remaining-parity-and-integration).
 - [ ] Stage 13.8 final platform and sync testing: verify desktop workflows on
   macOS, existing mobile behavior on real iOS/iPadOS and Android devices, and
@@ -158,9 +167,9 @@ decisions, incomplete work and verification gates.
   in the real app; the PDF++ native-toolbar regression now passes in the
   isolated comparison. The user verified the text-layer hit-test fix on one
   highlight that previously showed a native text popup. The Stage 13.7
-  attached-note link has disposable coverage; see above. Prior commons and
-  HTML++ full local checks passed; see the handoff for consumer results and
-  remaining real-app and cross-platform gates.
+  attached-note link has disposable coverage; see above. Commons and HTML++
+  full local checks passed on 2026-12-22; see the handoff for consumer results
+  and remaining real-app and cross-platform gates.
 - [ ] Resolve remaining Stage 13.3 evidence gaps: the desktop checkpoint and
   latest paint were accepted and the affected full gates passed. Disposable
   tests cover reopening, reload, zoom/rotation, overlap, simultaneous views and

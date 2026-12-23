@@ -4,6 +4,53 @@ import { MockApp, MockTFile } from '../src/testing/obsidian-mock';
 import { discoverPdfBacklinks, installPdfBacklinkHighlights, pdfNativeHighlightsAtPoint, type PdfHighlightActionTarget } from '../src/pdf';
 
 describe('PDF backlink discovery and highlights', () => {
+    it('routes a click on a square annotation to the shared actions', () => {
+        const app = new MockApp();
+        const pdf = new MockTFile('sample.pdf', 'sample');
+        app.vault.getMarkdownFiles = () => [];
+        const container = document.createElement('div');
+        container.innerHTML = '<div class="page" data-page-number="1"><section class="squareAnnotation" data-annotation-id="7R"><span></span></section></div>';
+        const square = container.querySelector<HTMLElement>('.squareAnnotation')!;
+        square.getBoundingClientRect = () => new DOMRect(20, 30, 100, 80);
+        const leaf = { view: { getViewType: () => 'pdf', file: pdf, containerEl: container } };
+        Reflect.set(app.workspace, 'getLeavesOfType', () => [leaf]);
+        document.body.append(container);
+        const actions = vi.fn((_leaf: WorkspaceLeaf, _target: PdfHighlightActionTarget, _event: MouseEvent) => true);
+        const dispose = installPdfBacklinkHighlights(app as never, { onHighlightActions: actions });
+        try {
+            container.querySelector('span')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, clientX: 20, clientY: 70 }));
+            expect(actions).toHaveBeenCalledOnce();
+            expect(actions.mock.calls[0][1]).toMatchObject({ subpath: '#page=1&annotation=7R' });
+        } finally {
+            dispose();
+            container.remove();
+        }
+    });
+
+    it('finds a square border through the text layer without treating its interior as a highlight', () => {
+        const container = document.createElement('div');
+        container.innerHTML = '<div class="page"><div class="textLayer"><span>text</span></div><div class="annotationLayer"><section class="squareAnnotation" data-annotation-id="7R"></section></div></div>';
+        const square = container.querySelector<HTMLElement>('.squareAnnotation')!;
+        square.getBoundingClientRect = () => new DOMRect(20, 30, 100, 80);
+        const text = container.querySelector('.textLayer span')!;
+        expect(pdfNativeHighlightsAtPoint(text, 22, 32)).toEqual([square]);
+        expect(pdfNativeHighlightsAtPoint(text, 70, 70)).toEqual([]);
+        expect(pdfNativeHighlightsAtPoint(text, 5, 5)).toEqual([]);
+    });
+
+    it('hits a directly targeted square only at its border without changing highlight handling', () => {
+        const container = document.createElement('div');
+        container.innerHTML = '<div class="page"><section class="squareAnnotation" data-annotation-id="7R"><span></span></section><section class="highlightAnnotation" data-annotation-id="8R"></section></div>';
+        const square = container.querySelector<HTMLElement>('.squareAnnotation')!;
+        square.getBoundingClientRect = () => new DOMRect(20, 30, 100, 80);
+        const child = square.querySelector('span')!;
+        const highlight = container.querySelector<HTMLElement>('.highlightAnnotation')!;
+        expect(pdfNativeHighlightsAtPoint(child, 25, 70)).toEqual([square]);
+        expect(pdfNativeHighlightsAtPoint(child, 14, 70)).toEqual([]);
+        expect(pdfNativeHighlightsAtPoint(child, 70, 70)).toEqual([]);
+        expect(pdfNativeHighlightsAtPoint(highlight, 70, 70)).toEqual([highlight]);
+    });
+
     it('finds only highlight annotations on the target page under the pointer', () => {
         const container = document.createElement('div');
         container.innerHTML = '<div class="page"><span aria-owns="one two elsewhere note">text</span><section id="one" class="highlightAnnotation" data-annotation-id="1R"></section><section id="two" class="highlightAnnotation" data-annotation-id="2R"></section><section id="note" class="textAnnotation" data-annotation-id="3R"></section></div><div class="page"><section id="elsewhere" class="highlightAnnotation" data-annotation-id="4R"></section></div>';
@@ -69,6 +116,124 @@ describe('PDF backlink discovery and highlights', () => {
             expect(event.defaultPrevented).toBe(true);
         } finally {
             dispose();
+            container.remove();
+        }
+    });
+
+    it('outlines rectangle backlinks without tinting their interiors and preserves interactions', () => {
+        const app = new MockApp();
+        const pdf = new MockTFile('sample.pdf', 'sample');
+        const source = new MockTFile('source.md', 'source');
+        const subpaths = [
+            '#page=1&annotation=7R&rect=20,30,120,130',
+            '#page=1&rect=150,30,250,130',
+            '#page=1&annotation=8R',
+            '#page=1&selection=0,0,0,5',
+        ];
+        app.vault.getMarkdownFiles = () => [source];
+        Reflect.set(app.metadataCache, 'getFileCache', () => ({
+            links: subpaths.map((subpath, index) => ({
+                link: `sample.pdf${subpath}`,
+                original: `[[sample.pdf${subpath}]]`,
+                displayText: '',
+                position: { start: { line: index, col: 0, offset: index * 100 }, end: { line: index, col: 80, offset: index * 100 + 80 } },
+            })),
+        }));
+        Reflect.set(app.metadataCache, 'getFirstLinkpathDest', () => pdf);
+        const container = document.createElement('div');
+        container.innerHTML = '<div class="page" data-page-number="1"><div class="textLayer"><span class="textLayerNode" data-idx="0">HELLO</span></div><div class="annotationLayer"><section class="squareAnnotation" data-annotation-id="7R"></section><section class="highlightAnnotation" data-annotation-id="8R"></section></div></div>';
+        const page = container.querySelector<HTMLElement>('.page')!;
+        const textLayer = container.querySelector<HTMLElement>('.textLayer')!;
+        const text = textLayer.querySelector<HTMLElement>('span')!;
+        const square = container.querySelector<HTMLElement>('.squareAnnotation')!;
+        const nativeHighlight = container.querySelector<HTMLElement>('.highlightAnnotation')!;
+        square.style.border = '2px solid blue';
+        page.getBoundingClientRect = () => new DOMRect(0, 0, 600, 800);
+        text.getBoundingClientRect = () => new DOMRect(300, 30, 50, 18);
+        square.getBoundingClientRect = () => new DOMRect(20, 30, 100, 100);
+        nativeHighlight.getBoundingClientRect = () => new DOMRect(400, 30, 50, 18);
+        document.body.append(container);
+        const pageView = {
+            div: page, textLayer: { div: textLayer, textDivs: [text] },
+            viewport: { width: 600, height: 800, convertToViewportRectangle: (rect: number[]) => rect },
+        };
+        const view = {
+            getViewType: () => 'pdf', file: pdf, containerEl: container,
+            viewer: { child: { pdfDocument: { numPages: 1 }, pdfViewer: { pdfViewer: {
+                currentScale: 1, currentPageNumber: 1, getPageView: () => pageView, eventBus: { on: vi.fn(), off: vi.fn() },
+            } } } },
+        };
+        Reflect.set(app.workspace, 'getLeavesOfType', () => [{ view }]);
+        const original = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects');
+        Object.defineProperty(Range.prototype, 'getClientRects', {
+            configurable: true, value: () => [new DOMRect(300, 30, 50, 18)],
+        });
+        const onActivate = vi.fn();
+        const onHighlightActions = vi.fn(() => true);
+        const onHover = vi.fn();
+        const dispose = installPdfBacklinkHighlights(app as never, { getColor: () => 'red', onActivate, onHighlightActions, onHover });
+        try {
+            const overlays = Array.from(page.querySelectorAll<HTMLElement>('.commons-pdf-backlink-highlight'));
+            expect(overlays.map((overlay) => overlay?.dataset.subpath)).toEqual(subpaths);
+            for (const overlay of overlays.slice(0, 2)) {
+                const style = getComputedStyle(overlay);
+                expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+                expect(style.borderTopStyle).toBe('solid');
+                expect(style.borderTopWidth).toBe('2px');
+                expect(style.pointerEvents).toBe('none');
+            }
+            expect(getComputedStyle(overlays[0]).borderTopColor, 'native square overlay must not mask the annotation').toBe('rgba(0, 0, 0, 0)');
+            expect(getComputedStyle(overlays[1]).borderTopColor, 'coordinate-only regions need a visible outline').toBe('rgb(255, 0, 0)');
+            square.style.borderColor = 'green';
+            expect(getComputedStyle(square).borderTopColor).toBe('rgb(0, 128, 0)');
+            expect(getComputedStyle(overlays[0]).borderTopColor, 'recoloring the native square must remain visible').toBe('rgba(0, 0, 0, 0)');
+            expect(getComputedStyle(overlays[2]).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+            expect(getComputedStyle(overlays[3]).backgroundColor).toBe('rgb(255, 0, 0)');
+            expect(getComputedStyle(overlays[3]).borderTopStyle).not.toBe('solid');
+            overlays[1].getBoundingClientRect = () => new DOMRect(150, 30, 100, 100);
+            const rectInterior = new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 200, clientY: 80 });
+            page.dispatchEvent(rectInterior);
+            expect(rectInterior.defaultPrevented).toBe(false);
+            expect(onHighlightActions).not.toHaveBeenCalled();
+            const rectInteriorDoubleClick = new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 200, clientY: 80 });
+            page.dispatchEvent(rectInteriorDoubleClick);
+            expect(rectInteriorDoubleClick.defaultPrevented).toBe(false);
+            expect(onActivate).not.toHaveBeenCalled();
+            page.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, ctrlKey: true, clientX: 200, clientY: 80 }));
+            expect(onHover).toHaveBeenLastCalledWith(expect.anything(), expect.any(MouseEvent), undefined, '');
+            page.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 152, clientY: 80 }));
+            page.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 152, clientY: 80 }));
+            expect(onHighlightActions).toHaveBeenCalledTimes(2);
+            expect(onHighlightActions).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ subpath: subpaths[1] }), expect.any(MouseEvent));
+            page.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 152, clientY: 80 }));
+            expect(onActivate).toHaveBeenCalledWith([expect.objectContaining({ subpath: subpaths[1] })], expect.any(MouseEvent));
+            page.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, ctrlKey: true, clientX: 152, clientY: 80 }));
+            expect(onHover).toHaveBeenCalledWith(expect.anything(), expect.any(MouseEvent), expect.objectContaining({ subpath: subpaths[1] }), pdf.path);
+            overlays[0].getBoundingClientRect = () => new DOMRect(20, 30, 100, 100);
+            onHighlightActions.mockClear();
+            const squareInterior = new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 50, clientY: 80 });
+            square.dispatchEvent(squareInterior);
+            expect(squareInterior.defaultPrevented).toBe(false);
+            expect(onHighlightActions).not.toHaveBeenCalled();
+            onActivate.mockClear();
+            const squareInteriorDoubleClick = new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 50, clientY: 80 });
+            square.dispatchEvent(squareInteriorDoubleClick);
+            expect(squareInteriorDoubleClick.defaultPrevented).toBe(false);
+            expect(onActivate).not.toHaveBeenCalled();
+            square.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, ctrlKey: true, clientX: 50, clientY: 80 }));
+            expect(onHover).toHaveBeenLastCalledWith(expect.anything(), expect.any(MouseEvent), undefined, '');
+            square.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 22, clientY: 80 }));
+            expect(onHighlightActions).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+                anchor: square, subpath: '#page=1&annotation=7R', backlinks: [expect.objectContaining({ subpath: subpaths[0] })],
+            }), expect.any(MouseEvent));
+            square.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 22, clientY: 80 }));
+            expect(onActivate).toHaveBeenCalledWith([expect.objectContaining({ subpath: subpaths[0] })], expect.any(MouseEvent));
+            square.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, ctrlKey: true, clientX: 22, clientY: 80 }));
+            expect(onHover).toHaveBeenCalledWith(expect.anything(), expect.any(MouseEvent), expect.objectContaining({ subpath: subpaths[0] }), pdf.path);
+        } finally {
+            dispose();
+            if (original) Object.defineProperty(Range.prototype, 'getClientRects', original);
+            else Reflect.deleteProperty(Range.prototype, 'getClientRects');
             container.remove();
         }
     });

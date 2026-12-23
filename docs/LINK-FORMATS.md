@@ -22,6 +22,21 @@ it unchanged. This is not a resolver, URL rewriter, or validator of vault paths.
 For example, `#page=2&annotation=40R1&note=40R1` keeps the ordinary PDF annotation
 destination. Navigation requests the note only when `note` matches `annotation`.
 Readers that do not implement notes can still follow the annotation link.
+PDF area embeds can include both `rect` and `annotation`: the rectangle enables
+a PDF++-compatible crop, and the annotation identifies the editable Square.
+Display sizing uses Obsidian's native width alias, for example
+`![[paper.pdf#page=2&rect=1,2,30,40|350]]`, retaining PDF++ compatibility.
+`getEmbedWidth` and `setEmbedWidth` read/write wiki aliases and Markdown image
+labels without changing crop geometry. Fit removes the numeric size; changing
+a PDF size also removes the older fragment `width` to avoid conflicting sizes.
+
+HTML area links use the versioned `area`, `v`, `anchor`, `rect` and `width`
+parameters through `buildAnnotationSubpath` and `parseAnnotationSubpath`. The
+rectangle is relative to the uniquely identified saved anchor at the captured
+layout width. Invalid, duplicate or unrecognized parameters are rejected.
+HTML uses the same display-width alias. Its fragment `width` remains the
+capture-layout width and MUST NOT be changed when resizing the Markdown crop.
+Resizing changes the note only, not PDF annotations or saved HTML/SingleFile metadata.
 
 `tests/link-format-stewardship.test.ts` requires the current catalog IDs, runs
 each example using its declared kind, and scans commons `src/**/*.ts`

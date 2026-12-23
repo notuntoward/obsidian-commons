@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPdfFigureBlocks, findPdfImageBlocks, findPdfTextBlock, findPdfTextBlocks, pdfTextBlockAnchor } from '../src/pdf/text-blocks';
+import { findPdfFigureBlocks, findPdfFigureBlocksAsync, findPdfImageBlocks, findPdfTextBlock, findPdfTextBlocks, pdfTextBlockAnchor } from '../src/pdf/text-blocks';
 
 function item(str: string, x: number, y: number, width: number, size = 10) {
     return { str, transform: [size, 0, 0, size, x, y], width, height: size };
@@ -108,6 +108,90 @@ describe('PDF image blocks', () => {
             [80, 300, 190, 400],
         ]);
         expect(blocks.every((block) => block.kind === 'image' && block.text === '')).toBe(true);
+    });
+
+    it('keeps nearby disconnected figures separate until a path bridges them', () => {
+        const path = (rect: number[]) => [22, [], rect];
+        const rects = [
+            [0, 0, 10, 30], [110, 0, 150, 30],
+            [30, 0, 40, 30], [65, 0, 75, 30],
+        ];
+        const find = (paths: number[][]) => findPdfFigureBlocks({
+            fnArray: paths.map(() => 91), argsArray: paths.map(path),
+        }, 600, 800).map((block) => block.rect);
+        expect(find(rects)).toEqual([[0, 0, 75, 30], [110, 0, 150, 30]]);
+        expect(find([...rects, [88, 0, 95, 30]])).toEqual([[0, 0, 150, 30]]);
+    });
+
+    it('matches pairwise figure connectivity across varied path layouts', () => {
+        let seed = 1729;
+        const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+        for (let trial = 0; trial < 80; trial++) {
+            const paths = Array.from({ length: 40 }, () => {
+                const x = Math.floor(random() * 500), y = Math.floor(random() * 650);
+                return [x, y, x + 1 + Math.floor(random() * 70), y + 1 + Math.floor(random() * 70)];
+            });
+            const remaining = new Set(paths.map((_, index) => index));
+            const expected: number[][] = [];
+            while (remaining.size) {
+                const first = remaining.values().next().value!;
+                remaining.delete(first);
+                const component = [first];
+                for (let cursor = 0; cursor < component.length; cursor++) {
+                    const a = paths[component[cursor]];
+                    for (const index of remaining) {
+                        const b = paths[index];
+                        if (a[0] <= b[2] + 25 && a[2] >= b[0] - 25 && a[1] <= b[3] + 25 && a[3] >= b[1] - 25) {
+                            remaining.delete(index);
+                            component.push(index);
+                        }
+                    }
+                }
+                const rect = [
+                    Math.min(...component.map((index) => paths[index][0])),
+                    Math.min(...component.map((index) => paths[index][1])),
+                    Math.max(...component.map((index) => paths[index][2])),
+                    Math.max(...component.map((index) => paths[index][3])),
+                ];
+                if (rect[2] - rect[0] >= 30 && rect[3] - rect[1] >= 24) expected.push(rect);
+            }
+            expected.sort((a, b) => b[3] - a[3] || a[0] - b[0]);
+            expect(findPdfFigureBlocks({
+                fnArray: paths.map(() => 91), argsArray: paths.map((rect) => [22, [], rect]),
+            }, 600, 800).map((block) => block.rect)).toEqual(expected);
+        }
+    });
+
+    it('processes a dense page without blocking timers', async () => {
+        const fnArray = new Uint8Array(1_800_000);
+        const argsArray: unknown[] = Array(fnArray.length);
+        for (let index = 0; index < 90_000; index++) {
+            const x = 100 + index % 200, y = 250 + Math.floor(index / 200) % 100;
+            fnArray[index * 20] = 91;
+            argsArray[index * 20] = [22, [], [x, y, x + 2, y + 2]];
+        }
+        let previous = performance.now(), maximumGap = 0;
+        const timer = setInterval(() => {
+            const now = performance.now();
+            maximumGap = Math.max(maximumGap, now - previous);
+            previous = now;
+        }, 20);
+        const start = performance.now();
+        try {
+            const blocks = await findPdfFigureBlocksAsync({ fnArray, argsArray }, window, 600, 800);
+            expect(blocks.map((block) => block.rect)).toEqual([[100, 250, 301, 351]]);
+            expect(maximumGap).toBeGreaterThan(0);
+            expect(maximumGap).toBeLessThan(750);
+            expect(performance.now() - start).toBeLessThan(15_000);
+        } finally {
+            clearInterval(timer);
+        }
+    }, 20_000);
+
+    it('handles finite coordinates too large for safe grid iteration', () => {
+        const rect = [1e30, 0, 1e30 + 1e15, 30];
+        const blocks = findPdfFigureBlocks({ fnArray: [91], argsArray: [[22, [], rect]] }, 600, 800);
+        expect(blocks.map((block) => block.rect)).toEqual([rect]);
     });
 
     it('finds painted images through nested transforms and ignores tiny ones', () => {

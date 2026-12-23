@@ -864,19 +864,20 @@ export async function recolorPdfHighlight(
     const found = findAnnotationRef(pdf, id);
     if (!found) throw new Error(`PDF annotation ${id} no longer exists.`);
     const { annotation } = found;
-    if (annotation.get(PDFName.of('Subtype')) !== PDFName.of('Highlight') ||
+    const subtype = annotation.get(PDFName.of('Subtype'));
+    if ((subtype !== PDFName.of('Highlight') && subtype !== PDFName.of('Square')) ||
         annotation.get(PDFName.of('HTMLPlusPlusAppearance')) !== PDFName.of('v1') ||
         !annotation.has(PDFName.of('AP'))) {
-        throw new Error('Only highlights with an owned appearance can be recolored safely.');
+        throw new Error('Only highlights and rectangles with an owned appearance can be recolored safely.');
     }
     const rect = annotation.lookup(PDFName.of('Rect'), PDFArray);
-    const quads = annotation.lookup(PDFName.of('QuadPoints'), PDFArray);
+    const quads = subtype === PDFName.of('Highlight') ? annotation.lookup(PDFName.of('QuadPoints'), PDFArray) : undefined;
     const oldColor = annotation.lookup(PDFName.of('C'), PDFArray);
     if (rect.size() !== 4 || oldColor.size() !== 3) throw new Error('The PDF annotation has invalid bounds or color.');
     const numbers = (array: PDFArray): number[] =>
         Array.from({ length: array.size() }, (_, index) => array.lookup(index, PDFNumber).asNumber());
     const bounds = numbers(rect) as PdfAnnotationRect;
-    const points = numbers(quads);
+    const points = quads ? numbers(quads) : undefined;
     const expected = markupAppearance(pdf.context, bounds, numbers(oldColor) as [number, number, number], points);
     const appearances = annotation.lookup(PDFName.of('AP'), PDFDict);
     const current = appearances.lookup(PDFName.of('N'));

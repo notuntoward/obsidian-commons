@@ -117,16 +117,32 @@ export interface PdfHighlightActionTarget {
     backlinks: PdfBacklinkOccurrence[];
 }
 
+function isNearPdfRegionEdge(rect: DOMRect, x: number, y: number): boolean {
+    const tolerance = 5;
+    return rect.width > 0 && rect.height > 0 &&
+        x >= rect.left - tolerance && x <= rect.right + tolerance &&
+        y >= rect.top - tolerance && y <= rect.bottom + tolerance &&
+        Math.min(Math.abs(x - rect.left), Math.abs(x - rect.right),
+            Math.abs(y - rect.top), Math.abs(y - rect.bottom)) <= tolerance;
+}
+
 export function pdfNativeHighlightsAtPoint(target: Element, x: number, y: number): HTMLElement[] {
     const page = target.closest('.page');
     const win = target.ownerDocument.defaultView;
     if (!page || !win) return [];
-    const direct = target.closest<HTMLElement>('section.highlightAnnotation[data-annotation-id]');
-    if (direct && page.contains(direct)) return [direct];
+    const direct = target.closest<HTMLElement>('section.highlightAnnotation[data-annotation-id], section.squareAnnotation[data-annotation-id]');
+    if (direct && page.contains(direct)) {
+        return !direct.classList.contains('squareAnnotation') || isNearPdfRegionEdge(direct.getBoundingClientRect(), x, y) ? [direct] : [];
+    }
     if (target.closest('.textLayer')) {
-        return Array.from(page.querySelectorAll<HTMLElement>('section.highlightAnnotation[data-annotation-id]'))
-            .filter((element) => Array.from(element.getClientRects()).some((rect) =>
-                x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom));
+        return Array.from(page.querySelectorAll<HTMLElement>('section.highlightAnnotation[data-annotation-id], section.squareAnnotation[data-annotation-id]'))
+            .filter((element) => {
+                if (element.classList.contains('squareAnnotation')) {
+                    return isNearPdfRegionEdge(element.getBoundingClientRect(), x, y);
+                }
+                return Array.from(element.getClientRects()).some((rect) =>
+                    x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom);
+            });
     }
     const ids = new Set(target.closest('[aria-owns]')?.getAttribute('aria-owns')?.split(/\s+/) ?? []);
     return Array.from(ids, (id) => target.ownerDocument.getElementById(id)).filter((element): element is HTMLElement => {
@@ -143,7 +159,7 @@ function removeLeafLayers(leaf: WorkspaceLeaf): void {
     root?.querySelectorAll<HTMLElement>('.commons-pdf-backlink-layer').forEach((element) => element.remove());
 }
 
-const BACKLINK_STYLE_VERSION = '4';
+const BACKLINK_STYLE_VERSION = '5';
 
 function installBacklinkStyles(doc: Document): void {
     const existing = doc.querySelector<HTMLStyleElement>('style[data-commons-pdf-backlinks]');
@@ -164,6 +180,11 @@ function installBacklinkStyles(doc: Document): void {
     opacity: 0.32;
     border-radius: 2px;
     pointer-events: none;
+}
+.commons-pdf-backlink-region {
+    box-sizing: border-box;
+    border: 2px solid;
+    opacity: 0.9;
 }
 ${linkedMarkCss()}`;
     (doc.head ?? doc.documentElement).appendChild(style);
@@ -195,7 +216,9 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
             const matches = new Map<PdfBacklinkOccurrence, HTMLElement>();
             for (const highlight of page?.querySelectorAll<HTMLElement>('.commons-pdf-backlink-highlight') ?? []) {
                 const rect = highlight.getBoundingClientRect();
-                if (event.clientX < rect.left || event.clientX > rect.right ||
+                if (highlight.classList.contains('commons-pdf-backlink-region')) {
+                    if (!isNearPdfRegionEdge(rect, event.clientX, event.clientY)) continue;
+                } else if (event.clientX < rect.left || event.clientX > rect.right ||
                     event.clientY < rect.top || event.clientY > rect.bottom) continue;
                 const occurrence = occurrences.get(highlight);
                 if (!occurrence) continue;
@@ -367,7 +390,7 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
             pdfViewer: resolved.pdfViewer as PdfViewerHandle['pdfViewer'],
             scrollContainer: resolved.containerEl.querySelector<HTMLElement>('.pdf-viewer-container') ?? resolved.containerEl,
         };
-        type PagePaint = { originLeft: number; originTop: number; scaleX: number; scaleY: number; items: Array<{ occurrence: PdfBacklinkOccurrence; fragments: DOMRect[]; nativeHighlight: boolean }> };
+        type PagePaint = { originLeft: number; originTop: number; scaleX: number; scaleY: number; items: Array<{ occurrence: PdfBacklinkOccurrence; fragments: DOMRect[]; nativeAnnotation: boolean; region: boolean }> };
         const paints = new Map<HTMLElement, PagePaint>();
         for (const occurrence of backlinks.resolved) {
             const parsed = parsePdfSubpath(occurrence.subpath);
@@ -410,7 +433,8 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
             }
             paint.items.push({
                 occurrence, fragments: target.fragments,
-                nativeHighlight: target.section?.classList.contains('highlightAnnotation') ?? false,
+                nativeAnnotation: target.section?.matches('.highlightAnnotation, .squareAnnotation') ?? false,
+                region: target.kind === 'rect' || (target.section?.classList.contains('squareAnnotation') ?? false),
             });
         }
 
@@ -421,8 +445,8 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
             layer.className = 'commons-pdf-backlink-layer';
             layer.style.setProperty('--commons-linked-mark-scale', String(handle.pdfViewer.currentScale || 1));
             const marked = new Set<string>();
-            for (const { occurrence, fragments, nativeHighlight } of paint.items) {
-                const color = nativeHighlight ? 'transparent' : options.getColor?.(occurrence) ?? 'rgba(255, 214, 10, 0.42)';
+            for (const { occurrence, fragments, nativeAnnotation, region } of paint.items) {
+                const color = nativeAnnotation ? 'transparent' : options.getColor?.(occurrence) ?? 'rgba(255, 214, 10, 0.42)';
                 const last = fragments[fragments.length - 1];
                 if (last && !marked.has(occurrence.subpath)) {
                     marked.add(occurrence.subpath);
@@ -435,13 +459,15 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
                 for (const fragment of fragments) {
                     const highlight = page.ownerDocument.createElement('span');
                     highlight.className = 'commons-pdf-backlink-highlight';
+                    if (region) highlight.classList.add('commons-pdf-backlink-region');
                     highlight.dataset.source = occurrence.sourcePath;
                     highlight.dataset.subpath = occurrence.subpath;
                     highlight.style.left = `${(fragment.left - paint.originLeft) * paint.scaleX}px`;
                     highlight.style.top = `${(fragment.top - paint.originTop) * paint.scaleY}px`;
                     highlight.style.width = `${fragment.width * paint.scaleX}px`;
                     highlight.style.height = `${fragment.height * paint.scaleY}px`;
-                    highlight.style.backgroundColor = color;
+                    if (region) highlight.style.borderColor = color;
+                    else highlight.style.backgroundColor = color;
                     occurrences.set(highlight, occurrence);
                     layer.append(highlight);
                 }

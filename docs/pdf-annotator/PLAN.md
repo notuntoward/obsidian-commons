@@ -502,7 +502,8 @@ stage unimplemented, not falsely complete.
   `/Popup`, `/Rect` and `/Open` fields for other readers. The disposable
   `note-parity.spec.ts` requires equal HTML and PDF observations, including
   the N key, the paragraph context-menu note, image anchors with Copy image,
-  local drafts and the recovery dialog.
+  local drafts and the recovery dialog. Automated parity and full stage gates
+  pass (2026-12-22); the Main-session check remains.
 - [x] Implement a link that opens an attached PDF annotation note, including
   HTML's conditional "Copy note link" action. The user deferred this parity
   work from Stage 13.6; a highlight link alone does not open the note.
@@ -519,13 +520,22 @@ stage unimplemented, not falsely complete.
   the new document's current page; the disposable history spec fails on any
   logged error and passes six rapid undo/redo pairs with exact bytes. See
   [HANDOFF.md](../HANDOFF.md#stage-137--pdf-note-cards-links-and-viewer-refresh).
-- [ ] Complete the approved 13.0 parity matrix, including PDF-to-note workflows
+- [x] Complete the approved 13.0 parity matrix, including PDF-to-note workflows
   and viewer actions not already delivered. Apple, mobile and cloud-sync testing
   is deferred to Stage 13.8. Track each deferred or excluded feature with its
-  decision and evidence; do not declare full parity otherwise.
-- [ ] Run affected unit, browser and disposable app regressions at the
+  decision and evidence; do not declare full parity otherwise. Approved desktop
+  surfaces, compatibility limits and unapproved/deferred features are tracked in
+  the desktop parity table below; updated Steady Links and HTML++ now pass in
+  both plugin load orders, while old mixed-version Steady Links builds remain a
+  documented compatibility limit.
+- [x] Run affected unit, browser and disposable app regressions at the
   appropriate user-approved stage gate; validate the real visible behavior and
   artifacts, report manual checks and refresh documentation/settings guidance.
+  2026-12-22: commons passed 82 files / 1,056 tests; all 14 inventory checks
+  passed; HTML++ full build passed (including 38 files / 434 unit tests and
+  zero lint/community-review findings) and its 211-test browser suite passed.
+  Affected disposable app specs passed, including updated Steady Links in both
+  load orders; real-document cases remain excluded by the recorded decision.
 - [x] Keep [Stage 14](../keyboard-peek/PLAN.md#stage-14--multi-format-annotation-providers-and-upstream-sync-not-started)
   deferred. The HTML/PDF work already covers local annotation and backlink
   workflows; a new provider adds value only for an actual external format the
@@ -545,6 +555,9 @@ stage unimplemented, not falsely complete.
 
 **Exit:** accepted scoped feature matrix, no unacknowledged preview or HTML
 regressions, documented compatibility limits and explicit remaining work.
+Status (2026-12-22): automated integration gates are green and the matrix and
+compatibility limits are documented; the manual user checks recorded above
+remain open.
 
 ## Stage 13.8 — Apple, mobile and cloud-sync testing
 

@@ -139,17 +139,18 @@ describe('commons guardrails', () => {
         expect(offenders.map((f) => f.rel)).toEqual([]);
     });
 
-    it('keeps keyboard-peek free of HTML++ and Steady Links selectors, keys, and imports', () => {
+    it('keeps preview and area controls free of consumer selectors, keys, and imports', () => {
         // Consumers own link syntax, surfaces, and CSS classes. Commons must stay generic.
         const forbidden = [
             /html-?plus|html\+\+/i,
             /steady-?links/i,
             /keepLinksSteady/,
+            /\.hpp-/,
             /hpp[:\-_]/,
             /from\s+['"][^'"]*(html-plus|steady-links)[^'"]*['"]/i,
         ];
         const offenders = library
-            .filter((f) => f.rel.startsWith('keyboard-peek/'))
+            .filter((f) => f.rel.startsWith('keyboard-peek/') || f.rel === 'links/embed-resize.ts')
             .flatMap((f) => forbidden.filter((re) => re.test(f.code)).map((re) => f.rel + ' ' + re));
         expect(offenders).toEqual([]);
     });

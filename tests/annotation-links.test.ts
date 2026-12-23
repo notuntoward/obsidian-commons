@@ -37,6 +37,26 @@ describe('annotation links', () => {
         expect(() => buildAnnotationSubpath({ type: 'note', id: 'x' })).toThrow(TypeError);
     });
 
+    it('round-trips versioned area geometry and rejects ambiguous or invalid fragments', () => {
+        const area = {
+            type: 'area' as const, id: '1', anchor: 'hpp-area-anchor-1',
+            rect: { left: -8.5, top: 12, right: 58, bottom: 72 },
+            layoutWidth: 920, color: 'yellow',
+        };
+        const subpath = buildAnnotationSubpath(area);
+        expect(subpath).toBe('#area=1&v=1&anchor=hpp-area-anchor-1&rect=-8.5%2C12%2C58%2C72&width=920&color=yellow');
+        expect(parseAnnotationSubpath(subpath)).toEqual(area);
+        for (const bad of [
+            '#area=1&v=2&anchor=a&rect=1,2,3,4&width=920',
+            '#area=1&v=1&anchor=a&rect=1,2,3,4&width=0',
+            '#area=1&v=1&anchor=a&rect=3,2,1,4&width=920',
+            '#area=1&v=1&anchor=a&rect=1,2,Infinity,4&width=920',
+            '#area=1&v=1&anchor=a&rect=1,2,3,4&width=920&hl=1',
+            '#area=1&area=2&v=1&anchor=a&rect=1,2,3,4&width=920',
+        ]) expect(parseAnnotationSubpath(bad), bad).toBeNull();
+        expect(() => buildAnnotationSubpath({ ...area, rect: { ...area.rect, right: -9 } })).toThrow(TypeError);
+    });
+
     it('renders only declared template variables and rejects unknown names', () => {
         expect(renderLinkTemplate('> {{text}}\n> {{link}}', { text: 'quoted', link: '[[page.html]]' }))
             .toBe('> quoted\n> [[page.html]]');

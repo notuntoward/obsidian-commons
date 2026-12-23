@@ -294,6 +294,20 @@ describe('PDF direct editing', () => {
             .rejects.toThrow('appearance');
     });
 
+    it('recolors an owned square annotation without changing its bounds or contents', async () => {
+        const square = await createPdfSquare(await fixture(), {
+            page: 1, rect: [35, 150, 155, 210], contents: 'rectangle text', color: [1, 0, 0],
+        });
+        const recolored = await recolorPdfHighlight(square.bytes, square.id, [0.2, 0.4, 0.6]);
+        const pdf = await PDFDocument.load(recolored, { updateMetadata: false });
+        const annotation = pdf.context.lookup(pdf.getPage(0).node.Annots()!.get(0), PDFDict);
+        expect(annotation.lookup(PDFName.of('C'), PDFArray).asArray().map((n) => (n as PDFNumber).asNumber()))
+            .toEqual([0.2, 0.4, 0.6]);
+        expect(annotation.lookup(PDFName.of('Rect'), PDFArray).asArray().map((n) => (n as PDFNumber).asNumber()))
+            .toEqual([35, 150, 155, 210]);
+        expect(annotation.lookup(PDFName.of('Contents'), PDFHexString).decodeText()).toBe('rectangle text');
+    });
+
     it('creates, edits and deletes supported annotations incrementally', async () => {
         const original = await fixture();
         const highlight = await createPdfHighlight(original, {

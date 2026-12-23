@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App, MarkdownRenderChild, TFile } from 'obsidian';
+import * as obsidian from 'obsidian';
 import {
     applyPdfRectEmbed,
+    installPdfRectEmbeds,
     buildPdfNoteSubpath,
     installPdfSubpathNavigation,
     PDF_NOTE_OPEN_EVENT,
@@ -11,7 +14,7 @@ import {
     scrollToPdfRect,
     type ResolvedPdfView,
 } from '../src/pdf';
-import { patchLeafSetEphemeralState, patchPdfEmbedFactory, patchPdfViewApplySubpath, patchPdfViewFactory, preparePdfNavigationPage, suppressPdfAnnotationHighlight } from '../src/internals';
+import { patchLeafSetEphemeralState, patchPdfEmbedFactory, patchPdfViewApplySubpath, patchPdfViewFactory, preparePdfNavigationPage, rememberPdfEmbedComponent, suppressPdfAnnotationHighlight } from '../src/internals';
 
 function domRect(left: number, top: number, width: number, height: number): DOMRect {
     return {
@@ -632,6 +635,167 @@ describe('patchLeafSetEphemeralState', () => {
 });
 
 describe('PDF rect embeds', () => {
+    it('can replace an area embed before the native viewer is constructed', () => {
+        const containerEl = document.createElement('div');
+        const file = new TFile();
+        const original = vi.fn((_context: unknown, _file: unknown, _subpath: string) => ({}));
+        const table = { pdf: original };
+        const app = { embedRegistry: { embedByExtension: table } } as unknown as App;
+        const replacement = Object.assign(new MarkdownRenderChild(containerEl), { loadFile: vi.fn() });
+        const onEmbed = vi.fn();
+        const choose = vi.fn((request: { subpath: string }) =>
+            request.subpath.includes('rect=') ? replacement : undefined);
+        const restore = patchPdfEmbedFactory(app, onEmbed, choose);
+        try {
+            expect(table.pdf({ containerEl }, file, '#page=1&rect=1,2,3,4')).toBe(replacement);
+            expect(original).not.toHaveBeenCalled();
+            expect(choose).toHaveBeenCalledOnce();
+            expect(table.pdf({ containerEl }, file, '#page=1')).toEqual({});
+            expect(original).toHaveBeenCalledOnce();
+            expect(onEmbed).toHaveBeenCalledOnce();
+        } finally {
+            restore?.();
+        }
+    });
+
+    it('releases the directly loaded document after rendering and stops on disposal', async () => {
+        const embed = document.createElement('div');
+        embed.className = 'internal-embed pdf-embed';
+        document.body.append(embed);
+        const file = new TFile();
+        const destroy = vi.fn(async () => undefined);
+        const render = vi.fn(() => ({ promise: Promise.resolve() }));
+        const getDocument = vi.fn(() => ({
+            promise: Promise.resolve({
+                getPage: async () => ({
+                    getViewport: () => ({ width: 595, height: 842, convertToViewportRectangle: () => [100, 612, 260, 692] }),
+                    render,
+                }),
+            }),
+            destroy,
+        }));
+        const pdfJs = vi.spyOn(obsidian, 'loadPdfJs').mockResolvedValue({ getDocument });
+        const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
+        const app = new App();
+        const offref = vi.fn();
+        Object.assign(app.vault, { readBinary: vi.fn(async () => new ArrayBuffer(1)), on: vi.fn(() => ({})), offref });
+        const original = vi.fn((_context: unknown, _file: unknown, _subpath: string) => ({}));
+        const table = { pdf: original };
+        Object.assign(app, { embedRegistry: { embedByExtension: table } });
+        const dispose = installPdfRectEmbeds(app);
+        const component = table.pdf({ containerEl: embed }, file, '#page=1&rect=100,150,260,230') as unknown as {
+            onload(): void;
+            loadFile(): Promise<void>;
+            onunload(): void;
+        };
+        try {
+            component.onload();
+            await component.loadFile();
+            await vi.waitFor(() => expect(destroy).toHaveBeenCalledOnce());
+            expect(getDocument).toHaveBeenCalledOnce();
+            expect(original).not.toHaveBeenCalled();
+            expect(embed.querySelector('.commons-pdf-rect-canvas')).not.toBeNull();
+            dispose();
+            expect(offref).toHaveBeenCalledOnce();
+            expect(embed.querySelector('.commons-pdf-rect-canvas')).toBeNull();
+            expect(destroy).toHaveBeenCalledOnce();
+        } finally {
+            component.onunload();
+            dispose();
+            context.mockRestore();
+            pdfJs.mockRestore();
+            embed.remove();
+        }
+    });
+
+    it('shows an explicit error when the PDF area cannot be read', async () => {
+        const embed = document.createElement('div');
+        embed.className = 'internal-embed pdf-embed';
+        document.body.append(embed);
+        const file = new TFile();
+        const readBinary = vi.fn(async () => { throw new Error('read failed'); });
+        const pdfJs = vi.spyOn(obsidian, 'loadPdfJs').mockResolvedValue({ getDocument: vi.fn() });
+        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const app = new App();
+        Object.assign(app.vault, { readBinary, on: vi.fn(() => ({})), offref: vi.fn() });
+        const table = { pdf: vi.fn((_context: unknown, _file: unknown, _subpath: string) => ({})) };
+        Object.assign(app, { embedRegistry: { embedByExtension: table } });
+        const dispose = installPdfRectEmbeds(app);
+        const component = table.pdf({ containerEl: embed }, file, '#page=1&rect=100,150,260,230') as unknown as {
+            onload(): void;
+            loadFile(): Promise<void>;
+            onunload(): void;
+        };
+        try {
+            component.onload();
+            await component.loadFile();
+            expect(readBinary).toHaveBeenCalledOnce();
+            expect(embed.textContent).toContain('Could not render PDF area');
+            expect(log).toHaveBeenCalledOnce();
+        } finally {
+            component.onunload();
+            dispose();
+            log.mockRestore();
+            pdfJs.mockRestore();
+            embed.remove();
+        }
+    });
+
+    it('takes over an already indexed rectangle embed when the service installs', async () => {
+        const embed = document.createElement('div');
+        embed.className = 'internal-embed pdf-embed';
+        document.body.append(embed);
+        const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(Object.assign({} as CanvasRenderingContext2D, { drawImage: vi.fn() }));
+        const render = vi.fn(() => ({ promise: Promise.resolve() }));
+        rememberPdfEmbedComponent({
+            containerEl: embed, subpath: '#page=1&rect=100,150,260,230',
+            viewer: { child: { pdfViewer: { pdfDocument: {
+                getPage: async () => ({
+                    getViewport: () => ({ width: 595, height: 842, convertToViewportRectangle: () => [100, 612, 260, 692] }),
+                    render,
+                }),
+            } } } },
+        });
+        const cancel = installPdfRectEmbeds(new App());
+        try {
+            await vi.waitFor(() => expect(embed.querySelector('.commons-pdf-rect-canvas')).not.toBeNull());
+        } finally {
+            cancel();
+            context.mockRestore();
+        }
+    });
+    it('renders only the crop-sized surface without annotation appearances', async () => {
+        const embed = document.createElement('div');
+        embed.className = 'internal-embed pdf-embed';
+        document.body.append(embed);
+        const render = vi.fn((_options: Record<string, unknown>) => ({ promise: Promise.resolve() }));
+        const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+            return Object.assign({} as CanvasRenderingContext2D, { canvas: this, drawImage: vi.fn() });
+        });
+        const cancel = applyPdfRectEmbed({
+            containerEl: embed, subpath: '#page=1&rect=100,150,260,230&annotation=5R&color=yellow',
+            viewer: { child: { pdfViewer: { pdfDocument: {
+                getPage: async () => ({
+                    getViewport: ({ scale }: { scale: number }) => ({
+                        width: 595 * scale, height: 842 * scale,
+                        convertToViewportRectangle: () => [100 * scale, 612 * scale, 260 * scale, 692 * scale],
+                    }),
+                    render,
+                }),
+            } } } },
+        }, { attempts: 2, intervalMs: 1 });
+        try {
+            await vi.waitFor(() => expect(render).toHaveBeenCalledOnce());
+            expect(render.mock.calls[0][0]).toMatchObject({
+                annotationMode: 0,
+                transform: [1, 0, 0, 1, -100, -612],
+                canvasContext: { canvas: { width: 160, height: 80 } },
+            });
+        } finally {
+            cancel();
+            context.mockRestore();
+        }
+    });
     it('parses width and ignores it for normal links', () => {
         // width is read only by the embed path; the subpath parser leaves it out.
         expect(parsePdfSubpath('#page=2&rect=60,180,540,420&width=300')).toEqual({ page: 2, rect: [60, 180, 540, 420] });

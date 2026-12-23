@@ -138,3 +138,5 @@ export * from './url';
 export * from './syntax';
 export * from './linked-marks';
 export * from './interaction';
+export * from './embed-size';
+export * from './embed-resize';

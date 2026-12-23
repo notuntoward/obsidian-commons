@@ -10,8 +10,8 @@
  *
  * Nothing here may throw: a failed lookup yields `undefined`/`false`/`null`.
  */
-import { WorkspaceSplit } from 'obsidian';
-import type { App, Command, MarkdownSubView, MarkdownView, Scope, WorkspaceLeaf, WorkspaceParent } from 'obsidian';
+import { TFile, WorkspaceSplit } from 'obsidian';
+import type { App, Command, Component, MarkdownSubView, MarkdownView, Scope, WorkspaceLeaf, WorkspaceParent } from 'obsidian';
 
 const scriptWindow = typeof activeWindow === 'undefined' ? undefined : activeWindow;
 
@@ -805,7 +805,21 @@ interface EmbedRegistryInternal {
  * The component exposes `subpath`, `containerEl` and `viewer`. Returns a
  * restore function, or null when the factory is unavailable.
  */
-export function patchPdfEmbedFactory(app: App, onEmbed: (component: unknown) => void): (() => void) | null {
+export interface PdfEmbedRequest {
+    containerEl: HTMLElement;
+    file: TFile;
+    subpath: string;
+}
+
+export interface PdfEmbedReplacement extends Component {
+    loadFile(): void | Promise<void>;
+}
+
+export function patchPdfEmbedFactory(
+    app: App,
+    onEmbed: (component: unknown) => void,
+    replace?: (request: PdfEmbedRequest) => PdfEmbedReplacement | undefined,
+): (() => void) | null {
     try {
         const registry = (app as App & { embedRegistry?: EmbedRegistryInternal }).embedRegistry;
         const table = registry?.embedByExtension;
@@ -813,6 +827,19 @@ export function patchPdfEmbedFactory(app: App, onEmbed: (component: unknown) => 
         if (!table || typeof original !== 'function') return null;
         let active = true;
         const wrapped = function patchedPdfEmbed(this: unknown, ...args: unknown[]): unknown {
+            if (active && replace) {
+                try {
+                    const context = args[0] as { containerEl?: HTMLElement } | undefined;
+                    const file = args[1];
+                    const subpath = args[2];
+                    if (context?.containerEl?.ownerDocument && file instanceof TFile && typeof subpath === 'string') {
+                        const replacement = replace({ containerEl: context.containerEl, file, subpath });
+                        if (replacement) return replacement;
+                    }
+                } catch (error) {
+                    console.error('commons/pdf: could not replace PDF embed', error);
+                }
+            }
             const component = (original as (...a: unknown[]) => unknown).apply(this, args);
             try {
                 if (active) {
