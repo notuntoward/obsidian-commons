@@ -25,6 +25,7 @@ const browserCleanEntries = [
     'properties',
     'litnote',
     'youtube',
+    'outline',
 ];
 
 describe('bundling', () => {

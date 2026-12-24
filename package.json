@@ -33,7 +33,8 @@
 		"./litnote": "./src/litnote/index.ts",
 		"./testing": "./src/testing/index.ts",
 		"./testing/obsidian-mock": "./src/testing/obsidian-mock.ts",
-		"./package.json": "./package.json"
+		"./package.json": "./package.json",
+		"./outline": "./src/outline/index.ts"
 	},
 	"typesVersions": {
 		"*": {
@@ -87,6 +88,9 @@
 			],
 			"pdf/direct-edit": [
 				"src/pdf/direct-edit.ts"
+			],
+			"outline": [
+				"src/outline/index.ts"
 			],
 			"preview-focus": [
 				"src/preview-focus/index.ts"

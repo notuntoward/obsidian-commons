@@ -1,5 +1,6 @@
 import type { ResolvedPdfView } from './native';
 import { getPdfOutlineDestination } from '../internals';
+import { setOutlineDepths, type OutlineNode } from '../outline/types';
 
 export interface PdfOutlineLink {
     title: string;
@@ -8,6 +9,14 @@ export interface PdfOutlineLink {
     name?: string;
     offset?: { left: number; top: number; zoom?: number };
 }
+
+export interface PdfOutlineTarget {
+    page: number;
+    name?: string;
+    offset?: { left: number; top: number; zoom?: number };
+}
+
+export type PdfOutlineNode = OutlineNode<PdfOutlineTarget>;
 
 /** Resolve the native outline row that owns an element, even with repeated titles. */
 export async function readPdfOutlineLinkForElement(view: unknown, element: HTMLElement): Promise<PdfOutlineLink | null> {
@@ -68,8 +77,7 @@ async function pageForDestination(
     return { page: pageIndex + 1, ...(name ? { name } : {}), ...(offset ? { offset } : {}) };
 }
 
-/** Read navigable outline entries from a resolved native PDF.js viewer. */
-export async function readPdfOutlineLinks(view: ResolvedPdfView): Promise<PdfOutlineLink[]> {
+export async function readPdfOutlineTree(view: ResolvedPdfView): Promise<PdfOutlineNode[]> {
     const pdfDocument = view.pdfDocument as PdfOutlineDocument;
     if (typeof pdfDocument.getOutline !== 'function') return [];
     const outline = await pdfDocument.getOutline.call(pdfDocument);
@@ -77,19 +85,46 @@ export async function readPdfOutlineLinks(view: ResolvedPdfView): Promise<PdfOut
     if (!Array.isArray(outline) || typeof pageCount !== 'number' ||
         !Number.isInteger(pageCount) || pageCount < 1) return [];
 
-    const links: PdfOutlineLink[] = [];
-    const visit = async (items: unknown[], depth: number): Promise<void> => {
+    const visit = async (items: unknown[], depth: number): Promise<PdfOutlineNode[]> => {
+        const nodes: PdfOutlineNode[] = [];
         for (const value of items) {
             if (!value || typeof value !== 'object') continue;
             const item = value as PdfOutlineItem;
             const title = typeof item.title === 'string' ? item.title.trim() : '';
-            if (title && item.dest !== undefined) {
-                const target = await pageForDestination(pdfDocument, item.dest, pageCount);
-                if (target) links.push({ title, depth, ...target });
+            const target = title && item.dest !== undefined
+                ? await pageForDestination(pdfDocument, item.dest, pageCount)
+                : null;
+            const nested = Array.isArray(item.items) ? await visit(item.items, depth + 1) : [];
+            if (!title && !nested.length) continue;
+            if (!title) {
+                nodes.push(...nested.map((child) => ({ ...child, depth })));
+                continue;
             }
-            if (Array.isArray(item.items)) await visit(item.items, depth + 1);
+            nodes.push({
+                label: title,
+                depth,
+                items: nested,
+                target: target ?? undefined,
+                source: 'embedded',
+            });
+        }
+        return nodes;
+    };
+    const nodes = await visit(outline, 0);
+    setOutlineDepths(nodes);
+    return nodes;
+}
+
+/** Read navigable outline entries from a resolved native PDF.js viewer. */
+export async function readPdfOutlineLinks(view: ResolvedPdfView): Promise<PdfOutlineLink[]> {
+    const nodes = await readPdfOutlineTree(view);
+    const links: PdfOutlineLink[] = [];
+    const visit = (items: readonly PdfOutlineNode[]): void => {
+        for (const node of items) {
+            if (node.target) links.push({ title: node.label, depth: node.depth, ...node.target });
+            visit(node.items);
         }
     };
-    await visit(outline, 0);
+    visit(nodes);
     return links;
 }

@@ -6,6 +6,10 @@ decisions, incomplete work and verification gates.
 
 ## Completed foundations
 
+- [ ] Verify the DiCorato HTML TOC in Main: the page title now appears as the first row and tracks the reading position (commons `extractHtmlOutline` leading-title fix, see [`HANDOFF.md`](HANDOFF.md)). Consumer gates and the full commons sweep are held for user verification.
+
+- [ ] Verify shared HTML/PDF sidebar, thumbnail and table-of-contents controls in Main: matching left-side sidebar controls and identical Thumbnails/combined Table of contents menus; HTML has a scaled-document Thumbnails pane and shared outline panel; good PDF bookmarks keep the native TOC, while repaired PDF outlines open the shared panel. Commons targeted tests, HTML++ build, full browser suite and disposable HTML/PDF parity checks pass; Main verification remains. See [`HANDOFF.md`](HANDOFF.md).
+
 - [ ] Verify shared area-embed resizing in Main: native width aliases, native-derived hover grips, keyboard/exact-width controls, presets/Fit, independent duplicate occurrences and PDF++ 0.40.31 compatibility now have paired disposable coverage. The user confirmed one real PDF area capture and paste; the shared size controls and HTML area actions still need a Main check. Full gates now pass; see [`HANDOFF.md`](HANDOFF.md).
 
 - [x] Verify the reported large-PDF paste freeze in Main. Sampled stacks identified dense figure clustering and hidden-page scans; after the fix the user confirmed one real capture and paste worked without freezing.
