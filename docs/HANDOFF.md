@@ -8,6 +8,16 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-12-24 - PDF text blocks split into paragraphs instead of whole columns
+
+- Refined `findPdfTextBlocks` after the first column-aware pass selected whole columns on page 2 of the Yan PDF: justified word gaps inside a column now join only when nearby column text covers the span, and paragraph boundaries follow first-line indents, justified short lines and a 0.6em vertical gap. Page 2 now yields separate paragraph blocks (e.g. the two-line opening paragraph, the Exercise paragraph and the long Although paragraph), while page 1's abstract splits at its headings.
+- Added four regressions in `tests/pdf-text-blocks.test.ts` (justified word gaps vs gutter, first-line indent, short justified line, slightly wider paragraph gap), all confirmed failing before the change. Targeted suite passes 19/19; commons typecheck passes. HTML++ was rebuilt and verified in `main.js` (SHA-256 `230dadbdaa68af9f8a2e51868c47a68a887432c0b1a8b9f2427a6a7ce548a992`; bundled new paragraph-gap/count markers `f>3*g` and `>=.75` present). Full commons check, consumer gates and Main verification remain held for user verification per commons rules.
+
+## 2026-12-24 - PDF text blocks follow columns instead of bridging across them
+
+- Fixed `findPdfTextBlocks` turning two-column text into wide cross-page blocks on the supplied Yan knee-osteoarthritis PDF (`Yan25kneeArthritisExerciseMod.pdf`): runs are now clustered by shared vertical extent and horizontal proximity rather than the loose bridge heuristic that could use margin headings to join unrelated columns. Superscript citation runs stay inline with their line instead of becoming stray blocks, and rotated margin watermark text is ignored.
+- Added regressions in `tests/pdf-text-blocks.test.ts` (column separation with margin headings and rotated text; inline author superscripts), both confirmed failing before the change. Targeted suite passes 15/15; commons typecheck passes. HTML++ was rebuilt through the `file:` junction and its `main.js` verified with the `leftEdge`/`rightEdge`/`minSize` fingerprint (SHA-256 `39f4e2387e7a566fd52a3d893c7dce5f75920a29b6646a463fbbb912a91ff8bf`). Full commons check, consumer gates and Main verification remain held for user verification per commons rules.
+
 ## 2026-12-24 - HTML outline includes the page title outside the content scope
 
 - Fixed `extractHtmlOutline` dropping a page title that sits in a header before `<main>`/`<article>` (DiCorato): when the chosen content scope excludes it, a visible level-1 heading preceding that scope is now included, so the TOC and scrollspy start at the title. Added regression `includes a page title in the header that precedes the main content` in `tests/outline.test.ts`, which failed before the change.

@@ -20,8 +20,9 @@ decisions, incomplete work and verification gates.
 - [x] HTML/PDF pins retain their object icon with an offscreen arrow badge; long-document groups enforce one-third direction caps, preserve current-view pins, allocate individual pins proportionally, and navigate from group choices.
 - [x] User verified the persistent HTML/PDF pin arrows, object icons, grouping and navigation in Main.
 - [ ] Diagnose the first PDF image-copy freeze after Obsidian startup. Fast retained copy timings and one non-freezing cold attempt do not establish a fix; the latest reproduction was interrupted. Full gates passed on 2026-12-22; the cold PDF image-copy outcome remains unverified (see the newest handoff).
-- [x] PDF text blocks keep tight two-column gutters apart and bridge citation superscript gaps without
-  merging columns; unit-tested in `tests/pdf-text-blocks.test.ts`.
+- [x] PDF text blocks follow columns and split paragraphs by first-line indent, justified short lines
+  and vertical gaps; superscript citations stay inline, rotated margin text is ignored, and
+  `tests/pdf-text-blocks.test.ts` covers them.
 
 - [x] Optional `commons/os` frame styles suppress dynamic iframe overlays during
   composited capture, resolve only the uniquely named frame in its owning window,

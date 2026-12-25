@@ -24,14 +24,51 @@ interface Line {
     top: number;
     size: number;
     parts: string[];
-    itemIds: number[];
+}
+
+interface TextRunBox {
+    id: number;
+    str: string;
+    left: number;
+    right: number;
+    bottom: number;
+    top: number;
+    size: number;
+}
+
+interface LineCluster {
+    runs: TextRunBox[];
+    left: number;
+    right: number;
+    bottom: number;
+    top: number;
+    size: number;
+    minSize: number;
+    leftEdge: TextRunBox;
+    rightEdge: TextRunBox;
 }
 
 const LINE_GAP = 0.9;
-/** How far a smaller superscript-like run may protrude above a line while bridging a citation gap. */
-const BRIDGE_Y_TOLERANCE = 0.25;
-const PARAGRAPH_GAP = 0.8;
+/** Wider gaps join only when nearby text covers that span, as in justified word spacing. */
+const MAX_WORD_GAP = 3;
+const WORD_GAP_CONTEXT = 2;
+/** A small superscript run may leave a wider gap to the main text that follows it. */
+const SUPERSCRIPT_GAP = 1.25;
+/** A run smaller than this share of its line is treated as superscript-like. */
+const SUPERSCRIPT_SIZE_RATIO = 0.9;
+/** Runs on one visual line share at least this share of the smaller run's height, including superscripts. */
+const VERTICAL_OVERLAP = 0.6;
+const PARAGRAPH_GAP = 0.6;
 const SIZE_RATIO = 1.25;
+/** A first line indented beyond this share of its font starts a new paragraph. */
+const INDENT_RATIO = 0.5;
+/** A justified line ending this far short of the column margin ends its paragraph. */
+const SHORT_LINE_RATIO = 0.75;
+/** Nearby lines sharing a right edge this closely establish a justified column margin. */
+const FLUSH_RIGHT_RATIO = 0.35;
+const FLUSH_RIGHT_MIN = 3;
+const FLUSH_RIGHT_SHARE = 0.75;
+const FLUSH_CONTEXT = 5;
 const ANCHOR_TEXT_LENGTH = 48;
 const POINT_SNAP = 24;
 const MIN_IMAGE_SIZE = 12;
@@ -322,8 +359,9 @@ function normalized(value: string): string {
 
 /** Groups text runs into lines and lines into paragraph blocks, in reading order (top to bottom, left to right). */
 export function findPdfTextBlocks(runs: readonly PdfTextRun[]): PdfTextBlock[] {
-    const items = runs
-        .filter((run) => normalized(run.str) && run.height > 0 && run.transform.length >= 6)
+    const items: TextRunBox[] = runs
+        .filter((run) => normalized(run.str) && run.height > 0 && run.transform.length >= 6 &&
+            run.transform[0] > 1e-6 && Math.abs(run.transform[1]) <= 0.1 * Math.abs(run.transform[0]))
         .map((run, id) => {
             const x = run.transform[4];
             const y = run.transform[5];
@@ -331,68 +369,117 @@ export function findPdfTextBlocks(runs: readonly PdfTextRun[]): PdfTextBlock[] {
         })
         .filter((run) => [run.left, run.right, run.bottom, run.top].every(Number.isFinite))
         .sort((a, b) => b.bottom - a.bottom || a.left - b.left);
-    const lines: Line[] = [];
+
+    const makeCluster = (run: TextRunBox): LineCluster => ({
+        runs: [run], left: run.left, right: run.right, bottom: run.bottom, top: run.top,
+        size: run.size, minSize: run.size, leftEdge: run, rightEdge: run,
+    });
+    const absorb = (target: LineCluster, source: LineCluster): void => {
+        target.runs.push(...source.runs);
+        target.left = Math.min(target.left, source.left);
+        target.right = Math.max(target.right, source.right);
+        target.bottom = Math.min(target.bottom, source.bottom);
+        target.top = Math.max(target.top, source.top);
+        target.minSize = Math.min(target.minSize, source.minSize);
+        target.size = Math.max(target.size, source.size);
+        if (source.leftEdge.left < target.leftEdge.left) target.leftEdge = source.leftEdge;
+        if (source.rightEdge.right > target.rightEdge.right) target.rightEdge = source.rightEdge;
+    };
+    const canJoin = (a: LineCluster, b: LineCluster): boolean => {
+        const overlap = Math.min(a.top, b.top) - Math.max(a.bottom, b.bottom);
+        if (overlap < VERTICAL_OVERLAP * Math.min(a.minSize, b.minSize)) return false;
+        const gap = Math.max(b.left - a.right, a.left - b.right, 0);
+        if (gap === 0) return true;
+        const left = a.left <= b.left ? a : b;
+        const right = left === a ? b : a;
+        const mainSize = Math.max(a.size, b.size);
+        const superscriptEdge = left.rightEdge.size < SUPERSCRIPT_SIZE_RATIO * left.size ||
+            right.leftEdge.size < SUPERSCRIPT_SIZE_RATIO * right.size;
+        const allowed = (superscriptEdge ? SUPERSCRIPT_GAP : LINE_GAP) * mainSize;
+        if (gap <= allowed) return true;
+        if (superscriptEdge || gap > MAX_WORD_GAP * mainSize) return false;
+        const lineTop = Math.max(a.top, b.top);
+        const lineBottom = Math.min(a.bottom, b.bottom);
+        const lineHeight = Math.min(a.minSize, b.minSize);
+        const blocked = items.some((run) => {
+            const overlap = Math.min(run.top, lineTop) - Math.max(run.bottom, lineBottom);
+            if (overlap < VERTICAL_OVERLAP * Math.min(run.size, lineHeight)) return false;
+            const center = (run.left + run.right) / 2;
+            return center > left.right + 0.05 * mainSize && center < right.left - 0.05 * mainSize;
+        });
+        if (blocked) return false;
+        const verticalMargin = WORD_GAP_CONTEXT * mainSize;
+        const coverTolerance = 0.1 * mainSize;
+        return items.some((run) =>
+            run.bottom < lineTop + verticalMargin && run.top > lineBottom - verticalMargin &&
+            run.left <= left.right + coverTolerance && run.right >= right.left - coverTolerance);
+    };
+
+    const clusters: LineCluster[] = [];
     for (const run of items) {
-        const line = lines.find((candidate) =>
-            Math.abs(candidate.bottom - run.bottom) < 0.5 * Math.min(candidate.size, run.size) &&
-            run.left >= candidate.left - run.size &&
-            run.left - candidate.right <= LINE_GAP * run.size);
-        if (!line) {
-            lines.push({ ...run, parts: [run.str], itemIds: [run.id] });
-            continue;
-        }
-        line.itemIds.push(run.id);
-        const spaced = run.left - line.right > 0.15 * run.size && !/\s$/.test(line.parts[line.parts.length - 1] ?? '') && !/^\s/.test(run.str);
-        line.parts.push(spaced ? ` ${run.str}` : run.str);
-        line.left = Math.min(line.left, run.left);
-        line.right = Math.max(line.right, run.right);
-        line.bottom = Math.min(line.bottom, run.bottom);
-        line.top = Math.max(line.top, run.top);
-        line.size = Math.max(line.size, run.size);
+        const cluster = makeCluster(run);
+        const match = clusters.find((candidate) => canJoin(candidate, cluster));
+        if (match) absorb(match, cluster);
+        else clusters.push(cluster);
     }
+    // Superscript rows are processed before the main fragments they sit between, so merge any
+    // remaining compatible clusters, including a superscript cluster enclosed by its line.
+    let merged = true;
+    while (merged) {
+        merged = false;
+        for (let first = 0; first < clusters.length && !merged; first++) {
+            for (let second = first + 1; second < clusters.length; second++) {
+                if (!canJoin(clusters[first], clusters[second])) continue;
+                absorb(clusters[first], clusters[second]);
+                clusters.splice(second, 1);
+                merged = true;
+                break;
+            }
+        }
+    }
+
+    const lines: Line[] = clusters.map((cluster) => {
+        const ordered = [...cluster.runs].sort((a, b) => a.left - b.left || b.bottom - a.bottom);
+        const parts: string[] = [];
+        let cursor = -Infinity;
+        let previousSize = 0;
+        for (const run of ordered) {
+            let spaced = false;
+            if (parts.length) {
+                const gap = run.left - cursor;
+                const closing = /^[.,;:!?)\]}]/.test(run.str);
+                const whitespace = /\s$/.test(parts[parts.length - 1] ?? '') || /^\s/.test(run.str);
+                if (!closing && !whitespace) {
+                    if (gap > 0.15 * run.size) spaced = true;
+                    else if (run.size < SUPERSCRIPT_SIZE_RATIO * previousSize && gap >= -0.05 * previousSize) spaced = true;
+                }
+            }
+            parts.push(spaced ? ` ${run.str}` : run.str);
+            cursor = Math.max(cursor, run.right);
+            previousSize = run.size;
+        }
+        return { left: cluster.left, right: cluster.right, bottom: cluster.bottom, top: cluster.top, size: cluster.size, parts };
+    });
     lines.sort((a, b) => b.top - a.top || a.left - b.left);
-    // Superscript citations split a line into two runs with a wide horizontal gap. Merge those fragments
-    // only when another run (the citation) sits in the gap; a column gutter has nothing bridging it.
-    const bridged: Line[] = [];
-    const consumed = new Set<number>();
+    const flushRight = new Set<Line>();
     for (const line of lines) {
-        if (line.itemIds.every((id) => consumed.has(id))) continue;
-        let target: Line | undefined;
-        let bridge: typeof items = [];
-        for (const candidate of bridged) {
-            if (Math.abs(candidate.bottom - line.bottom) > 0.5 * Math.min(candidate.size, line.size)) continue;
-            if (line.left < candidate.right) continue;
-            const gapStart = candidate.right;
-            const gapEnd = line.left;
-            const tolerance = 0.25 * line.size;
-            const inside = items.filter((run) =>
-                !candidate.itemIds.includes(run.id) &&
-                run.top >= candidate.bottom && run.bottom <= candidate.top + BRIDGE_Y_TOLERANCE * candidate.size &&
-                run.left >= gapStart - tolerance && run.right <= gapEnd + tolerance);
-            if (!inside.length) continue;
-            target = candidate;
-            bridge = inside;
-            break;
+        const tolerance = FLUSH_RIGHT_RATIO * line.size;
+        const lineCenter = (line.bottom + line.top) / 2;
+        let matching = 1;
+        let neighbors = 0;
+        for (const other of lines) {
+            if (other === line) continue;
+            if (Math.abs((other.bottom + other.top) / 2 - lineCenter) > FLUSH_CONTEXT * line.size) continue;
+            if (Math.min(other.right, line.right) <= Math.max(other.left, line.left)) continue;
+            neighbors++;
+            if (Math.abs(other.right - line.right) <= tolerance) matching++;
         }
-        if (!target) {
-            bridged.push({ ...line, parts: [...line.parts], itemIds: [...line.itemIds] });
-            continue;
-        }
-        const bridgeRuns = bridge.sort((a, b) => a.left - b.left);
-        for (const run of bridgeRuns) consumed.add(run.id);
-        target.parts.push(' ', bridgeRuns.map((run) => run.str).join(''), ...line.parts);
-        target.right = Math.max(target.right, line.right, ...bridgeRuns.map((run) => run.right));
-        target.top = Math.max(target.top, line.top, ...bridgeRuns.map((run) => run.top));
-        target.bottom = Math.min(target.bottom, line.bottom, ...bridgeRuns.map((run) => run.bottom));
-        target.left = Math.min(target.left, line.left, ...bridgeRuns.map((run) => run.left));
-        target.size = Math.max(target.size, line.size);
-        target.itemIds.push(...line.itemIds, ...bridgeRuns.map((run) => run.id));
-        for (let index = bridged.length - 1; index >= 0; index--) {
-            if (bridged[index].itemIds.every((id) => consumed.has(id))) bridged.splice(index, 1);
-        }
+        if (neighbors > 0 && matching >= FLUSH_RIGHT_MIN &&
+            matching / (neighbors + 1) >= FLUSH_RIGHT_SHARE) flushRight.add(line);
     }
+
     const blocks: { lines: Line[]; rect: [number, number, number, number]; size: number }[] = [];
-    for (const line of bridged) {
+    for (const line of lines) {
         let best: (typeof blocks)[number] | null = null;
         let bestGap = Infinity;
         for (const block of blocks) {
@@ -400,10 +487,15 @@ export function findPdfTextBlocks(runs: readonly PdfTextRun[]): PdfTextBlock[] {
             const gap = last.bottom - line.top;
             const overlaps = Math.min(last.right, line.right) > Math.max(last.left, line.left);
             const ratio = Math.max(block.size, line.size) / Math.min(block.size, line.size);
-            if (overlaps && gap >= -0.5 * line.size && gap <= PARAGRAPH_GAP * line.size && ratio <= SIZE_RATIO && gap < bestGap) {
-                best = block;
-                bestGap = gap;
-            }
+            if (!(overlaps && gap >= -0.5 * line.size && gap <= PARAGRAPH_GAP * line.size &&
+                ratio <= SIZE_RATIO && gap < bestGap)) continue;
+            if (line.left - block.rect[0] > INDENT_RATIO * line.size) continue;
+            const shortTolerance = SHORT_LINE_RATIO * line.size;
+            if (flushRight.has(line) && last.right < line.right - shortTolerance) continue;
+            if (block.lines.some((candidate) => flushRight.has(candidate)) &&
+                last.right < block.rect[2] - shortTolerance) continue;
+            best = block;
+            bestGap = gap;
         }
         if (!best) {
             blocks.push({ lines: [line], rect: [line.left, line.bottom, line.right, line.top], size: line.size });

@@ -78,6 +78,106 @@ describe('PDF text blocks', () => {
         expect(findPdfTextBlock(blocks, 'block:Gone', [100, 665])).toBe(blocks[1]);
         expect(findPdfTextBlock(blocks, 'block:Gone')).toBeNull();
     });
+
+    it('keeps two-column text in column blocks without bridge merges or rotated margin text', () => {
+        const blocks = findPdfTextBlocks([
+            item('For numbered affiliations see', 34, 614.76, 87.1, 7.5),
+            item('end of the article', 34, 606.26, 50.74, 7.5),
+            item('ABSTRACT', 141.04, 615.52, 39.28, 9),
+            item('OBJECTIVE', 141.04, 600.96, 39.91, 8.7),
+            item('To assess the efficacy and safety of various exercise', 141, 589.85, 192.72, 8.7),
+            item('group, aerobic exercise probably results in large', 357.13, 615.34, 179.1, 8.7),
+            item('improvements in pain at short term', 357.13, 604.19, 186, 8.7),
+            { str: 'Downloaded from', transform: [0, -9, 9, 0, 578, 396.47], width: 76, height: 9 },
+        ]);
+        expect(blocks.map((block) => block.text)).toEqual([
+            'ABSTRACT',
+            'group, aerobic exercise probably results in large improvements in pain at short term',
+            'For numbered affiliations see end of the article',
+            'OBJECTIVE To assess the efficacy and safety of various exercise',
+        ]);
+        const left = blocks.find((block) => block.text.includes('To assess'));
+        expect(left?.rect[2]).toBeLessThan(345);
+        expect(blocks.find((block) => block.text.includes('group, aerobic'))?.rect[0]).toBeGreaterThanOrEqual(357);
+    });
+
+    it('keeps superscript citations inline with an author line instead of leaving them as blocks', () => {
+        const blocks = findPdfTextBlocks([
+            item('Lei Yan,', 141, 665.68, 33.54, 11),
+            item('1,2', 174.54, 670.63, 9.95, 7.29),
+            item('Dijun Li,', 186.99, 665.68, 35.34, 11),
+            item('1,3', 222.34, 670.63, 9.95, 7.29),
+            item('Dan Xing,', 234.79, 665.68, 41.68, 11),
+            item('4', 276.47, 670.63, 4.16, 7.29),
+            item('Zijuan Fan,', 283.03, 665.68, 47.85, 11),
+        ]);
+        expect(blocks.map((block) => block.text)).toEqual([
+            'Lei Yan, 1,2 Dijun Li, 1,3 Dan Xing, 4 Zijuan Fan,',
+        ]);
+    });
+
+    it('joins justified word gaps inside a column without crossing the column gutter', () => {
+        const blocks = findPdfTextBlocks([
+            item('and expands on previous work by refining exercise', 141.7, 297.09, 203.8, 8.7),
+            item('classification,', 141.7, 285.8, 52, 8.7),
+            item('applying', 203.3, 285.8, 33.1, 8.7),
+            item('updated', 246, 285.8, 31.2, 8.7),
+            item('methodological', 286.8, 285.8, 58.7, 8.7),
+            item('standards (RoB 2 and GRADE), and evaluating multiple', 141.7, 274.52, 203.8, 8.7),
+            item('a standardised form. We extracted details', 357.1, 296.7, 203.9, 8.7),
+            item('baseline characteristics and outcome data', 357.1, 285.5, 203.8, 8.7),
+        ]);
+        expect(blocks.map((block) => block.text)).toEqual([
+            'and expands on previous work by refining exercise classification, applying updated methodological standards (RoB 2 and GRADE), and evaluating multiple',
+            'a standardised form. We extracted details baseline characteristics and outcome data',
+        ]);
+    });
+
+    it('separates paragraphs inside a column by their first-line indent', () => {
+        const blocks = findPdfTextBlocks([
+            item('an individual’s physical function and quality of life,', 141.7, 703.3, 203.8, 8.7),
+            item('creating a major public health problem worldwide.', 141.7, 692, 189.9, 8.7),
+            item('Exercise is one of the mainstream treatments for', 150.5, 680.7, 195, 8.7),
+            item('knee osteoarthritis, with potential effects on relieving', 141.7, 669.4, 203.8, 8.7),
+            item('Although several recent studies have attempted to', 150.5, 658.2, 195, 8.7),
+            item('compare the effects of different exercise modalities on', 141.7, 646.9, 203.8, 8.7),
+        ]);
+        expect(blocks.map((block) => block.text)).toEqual([
+            'an individual’s physical function and quality of life, creating a major public health problem worldwide.',
+            'Exercise is one of the mainstream treatments for knee osteoarthritis, with potential effects on relieving',
+            'Although several recent studies have attempted to compare the effects of different exercise modalities on',
+        ]);
+    });
+
+    it('separates paragraphs after a short line in justified text', () => {
+        const blocks = findPdfTextBlocks([
+            item('This line fills the column width to the edge', 141.7, 700, 203.8, 8.7),
+            item('and this one also fills the column edge', 141.7, 688.7, 203.8, 8.7),
+            item('short closing line.', 141.7, 677.4, 80, 8.7),
+            item('Next paragraph starts at the same margin', 141.7, 666.1, 203.8, 8.7),
+            item('and continues to the column edge here', 141.7, 654.8, 203.8, 8.7),
+            item('finished.', 141.7, 643.5, 40, 8.7),
+        ]);
+        expect(blocks.map((block) => block.text)).toEqual([
+            'This line fills the column width to the edge and this one also fills the column edge short closing line.',
+            'Next paragraph starts at the same margin and continues to the column edge here finished.',
+        ]);
+    });
+
+    it('separates paragraphs at a slightly wider vertical gap even when the font size is unchanged', () => {
+        const blocks = findPdfTextBlocks([
+            item('OBJECTIVE', 141, 600.96, 39.91, 8.7),
+            item('To assess the efficacy', 141, 589.85, 190, 8.7),
+            item('modalities as therapeutic interventions', 141, 578.73, 194, 8.7),
+            item('knee osteoarthritis.', 141, 567.61, 73.41, 8.7),
+            item('DESIGN', 141, 553.55, 39.5, 8.7),
+            item('Systematic review with network meta-analysis.', 141, 542.43, 194, 8.7),
+        ]);
+        expect(blocks.map((block) => block.text)).toEqual([
+            'OBJECTIVE To assess the efficacy modalities as therapeutic interventions knee osteoarthritis.',
+            'DESIGN Systematic review with network meta-analysis.',
+        ]);
+    });
 });
 
 describe('PDF image blocks', () => {
