@@ -303,6 +303,61 @@ describe('hover-popover preview session', () => {
         expect(hint?.classList.contains('commons-peek-hint-inline')).toBe(false);
     });
 
+    it('mounts the hint inline in a shared preview path header when no host is given', () => {
+        const header = document.createElement('div');
+        header.className = 'commons-preview-path';
+        const openButton = document.createElement('button');
+        openButton.className = 'commons-preview-open';
+        header.appendChild(openButton);
+        popover.root.appendChild(header);
+        const s = open();
+        s.pin();
+        const hint = header.querySelector('.commons-peek-hint');
+        expect(hint?.classList.contains('commons-peek-hint-inline')).toBe(true);
+        expect(hint?.nextSibling).toBe(openButton);
+    });
+
+    it('hover-triggered sessions dismiss with Escape while unpinned and pin with Mod+Enter', () => {
+        const keepAlive = vi.fn();
+        const s = open(popover.handle, { trigger: 'hover', keepAlive });
+        const escaped = press(document.body, 'Escape', {}, 'Escape');
+        expect(escaped.defaultPrevented).toBe(true);
+        expect(s.closed).toBe(true);
+        expect(s.pinned).toBe(false);
+        expect(popover.hide).toHaveBeenCalledTimes(1);
+    });
+
+    it('hover-triggered Mod+Enter pins, keeps the popover alive, and Escape restores the origin', () => {
+        const keepAlive = vi.fn();
+        const s = open(popover.handle, { trigger: 'hover', keepAlive });
+        const modEnter = press(document.body, 'Enter', { ctrl: true }, 'Enter');
+        expect(modEnter.defaultPrevented).toBe(true);
+        expect(s.pinned).toBe(true);
+        expect(keepAlive).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(popover.root.querySelector('div'));
+        const hint = popover.root.querySelector('.commons-peek-hint');
+        expect(hint).not.toBeNull();
+        press(document.activeElement!, 'Escape', {}, 'Escape');
+        expect(s.closed).toBe(true);
+        expect(document.activeElement).toBe(origin);
+        expect(origin.selectionStart).toBe(3);
+    });
+
+    it('hover-triggered sessions listen to an additional trigger document such as a snapshot iframe', () => {
+        const frame = document.createElement('iframe');
+        document.body.appendChild(frame);
+        try {
+            const frameDoc = frame.contentDocument!;
+            const s = open(popover.handle, { trigger: 'hover', triggerDocument: frameDoc });
+            const escaped = press(frameDoc.body!, 'Escape', {}, 'Escape');
+            expect(escaped.defaultPrevented).toBe(true);
+            expect(s.closed).toBe(true);
+            expect(popover.hide).toHaveBeenCalledTimes(1);
+        } finally {
+            frame.remove();
+        }
+    });
+
     it('pinning focuses the scroll surface and keeps the popover open', () => {
         const s = open();
         expect(s.pin()).toBe(true);

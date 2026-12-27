@@ -71,6 +71,9 @@ interface SharedRegistry {
     host: WindowHost | null;
     pending: PendingCandidate | null;
     active: ActiveSession | null;
+    /** Non-workspace windows (for example a snapshot iframe) that also drive peeks. */
+    extraWindows: Set<Window>;
+    extraAttachments: Map<Window, () => void>;
 }
 
 function isSharedRegistry(value: unknown): value is SharedRegistry {
@@ -86,13 +89,19 @@ function isSharedRegistry(value: unknown): value is SharedRegistry {
 function sharedRegistryFor(app: App): SharedRegistry {
     const holder = app as unknown as Record<symbol, unknown>;
     const existing = holder[REGISTRY_KEY];
-    if (isSharedRegistry(existing)) return existing;
+    if (isSharedRegistry(existing)) {
+        if (!(existing.extraWindows instanceof Set)) existing.extraWindows = new Set();
+        if (!(existing.extraAttachments instanceof Map)) existing.extraAttachments = new Map();
+        return existing;
+    }
     const registry: SharedRegistry = {
         providers: new Map(),
         nextId: 1,
         host: null,
         pending: null,
         active: null,
+        extraWindows: new Set(),
+        extraAttachments: new Map(),
     };
     try {
         Reflect.set(holder, REGISTRY_KEY, registry);
@@ -215,7 +224,7 @@ function reapActive(registry: SharedRegistry): void {
     if (registry.active?.session.closed) registry.active = null;
 }
 
-function onKeyDown(registry: SharedRegistry, app: App, win: Window, event: KeyboardEvent): void {
+function onKeyDown(registry: SharedRegistry, app: App, win: Window, timerWin: Window, event: KeyboardEvent): void {
     reapActive(registry);
     if (isModKey(event.key)) {
         if (event.repeat) {
@@ -235,7 +244,7 @@ function onKeyDown(registry: SharedRegistry, app: App, win: Window, event: Keybo
             cancel: () => undefined,
             releaseLayout: () => undefined,
         };
-        pending.cancel = setTimeoutIn(win, () => triggerPeek(registry, app, win, pending), candidate.entry.delayMs);
+        pending.cancel = setTimeoutIn(timerWin, () => triggerPeek(registry, app, win, pending), candidate.entry.delayMs);
         try {
             const ref = app.workspace.on('layout-change', () => {
                 if (registry.pending === pending) cancelPending(registry);
@@ -304,8 +313,19 @@ function onKeyUp(registry: SharedRegistry, event: KeyboardEvent): void {
     if (active && !active.pinned) closeActive(registry);
 }
 
+function timerWindowFor(win: Window): Window {
+    try {
+        const top = win.top;
+        if (top && top !== win && !top.closed && typeof top.setTimeout === 'function') return top;
+    } catch {
+        // Cross-origin or synthetic windows keep their own timers.
+    }
+    return win;
+}
+
 function attachWindow(registry: SharedRegistry, app: App, win: Window): () => void {
-    const keydown = (event: Event) => onKeyDown(registry, app, win, event as KeyboardEvent);
+    const timerWin = timerWindowFor(win);
+    const keydown = (event: Event) => onKeyDown(registry, app, win, timerWin, event as KeyboardEvent);
     const keyup = (event: Event) => onKeyUp(registry, event as KeyboardEvent);
     const press = () => cancelPending(registry);
     const blur = () => cancelPending(registry);
@@ -326,7 +346,36 @@ function attachWindow(registry: SharedRegistry, app: App, win: Window): () => vo
     };
 }
 
+function syncExtraWindows(app: App, registry: SharedRegistry): void {
+    for (const win of [...registry.extraWindows]) {
+        if (win.closed) {
+            registry.extraWindows.delete(win);
+            continue;
+        }
+        if (!registry.extraAttachments.has(win)) {
+            registry.extraAttachments.set(win, attachWindow(registry, app, win));
+        }
+    }
+    for (const [win, release] of registry.extraAttachments) {
+        if (registry.extraWindows.has(win)) continue;
+        try {
+            release();
+        } catch (error) {
+            console.error('commons/keyboard-peek: extra window cleanup failed', error);
+        }
+        registry.extraAttachments.delete(win);
+    }
+}
+
 function teardownListeners(registry: SharedRegistry): void {
+    for (const [win, release] of registry.extraAttachments) {
+        try {
+            release();
+        } catch (error) {
+            console.error('commons/keyboard-peek: extra window cleanup failed', error);
+        }
+        registry.extraAttachments.delete(win);
+    }
     const host = registry.host;
     registry.host = null;
     if (!host) return;
@@ -338,7 +387,10 @@ function teardownListeners(registry: SharedRegistry): void {
 }
 
 function ensureListening(app: App, registry: SharedRegistry): void {
-    if (registry.host) return;
+    if (registry.host) {
+        syncExtraWindows(app, registry);
+        return;
+    }
     const refs: EventRef[] = [];
     const callbacks: Array<() => void> = [];
     let disposed = false;
@@ -355,6 +407,7 @@ function ensureListening(app: App, registry: SharedRegistry): void {
         if (disposed) return;
         return attachWindow(registry, app, win);
     });
+    syncExtraWindows(app, registry);
     registry.host = {
         unload() {
             disposed = true;
@@ -370,6 +423,34 @@ function ensureListening(app: App, registry: SharedRegistry): void {
                     app.workspace.offref(ref);
                 } catch (error) {
                     console.error('commons/keyboard-peek: unregistering window events failed', error);
+                }
+            }
+        },
+    };
+}
+
+/**
+ * Add a non-workspace window (for example a snapshot iframe) to the peek
+ * listeners. The window is detached on unregister or when the last provider
+ * goes away; re-registering providers reattaches it while it remains active.
+ */
+export function registerKeyboardPeekWindow(app: App, win: Window): KeyboardPeekRegistration {
+    const registry = sharedRegistryFor(app);
+    if (!win.closed) registry.extraWindows.add(win);
+    ensureListening(app, registry);
+    let active = true;
+    return {
+        unregister() {
+            if (!active) return;
+            active = false;
+            registry.extraWindows.delete(win);
+            const release = registry.extraAttachments.get(win);
+            if (release) {
+                registry.extraAttachments.delete(win);
+                try {
+                    release();
+                } catch (error) {
+                    console.error('commons/keyboard-peek: extra window cleanup failed', error);
                 }
             }
         },

@@ -3,6 +3,7 @@ import { setTimeoutIn } from '../windows';
 import {
     collectLinkOccurrences,
     createLinkedMark,
+    installModifierHoverActivation,
     linkedMarkCss,
     resolveLinkedHighlightInteraction,
 } from '../links';
@@ -103,6 +104,13 @@ export function discoverPdfBacklinks(app: App, target: TFile): PdfBacklinks {
     return { resolved, unresolved, ambiguous };
 }
 
+const backlinkOccurrences = new WeakMap<Element, PdfBacklinkOccurrence>();
+
+/** The backlink occurrence painted by a focusable PDF backlink highlight, if any. */
+export function pdfBacklinkOccurrenceForElement(element: Element | null | undefined): PdfBacklinkOccurrence | undefined {
+    return element ? backlinkOccurrences.get(element) : undefined;
+}
+
 export interface PdfBacklinkHighlightOptions {
     getColor?: (occurrence: PdfBacklinkOccurrence) => string;
     onStatus?: (backlinks: PdfBacklinks) => void;
@@ -159,7 +167,7 @@ function removeLeafLayers(leaf: WorkspaceLeaf): void {
     root?.querySelectorAll<HTMLElement>('.commons-pdf-backlink-layer').forEach((element) => element.remove());
 }
 
-const BACKLINK_STYLE_VERSION = '5';
+const BACKLINK_STYLE_VERSION = '6';
 
 function installBacklinkStyles(doc: Document): void {
     const existing = doc.querySelector<HTMLStyleElement>('style[data-commons-pdf-backlinks]');
@@ -181,6 +189,10 @@ function installBacklinkStyles(doc: Document): void {
     border-radius: 2px;
     pointer-events: none;
 }
+.commons-pdf-backlink-highlight:focus-visible {
+    outline: 2px solid var(--interactive-accent, #7c3aed);
+    outline-offset: 2px;
+}
 .commons-pdf-backlink-region {
     box-sizing: border-box;
     border: 2px solid;
@@ -200,6 +212,8 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
     const activations = new Map<HTMLElement, (event: MouseEvent) => void>();
     const highlightActions = new Map<HTMLElement, (event: MouseEvent) => void>();
     const hovers = new Map<HTMLElement, (event: PointerEvent) => void>();
+    const modifierHovers = new Map<HTMLElement, () => void>();
+    const focusers = new Map<HTMLElement, (event: PointerEvent) => void>();
     const scrollListeners = new Map<HTMLElement, () => void>();
     const lastScroll = new Map<HTMLElement, number>();
     const occurrences = new WeakMap<HTMLElement, PdfBacklinkOccurrence>();
@@ -239,6 +253,19 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
             event.stopPropagation();
             options.onActivate([...matches.keys()], event);
         };
+        const focusHighlight = (event: PointerEvent): void => {
+            if (event.button !== 0) return;
+            const highlight = backlinksAtPoint(event).values().next().value;
+            if (!highlight) return;
+            try {
+                highlight.focus({ preventScroll: true });
+            } catch {
+                highlight.focus();
+            }
+        };
+        container.addEventListener('pointerdown', focusHighlight, true);
+        container.addEventListener('pointerup', focusHighlight, true);
+        focusers.set(container, focusHighlight);
         container.addEventListener('dblclick', activate, true);
         activations.set(container, activate);
         if (options.onHighlightActions) {
@@ -283,6 +310,13 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
             container.addEventListener('pointermove', hover, { passive: true });
             container.addEventListener('pointerleave', hover, { passive: true });
             hovers.set(container, hover);
+            modifierHovers.set(container, installModifierHoverActivation(container, (pointerEvent) => hover(pointerEvent), {
+                accept: (pointerEvent) => {
+                    const target = pointerEvent.target;
+                    return target instanceof container.ownerDocument.defaultView!.Element && !!target.closest('.page');
+                },
+                targetAt: (x, y) => container.ownerDocument.elementFromPoint?.(x, y) ?? null,
+            }));
         }
         const observer = new Observer((mutations) => {
             const isOwnedNode = (node: Node): boolean => {
@@ -440,6 +474,7 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
 
         // All geometry is read above; only write the DOM from here on.
         removeStaleLayers();
+        const focusableOccurrences = new Set<PdfBacklinkOccurrence>();
         for (const [page, paint] of paints) {
             const layer = page.ownerDocument.createElement('div');
             layer.className = 'commons-pdf-backlink-layer';
@@ -456,12 +491,18 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
                         top: (last.top - paint.originTop) * paint.scaleY,
                     }, color));
                 }
+                let focusable = !focusableOccurrences.has(occurrence);
+                if (focusable) focusableOccurrences.add(occurrence);
                 for (const fragment of fragments) {
                     const highlight = page.ownerDocument.createElement('span');
                     highlight.className = 'commons-pdf-backlink-highlight';
                     if (region) highlight.classList.add('commons-pdf-backlink-region');
                     highlight.dataset.source = occurrence.sourcePath;
                     highlight.dataset.subpath = occurrence.subpath;
+                    highlight.tabIndex = focusable ? 0 : -1;
+                    highlight.setAttribute('role', 'link');
+                    highlight.setAttribute('aria-label', `Backlink from ${occurrence.sourcePath}`);
+                    focusable = false;
                     highlight.style.left = `${(fragment.left - paint.originLeft) * paint.scaleX}px`;
                     highlight.style.top = `${(fragment.top - paint.originTop) * paint.scaleY}px`;
                     highlight.style.width = `${fragment.width * paint.scaleX}px`;
@@ -469,6 +510,7 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
                     if (region) highlight.style.borderColor = color;
                     else highlight.style.backgroundColor = color;
                     occurrences.set(highlight, occurrence);
+                    backlinkOccurrences.set(highlight, occurrence);
                     layer.append(highlight);
                 }
             }
@@ -546,6 +588,11 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
             container.removeEventListener('dblclick', activate, true);
         }
         activations.clear();
+        for (const [container, focusHighlight] of focusers) {
+            container.removeEventListener('pointerdown', focusHighlight, true);
+            container.removeEventListener('pointerup', focusHighlight, true);
+        }
+        focusers.clear();
         for (const [container, actions] of highlightActions) {
             container.removeEventListener('click', actions, true);
             container.removeEventListener('contextmenu', actions, true);
@@ -556,6 +603,8 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
             container.removeEventListener('pointerleave', hover);
         }
         hovers.clear();
+        for (const stop of modifierHovers.values()) stop();
+        modifierHovers.clear();
         for (const [container, onScroll] of scrollListeners) {
             container.removeEventListener('scroll', onScroll, { capture: true });
         }

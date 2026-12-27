@@ -17,6 +17,25 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
+function makeHotkeyManager() {
+    const source = [
+        { id: 'editor:open-link-in-new-leaf', hotkey: { modifiers: ['Mod'], key: 'Enter' } },
+        { id: 'other:keep', hotkey: { modifiers: ['Ctrl'], key: 'K' } },
+    ];
+    const manager = {
+        baked: true,
+        bakedIds: [] as string[],
+        bakedHotkeys: [] as unknown[],
+        bake() {
+            this.bakedIds = source.map((binding) => binding.id);
+            this.bakedHotkeys = source.map((binding) => binding.hotkey);
+            this.baked = true;
+        },
+    };
+    manager.bake();
+    return manager;
+}
+
 it('reuses the existing PDF rather than replacing the source note on a normal visit', async () => {
     const fw = createFakeWorkspace();
     const group = fw.addGroup(fw.main);
@@ -59,6 +78,52 @@ it('cancels a pending reading-hover poll when its owner unloads', async () => {
     expect(vi.getTimerCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(3000);
     expect(reads).toBe(1);
+});
+
+it('hovering a PDF link creates the hover session and suppresses the Mod+Enter pin hotkey until disposed', () => {
+    const app = new App();
+    const file = new TFile();
+    Object.assign(file, { path: 'example.pdf', extension: 'pdf' });
+    Reflect.set(app.metadataCache, 'getFirstLinkpathDest', () => file);
+    Reflect.set(app.workspace, 'getActiveViewOfType', () => null);
+    const manager = makeHotkeyManager();
+    Reflect.set(app, 'hotkeyManager', manager);
+    const target = document.createElement('a');
+    const root = document.createElement('div');
+    const viewer = document.createElement('div');
+    viewer.className = 'pdf-viewer-container';
+    root.appendChild(viewer);
+    document.body.appendChild(root);
+    const dispose = installReadingPdfPreview(app, {
+        readableZoom: () => true,
+        unifiedPreview: () => true,
+        onOpenError: vi.fn(),
+    });
+    try {
+        expect(manager.bakedIds).toContain('editor:open-link-in-new-leaf');
+        Reflect.apply(Reflect.get(app.workspace, 'emit'), app.workspace, [
+            'hover-link', { linktext: 'example.pdf#page=2', targetEl: target, hoverParent: { hoverPopover: { hoverEl: root } } },
+        ]);
+        expect(root.hasAttribute('data-commons-pdf-preview')).toBe(true);
+        expect(manager.bakedIds).not.toContain('editor:open-link-in-new-leaf');
+        expect(manager.bakedIds).toContain('other:keep');
+
+        const enter = new KeyboardEvent('keydown', {
+            key: 'Enter',
+            code: 'Enter',
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+        });
+        document.body.dispatchEvent(enter);
+        expect(enter.defaultPrevented).toBe(true);
+        expect(root.classList.contains('commons-peek-pinned')).toBe(true);
+        expect(root.querySelector('.commons-peek-hint')).not.toBeNull();
+    } finally {
+        dispose();
+        root.remove();
+    }
+    expect(manager.bakedIds).toContain('editor:open-link-in-new-leaf');
 });
 
 it('cleans an attached reading preview when its owner unloads', () => {

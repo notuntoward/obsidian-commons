@@ -6,6 +6,8 @@ decisions, incomplete work and verification gates.
 
 ## Completed foundations
 
+- [ ] Verify the unified preview interface in Main: Ctrl+hover now opens the same session chrome and keyboard behavior as cursor-hold for HTML↔Markdown and PDF↔Markdown (shared header/hint, Mod+Enter pin, Escape/Ctrl+G dismiss, keyboard scroll/open, zoom keys including Markdown reference previews), with focusable HTML/PDF linked highlights driving reverse peeks. Steady Links was rebuilt from the same commons so the active Main reading preview suppresses Obsidian's live-preview Mod+Enter hotkey and pins; reload Steady Links to verify. Full commons/consumer gates and Main verification remain. See [`HANDOFF.md`](HANDOFF.md).
+
 - [ ] Verify the DiCorato HTML TOC in Main: the page title now appears as the first row and tracks the reading position (commons `extractHtmlOutline` leading-title fix, see [`HANDOFF.md`](HANDOFF.md)). Consumer gates and the full commons sweep are held for user verification.
 
 - [ ] Verify shared HTML/PDF sidebar, thumbnail and table-of-contents controls in Main: matching left-side sidebar controls and identical Thumbnails/combined Table of contents menus; HTML has a scaled-document Thumbnails pane and shared outline panel; good PDF bookmarks keep the native TOC, while repaired PDF outlines open the shared panel. Commons targeted tests, HTML++ build, full browser suite and disposable HTML/PDF parity checks pass; Main verification remains. See [`HANDOFF.md`](HANDOFF.md).

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { WorkspaceLeaf } from 'obsidian';
 import { MockApp, MockTFile } from '../src/testing/obsidian-mock';
-import { discoverPdfBacklinks, installPdfBacklinkHighlights, pdfNativeHighlightsAtPoint, type PdfHighlightActionTarget } from '../src/pdf';
+import { discoverPdfBacklinks, installPdfBacklinkHighlights, pdfBacklinkOccurrenceForElement, pdfNativeHighlightsAtPoint, type PdfHighlightActionTarget } from '../src/pdf';
 
 describe('PDF backlink discovery and highlights', () => {
     it('routes a click on a square annotation to the shared actions', () => {
@@ -175,6 +175,12 @@ describe('PDF backlink discovery and highlights', () => {
         try {
             const overlays = Array.from(page.querySelectorAll<HTMLElement>('.commons-pdf-backlink-highlight'));
             expect(overlays.map((overlay) => overlay?.dataset.subpath)).toEqual(subpaths);
+            expect(overlays.every((overlay) => overlay.tabIndex === 0)).toBe(true);
+            expect(overlays.every((overlay) => overlay.getAttribute('role') === 'link')).toBe(true);
+            expect(pdfBacklinkOccurrenceForElement(overlays[0])?.subpath).toBe(subpaths[0]);
+            overlays[0].getBoundingClientRect = () => new DOMRect(20, 30, 100, 100);
+            page.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 22, clientY: 80 }));
+            expect(document.activeElement).toBe(overlays[0]);
             for (const overlay of overlays.slice(0, 2)) {
                 const style = getComputedStyle(overlay);
                 expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');

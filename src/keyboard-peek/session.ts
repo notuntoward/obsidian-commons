@@ -64,6 +64,16 @@ export interface PreviewSessionOptions {
      * the new-tab variant. Without it, Enter and Mod+Enter are left to the host.
      */
     openTarget?: (newLeaf: boolean) => void | Promise<void>;
+    /**
+     * How the preview was opened. Peek sessions let the keyboard-peek engine own
+     * Mod release and pinning; hover sessions accept Mod+Enter to pin and
+     * Escape/Ctrl+G to dismiss while unpinned, matching the peek interface.
+     */
+    trigger?: 'peek' | 'hover';
+    /** Called when a hover session pins, so the opener can keep its native popover alive. */
+    keepAlive?: () => void;
+    /** Additional document whose keyboard events drive an unpinned hover preview (for example a snapshot iframe). */
+    triggerDocument?: Document;
 }
 
 export interface PeekHintHost {
@@ -114,8 +124,8 @@ function isFocusable(node: Element | null): node is HTMLElement {
  * while pinned. Each suppression is exact; other bindings are untouched.
  */
 export function createHoverPopoverSession(options: PreviewSessionOptions): PreviewSession {
-    const { app, owner, popover, surface: locator, hintHost, openTarget } = options;
-    const origin: Element | null = options.origin !== undefined ? options.origin : owner.document.activeElement;
+    const { app, owner, popover, surface: locator, hintHost, openTarget, trigger = 'peek', keepAlive, triggerDocument } = options;
+    const origin: Element | null = options.origin !== undefined ? options.origin : owner.document?.activeElement ?? null;
     let closed = false;
     let pinned = false;
     let surface: PreviewSurface | null = null;
@@ -219,6 +229,10 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
                 console.error('commons/keyboard-peek: hint host locator threw', error);
                 host = null;
             }
+        }
+        if (!host || !popoverEl.contains(host.parent) || (host.before != null && host.before.parentElement !== host.parent)) {
+            const header = popoverEl.querySelector<HTMLElement>('.commons-preview-path');
+            host = header ? { parent: header, before: header.querySelector('button.commons-preview-open') } : null;
         }
         if (host && popoverEl.contains(host.parent) && (host.before == null || host.before.parentElement === host.parent)) {
             hint.classList.add('commons-peek-hint-inline');
@@ -379,11 +393,52 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         if (result) showZoomPill(result.percent);
     }
 
+    function handleHoverKey(event: KeyboardEvent): void {
+        if (closed) return;
+        const dismiss = event.key === 'Escape' || scrollActionFor(event) === 'dismiss';
+        if (pinned) {
+            if (!dismiss) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            shutdown(true);
+            return;
+        }
+        if (openChord(event) === true) {
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            if (!event.repeat) pin();
+            return;
+        }
+        if (dismiss) {
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            shutdown(false);
+        }
+    }
+
+    if (trigger === 'hover') {
+        const bindHoverKeys = (doc: Document): void => {
+            const listener = (event: Event): void => handleHoverKey(event as KeyboardEvent);
+            doc.addEventListener('keydown', listener, true);
+            releases.push(() => doc.removeEventListener('keydown', listener, true));
+        };
+        const ownerDoc = owner.document;
+        if (ownerDoc) bindHoverKeys(ownerDoc);
+        if (triggerDocument && triggerDocument !== ownerDoc) bindHoverKeys(triggerDocument);
+        if (origin?.ownerDocument && origin.ownerDocument !== ownerDoc && origin.ownerDocument !== triggerDocument) {
+            bindHoverKeys(origin.ownerDocument);
+        }
+    }
+
     function shutdown(restoreFocus: boolean): void {
         if (closed) return;
         const wasPinned = pinned;
-        const active = owner.document.activeElement;
-        const focusWasOurs = !active || active === owner.document.body || (surface?.contains(active) ?? false);
+        const ownerDoc = owner.document;
+        const active = ownerDoc?.activeElement ?? null;
+        const focusWasOurs = !ownerDoc || !active || active === ownerDoc.body || (surface?.contains(active) ?? false);
         const restoreTarget = restoreFocus && wasPinned && focusWasOurs && !owner.closed && isFocusable(origin) ? origin : null;
 
         closed = true;
@@ -422,6 +477,13 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
             } catch (error) {
                 console.error('commons/keyboard-peek: preview controls locator threw', error);
                 controls = null;
+            }
+        }
+        if (keepAlive) {
+            try {
+                keepAlive();
+            } catch (error) {
+                console.error('commons/keyboard-peek: keeping the preview alive failed', error);
             }
         }
         bind(found);

@@ -111,6 +111,31 @@ describe('createPreviewFocus', () => {
         expect(d).toContain(String(single[0].left - 2.5));
         expect(d).toContain(String(single[0].top - 1.5));
     });
+
+    it('keeps a single outline layer when repainted through a fresh focus handle', () => {
+        const host = document.createElement('div');
+        document.body.appendChild(host);
+        host.getBoundingClientRect = () => rect(0, 0, 800, 600);
+        createPreviewFocus(host).paint(lines, { targetRect: rect(0, 0, 800, 20) });
+        createPreviewFocus(host).paint(lines, { targetRect: rect(0, 0, 800, 20) });
+        expect(host.querySelectorAll('.commons-target-outline-layer')).toHaveLength(1);
+        expect(host.querySelectorAll('.commons-target-outline')).toHaveLength(1);
+        host.remove();
+    });
+
+    it('cancels ancestor CSS zoom on the outline without an explicit coordinateScale', () => {
+        const zoomed = document.createElement('div');
+        zoomed.style.setProperty('zoom', '1.5');
+        document.body.appendChild(zoomed);
+        const host = document.createElement('div');
+        zoomed.appendChild(host);
+        host.getBoundingClientRect = () => rect(0, 0, 800, 600);
+        createPreviewFocus(host).paint(lines, { targetRect: rect(0, 0, 800, 20) });
+        const layer = host.querySelector<HTMLElement>('.commons-target-outline-layer');
+        const applied = Number.parseFloat((layer?.style.getPropertyValue('zoom') || layer?.style.zoom || '').replace('%', ''));
+        expect(applied).toBeCloseTo(100 / 1.5);
+        zoomed.remove();
+    });
 });
 
 describe('createPreviewPathHeader', () => {

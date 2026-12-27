@@ -7,6 +7,7 @@ import {
 import {
     DEFAULT_KEYBOARD_PEEK_DELAY_MS,
     registerKeyboardPeekProvider,
+    registerKeyboardPeekWindow,
     type KeyboardPeekProvider,
     type KeyboardPeekTarget,
 } from '../src/keyboard-peek';
@@ -603,6 +604,22 @@ describe('keyboard-peek', () => {
             keydown(second.doc, 'Control');
             vi.advanceTimersByTime(DEFAULT_KEYBOARD_PEEK_DELAY_MS + 1);
             expect(p.open).toHaveBeenCalledTimes(2);
+        });
+
+        it('attaches extra windows such as snapshot iframes and detaches them on unregister', () => {
+            const doc = document.implementation.createHTMLDocument('snapshot frame');
+            const win = makeEventWindow(doc);
+            const p = makeProvider();
+            track(registerKeyboardPeekProvider(app, p.provider));
+            const extra = registerKeyboardPeekWindow(app, win);
+            keydown(doc, 'Control');
+            vi.advanceTimersByTime(DEFAULT_KEYBOARD_PEEK_DELAY_MS + 1);
+            expect(p.open).toHaveBeenCalledTimes(1);
+            keyup(doc, 'Control');
+            extra.unregister();
+            keydown(doc, 'Control');
+            vi.advanceTimersByTime(DEFAULT_KEYBOARD_PEEK_DELAY_MS + 1);
+            expect(p.open).toHaveBeenCalledTimes(1);
         });
     });
 

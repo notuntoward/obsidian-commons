@@ -217,6 +217,18 @@ export interface PreviewFocus {
  * scrolling, zooming or re-rendering; the same SVG is reused so the target
  * never flickers between measurements.
  */
+function cssZoomOf(element: HTMLElement): number {
+    let zoom = 1;
+    const win = element.ownerDocument.defaultView;
+    for (let current: HTMLElement | null = element; current; current = current.parentElement) {
+        const raw = (win?.getComputedStyle(current).zoom || current.style.getPropertyValue('zoom') || '').trim();
+        if (!raw) continue;
+        const value = raw.endsWith('%') ? Number.parseFloat(raw) / 100 : Number.parseFloat(raw);
+        if (Number.isFinite(value) && value > 0) zoom *= value;
+    }
+    return zoom;
+}
+
 export function createPreviewFocus(host: HTMLElement): PreviewFocus {
     let overlay: OutlineOverlay | null = null;
     const svg = (): OutlineOverlay => {
@@ -224,7 +236,12 @@ export function createPreviewFocus(host: HTMLElement): PreviewFocus {
             overlay.remove();
             overlay = null;
         }
-        overlay ??= createOutlineOverlay(host, { radius: 4 });
+        if (!overlay) {
+            for (const stale of Array.from(host.children)) {
+                if (stale.classList.contains('commons-target-outline-layer')) stale.remove();
+            }
+            overlay = createOutlineOverlay(host, { radius: 4 });
+        }
         return overlay;
     };
     return {
@@ -236,7 +253,7 @@ export function createPreviewFocus(host: HTMLElement): PreviewFocus {
                 overlay?.clear();
                 return;
             }
-            const factor = options.coordinateScale && options.coordinateScale > 0 ? options.coordinateScale : 1;
+            const factor = options.coordinateScale && options.coordinateScale > 0 ? options.coordinateScale : cssZoomOf(host);
             const shift = options.offsetY ?? 0;
             const origin = options.targetRect ?? (options.target ?? host).getBoundingClientRect();
             // The overlay path lives in coordinates relative to the overlay's

@@ -4,7 +4,7 @@
 // the source view, and wraps it in a standard preview session. Consumers own
 // target detection, the link text to preview, and any open action.
 
-import { Platform, type App, type HoverPopover, type MarkdownView } from 'obsidian';
+import { Platform, type App, type HoverParent, type HoverPopover, type MarkdownView } from 'obsidian';
 import type { EditorView } from '@codemirror/view';
 import { editorViewOf } from '../editor';
 import { setTimeoutIn, type CancelTimer } from '../windows/windows';
@@ -58,14 +58,30 @@ export function cursorAnchorElement(view: MarkdownView): HTMLElement | null {
 
 export interface NativeHoverPreviewOptions {
     app: App;
-    /** The source view that owns the link under the caret. */
-    view: MarkdownView;
+    /** The source view that owns the link under the caret. Shorthand for hoverParent and sourcePath. */
+    view?: MarkdownView;
+    /** Any hover parent (a Markdown view, or a wrapper around an HTML/PDF leaf). */
+    hoverParent?: HoverParent;
+    /** Reads the current popover from the parent; defaults to `view.hoverPopover`. */
+    getPopover?: () => KeepAlivePopover | null;
+    /** Source path passed to the hover-link event; defaults to the view's file. */
+    sourcePath?: string;
     /** Window of the triggering keyboard event; the popover is polled and kept in this window. */
     win: Window;
+    /** Window the popover belongs to; defaults to `win`. */
+    owner?: Window;
     /** Link text Obsidian should preview (path plus optional subpath, or an image/embed name). */
     linktext: string;
     /** Anchor element for Obsidian's hover placement. */
     targetEl: HTMLElement;
+    /** Existing trusted pointer event for a hover trigger; a synthetic mouseover is created when omitted. */
+    event?: MouseEvent;
+    /** Source label for the hover-link event. Defaults by trigger (`keyboard-peek` or `preview`). */
+    source?: string;
+    /** Trigger that opened this preview. Hover sessions pin with Mod+Enter and dismiss with Escape/Ctrl+G. */
+    trigger?: 'peek' | 'hover';
+    /** Element that regains focus after a pinned dismissal; defaults to the owner's active element. */
+    origin?: Element | null;
     /** Optional consumer locator for the preview's scroll surface. */
     surface?: ScrollSurfaceLocator;
     /** Optional consumer zoom/pan controls, resolved against the popover when pinned. */
@@ -80,25 +96,46 @@ export interface NativeHoverPreviewOptions {
     onPopover?: (popover: KeepAlivePopover) => void;
 }
 
+function decorateFrameEvent(event: MouseEvent, targetEl: HTMLElement): void {
+    try {
+        const record = event as unknown as Record<string, unknown>;
+        if (!record.doc) record.doc = targetEl.ownerDocument;
+        const element = targetEl as unknown as Record<string, unknown>;
+        if (!element.doc) element.doc = targetEl.ownerDocument;
+        if (!element.win && targetEl.ownerDocument.defaultView) element.win = targetEl.ownerDocument.defaultView;
+    } catch {
+        // A sealed host event does not need the iframe helpers.
+    }
+}
+
 /**
  * Open Obsidian's native hover preview for `linktext` and wrap it in a
- * keyboard-peek session. Returns null when the popover cannot be triggered.
+ * keyboard-peek session.
  */
 export function openNativeHoverPreview(options: NativeHoverPreviewOptions): PreviewSession {
-    const { app, view, win, linktext, targetEl, surface, controls, openTarget, hintHost, onPopover, onClose } = options;
+    const { app, view, win, linktext, targetEl, surface, controls, openTarget, hintHost, onPopover, onClose, trigger = 'peek' } = options;
+    const parent = options.hoverParent ?? view;
+    if (!parent) throw new TypeError('openNativeHoverPreview: a view or hoverParent is required');
+    const getPopover = options.getPopover ?? (() => (view?.hoverPopover ?? (options.hoverParent as { hoverPopover?: KeepAlivePopover | null } | undefined)?.hoverPopover ?? null));
+    const sourcePath = options.sourcePath ?? view?.file?.path ?? '';
+    const owner = options.owner ?? win;
     const mac = Platform.isMacOS;
-    const event = new (win as Window & typeof globalThis).MouseEvent('mouseover', { bubbles: true, ctrlKey: !mac, metaKey: mac });
+    const eventWin = targetEl.ownerDocument.defaultView ?? win;
+    const event = options.event ?? new (eventWin as Window & typeof globalThis).MouseEvent('mouseover', { bubbles: true, ctrlKey: !mac, metaKey: mac });
+    decorateFrameEvent(event, targetEl);
     let popover: KeepAlivePopover | null = null;
     let cancelPoll: CancelTimer = () => {};
     const pollForPopover = (attempt: number): void => {
-        const current: KeepAlivePopover | null = view.hoverPopover ?? null;
+        const current: KeepAlivePopover | null = getPopover();
         if (current) {
             popover = current;
             onPopover?.(current);
-            try {
-                current.setIsFocused?.(true);
-            } catch {
-                // The popover may vanish on its own; the session hides it defensively.
+            if (trigger === 'peek') {
+                try {
+                    current.setIsFocused?.(true);
+                } catch {
+                    // The popover may vanish on its own; the session hides it defensively.
+                }
             }
             return;
         }
@@ -107,17 +144,17 @@ export function openNativeHoverPreview(options: NativeHoverPreviewOptions): Prev
     cancelPoll = setTimeoutIn(win, () => pollForPopover(0), 0);
     app.workspace.trigger('hover-link', {
         event,
-        source: 'preview',
-        hoverParent: view,
+        source: options.source ?? (trigger === 'peek' ? 'keyboard-peek' : 'preview'),
+        hoverParent: parent,
         targetEl,
         linktext,
-        sourcePath: view.file?.path ?? '',
+        sourcePath,
     });
     const handle: HoverPopoverHandle = {
         getElement: () => (popover && popover.hoverEl.isConnected ? popover.hoverEl : null),
         hide: () => {
             cancelPoll();
-            const current: KeepAlivePopover | null = popover ?? view.hoverPopover ?? null;
+            const current: KeepAlivePopover | null = popover ?? getPopover();
             popover = null;
             if (!current) return;
             try {
@@ -128,7 +165,29 @@ export function openNativeHoverPreview(options: NativeHoverPreviewOptions): Prev
             hideNativeHoverPopover(current);
         },
     };
-    return createHoverPopoverSession({ app, owner: win, popover: handle, surface, controls, openTarget, hintHost, onClose });
+    return createHoverPopoverSession({
+        app,
+        owner,
+        popover: handle,
+        origin: options.origin,
+        surface,
+        controls,
+        openTarget,
+        hintHost,
+        onClose,
+        trigger,
+        triggerDocument: targetEl.ownerDocument,
+        keepAlive: trigger === 'hover'
+            ? () => {
+                try {
+                    const current = popover ?? getPopover();
+                    (current as KeepAlivePopover | null)?.setIsFocused?.(true);
+                } catch {
+                    // Pinning still works when the host popover has no focus hook.
+                }
+            }
+            : undefined,
+    });
 }
 import { hideNativeHoverPopover } from '../internals';
 export { hideNativeHoverPopover } from '../internals';

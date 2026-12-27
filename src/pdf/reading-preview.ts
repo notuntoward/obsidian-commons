@@ -1,4 +1,4 @@
-import { MarkdownView, Platform, TFile, parseLinktext, type App, type Events, type HoverParent, type WorkspaceLeaf } from 'obsidian';
+import { MarkdownView, TFile, parseLinktext, type App, type Events, type HoverParent, type WorkspaceLeaf } from 'obsidian';
 import {
     cancelPendingKeyboardPeek,
     createHoverPopoverSession,
@@ -10,6 +10,7 @@ import { createPdfPreviewEnhancer, openPdfLink, type PdfPreviewEnhancer } from '
 
 interface HoverLinkEvent {
     event?: MouseEvent;
+    source?: string;
     linktext?: string;
     sourcePath?: string;
     targetEl?: HTMLElement;
@@ -22,11 +23,11 @@ export interface ReadingPdfPreviewOptions {
     onOpenError: (error: unknown) => void;
 }
 
-const attachments = new WeakMap<HTMLElement, { key: string; enhancer: PdfPreviewEnhancer; cleanup: () => void }>();
+const attachments = new WeakMap<HTMLElement, { key: string; enhancer: PdfPreviewEnhancer; cleanup: (replace?: boolean) => void }>();
 
 export function installReadingPdfPreview(app: App, options: ReadingPdfPreviewOptions): () => void {
     const pending = new Set<() => void>();
-    const active = new Set<() => void>();
+    const active = new Set<(replace?: boolean) => void>();
     let disposed = false;
     const events: Events = app.workspace;
     const eventRef = events.on('hover-link', (data: unknown) => {
@@ -34,6 +35,7 @@ export function installReadingPdfPreview(app: App, options: ReadingPdfPreviewOpt
         const event = data as HoverLinkEvent;
         if (!event.linktext || !event.targetEl?.ownerDocument || !event.hoverParent) return;
         const parsed = parseLinktext(event.linktext);
+        if (event.source === 'keyboard-peek') return;
         if (event.targetEl.closest('.cm-editor') && !event.event?.isTrusted) return;
         const file = app.metadataCache.getFirstLinkpathDest(parsed.path, event.sourcePath ?? '');
         if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'pdf') return;
@@ -66,7 +68,7 @@ export function installReadingPdfPreview(app: App, options: ReadingPdfPreviewOpt
         events.offref(eventRef);
         for (const cancel of pending) cancel();
         pending.clear();
-        for (const cleanup of active) cleanup();
+        for (const cleanup of active) cleanup(true);
         active.clear();
     };
 }
@@ -79,7 +81,7 @@ function attach(
     targetEl: HTMLElement,
     preferredLeaf: WorkspaceLeaf | undefined,
     options: ReadingPdfPreviewOptions,
-    active: Set<() => void>,
+    active: Set<(replace?: boolean) => void>,
 ): void {
     const root = popover.hoverEl;
     const key = `${file.path}#${subpath}`;
@@ -88,10 +90,21 @@ function attach(
         existing.enhancer.enhance(root);
         return;
     }
-    existing?.cleanup();
+    existing?.cleanup(true);
     const win = root.ownerDocument.defaultView;
     if (!win) return;
     const owner: Window = win;
+    let session: PreviewSession | null = null;
+    let cleaned = false;
+    let suppressHide = false;
+    const cleanup = (replace = false): void => {
+        if (cleaned) return;
+        cleaned = true;
+        if (replace) suppressHide = true;
+        disposeDom();
+        session?.close();
+    };
+    const wrapper = (): void => cleanup(false);
     const enhancer = createPdfPreviewEnhancer({
         path: file.path,
         subpath,
@@ -101,16 +114,15 @@ function attach(
         unifiedChrome: options.unifiedPreview(),
         open: () => openPdfLink(app, file, subpath, owner, { newLeaf: false, preferredLeaf }),
         onOpenError: options.onOpenError,
-        onReplaced: cleanup,
+        onReplaced: wrapper,
     });
     if (!enhancer.enhance(root)) return;
     root.setAttribute('data-commons-pdf-preview', key);
 
-    let session: PreviewSession | null = null;
-    let cleaned = false;
     const handle = {
         getElement: () => (popover.hoverEl.isConnected ? popover.hoverEl : null),
         hide: () => {
+            if (suppressHide) return;
             try {
                 popover.setIsFocused?.(false);
                 (popover as unknown as { hide?: () => void }).hide?.();
@@ -120,56 +132,43 @@ function attach(
         },
     };
     const observer = new (owner as Window & typeof globalThis).MutationObserver(() => {
-        if (!popover.hoverEl.isConnected) cleanup();
+        if (!popover.hoverEl.isConnected) cleanup(false);
     });
     observer.observe(owner.document.body, { childList: true, subtree: true });
 
-    function cleanup(): void {
-        if (cleaned) return;
-        cleaned = true;
+    function disposeDom(): void {
         observer.disconnect();
-        owner.document.removeEventListener('keydown', onKey, true);
-        session?.close();
         enhancer.destroy();
         if (attachments.get(root)?.enhancer === enhancer) {
             attachments.delete(root);
             root.removeAttribute('data-commons-pdf-preview');
         }
-        active.delete(cleanup);
+        active.delete(wrapper);
     }
 
-    function onKey(event: KeyboardEvent): void {
-        if (!popover.hoverEl.isConnected) {
-            cleanup();
-            return;
-        }
-        if (event.key !== 'Enter' || event.altKey || event.shiftKey) return;
-        const mod = Platform.isMacOS ? event.metaKey : event.ctrlKey;
-        const other = Platform.isMacOS ? event.ctrlKey : event.metaKey;
-        if (!mod || other || session) return;
-        event.preventDefault();
-        event.stopPropagation();
-        event.stopImmediatePropagation();
-        session = createHoverPopoverSession({
-            app,
-            owner,
-            popover: handle,
-            origin: targetEl,
-            surface: (popoverEl) => popoverEl.querySelector<HTMLElement>('.pdf-viewer-container') ?? undefined,
-            controls: (popoverEl) => enhancer.controls(popoverEl),
-            openTarget: (newLeaf) => openPdfLink(app, file, subpath, owner, { newLeaf, preferredLeaf }).then(() => undefined),
-            onClose: cleanup,
-        });
-        owner.document.removeEventListener('keydown', onKey, true);
-        try {
-            popover.setIsFocused?.(true);
-        } catch {
-            // Pinning still works when the host popover has no focus hook.
-        }
-        if (!session.pin()) session.close();
-    }
+    session = createHoverPopoverSession({
+        app,
+        owner,
+        popover: handle,
+        origin: targetEl,
+        trigger: 'hover',
+        surface: (popoverEl) => popoverEl.querySelector<HTMLElement>('.pdf-viewer-container') ?? undefined,
+        controls: (popoverEl) => enhancer.controls(popoverEl),
+        openTarget: (newLeaf) => openPdfLink(app, file, subpath, owner, { newLeaf, preferredLeaf }).then(() => undefined),
+        keepAlive: () => {
+            try {
+                popover.setIsFocused?.(true);
+            } catch {
+                // Pinning still works when the host popover has no focus hook.
+            }
+        },
+        onClose: () => {
+            if (cleaned) return;
+            cleaned = true;
+            disposeDom();
+        },
+    });
 
     attachments.set(root, { key, enhancer, cleanup });
-    active.add(cleanup);
-    owner.document.addEventListener('keydown', onKey, true);
+    active.add(wrapper);
 }

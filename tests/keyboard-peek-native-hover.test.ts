@@ -185,7 +185,7 @@ describe('openNativeHoverPreview', () => {
         expect(trigger).toHaveBeenCalledWith('hover-link', expect.objectContaining({
             linktext: 'Shot @2m05s.png',
             targetEl,
-            source: 'preview',
+            source: 'keyboard-peek',
             sourcePath: 'Note.md',
         }));
         view.hoverPopover = popover;
