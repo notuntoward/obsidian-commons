@@ -342,6 +342,7 @@ export async function inferPdfOutlineHeadings(
                 items: Array.isArray(content?.items) ? content.items as PdfTextItemLike[] : [],
             });
         } catch {
+            // Unreadable pages contribute no heading text; other pages still infer headings.
         }
     }
     return inferHeadingsFromTextPages(textPages);

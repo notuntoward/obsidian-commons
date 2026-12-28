@@ -77,12 +77,12 @@ export function inflateDomRect(rect: DOMRect, pad: number): DOMRect {
         width: rect.width + pad * 2, height: rect.height + pad * 2,
         x: (view.x ?? rect.left) - pad, y: (view.y ?? rect.top) - pad,
         toJSON: () => ({}),
-    } as DOMRect;
+    };
 }
 
 export function pdfTextLineBoxes(page: Element): PdfBox[] {
     return Array.from(page.querySelectorAll<HTMLElement>('.textLayer span'))
-        .filter((span) => !span.children.length && (span.textContent?.trim().length ?? 0) > 0)
+        .filter((span) => span.childElementCount === 0 && (span.textContent?.trim().length ?? 0) > 0)
         .map((span) => boxOfRect(span.getBoundingClientRect()))
         .filter((box) => box.right > box.left && box.bottom - box.top > 6 && box.bottom - box.top < 40);
 }
@@ -338,7 +338,7 @@ export function queryPdfAnnotationSections(
     ids: readonly string[],
 ): HTMLElement[] {
     if (!ids.length) return [];
-    const rootPage = root instanceof Element && root.matches('.page[data-page-number]')
+    const rootPage = (root as Node).nodeType === 1 && (root as Element).matches('.page[data-page-number]')
         ? root as HTMLElement : null;
     const pages = page === undefined
         ? [...(rootPage ? [rootPage] : []), ...Array.from(root.querySelectorAll<HTMLElement>('.page[data-page-number]'))]

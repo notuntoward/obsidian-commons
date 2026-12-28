@@ -180,8 +180,8 @@ export function openNativeHoverPreview(options: NativeHoverPreviewOptions): Prev
         keepAlive: trigger === 'hover'
             ? () => {
                 try {
-                    const current = popover ?? getPopover();
-                    (current as KeepAlivePopover | null)?.setIsFocused?.(true);
+                    const current: KeepAlivePopover | null = popover ?? getPopover();
+                    current?.setIsFocused?.(true);
                 } catch {
                     // Pinning still works when the host popover has no focus hook.
                 }

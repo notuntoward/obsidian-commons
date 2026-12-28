@@ -368,7 +368,7 @@ function boxToDomRect(box: { left: number; top: number; right: number; bottom: n
         left: box.left, top: box.top, right: box.right, bottom: box.bottom,
         width: box.right - box.left, height: box.bottom - box.top, x: box.left, y: box.top,
         toJSON: () => ({}),
-    } as DOMRect;
+    };
 }
 
 function intersects(a: DOMRect, b: DOMRect): boolean {

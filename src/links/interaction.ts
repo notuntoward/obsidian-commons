@@ -56,7 +56,7 @@ export function installModifierHoverActivation(
     options: ModifierHoverOptions = {},
 ): () => void {
     const doc = region.nodeType === 9 ? region as Document : (region as Element).ownerDocument;
-    const win = doc?.defaultView as (Window & typeof globalThis) | null;
+    const win = doc?.defaultView;
     if (!doc || !win) return () => {};
     const keyDocs = [doc];
     try {
@@ -110,7 +110,7 @@ export function installModifierHoverActivation(
             button: last.button,
             buttons: last.buttons,
         };
-        const Constructor = (win.PointerEvent ?? win.MouseEvent) as typeof PointerEvent;
+        const Constructor: typeof PointerEvent = win.PointerEvent ?? win.MouseEvent;
         let synthetic: PointerEvent;
         try {
             synthetic = new Constructor('pointermove', init);

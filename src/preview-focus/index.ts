@@ -239,8 +239,11 @@ export function createPreviewFocus(host: HTMLElement): PreviewFocus {
             overlay = null;
         }
         if (!overlay) {
-            for (const stale of Array.from(host.children)) {
+            let stale = host.firstElementChild;
+            while (stale) {
+                const next = stale.nextElementSibling;
                 if (stale.classList.contains('commons-target-outline-layer')) stale.remove();
+                stale = next;
             }
             overlay = createOutlineOverlay(host, { radius: 4 });
         }

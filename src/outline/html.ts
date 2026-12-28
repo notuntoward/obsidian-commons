@@ -20,12 +20,12 @@ function ownerDocumentOf(root: ParentNode): Document | null {
 function isRenderedHeading(element: HTMLElement): boolean {
     const doc = element.ownerDocument;
     const win = doc.defaultView;
-    const checkVisibility = (element as HTMLElement & {
+    const checkable = element as HTMLElement & {
         checkVisibility?: (options?: { checkOpacity?: boolean; checkVisibilityCSS?: boolean; contentVisibilityAuto?: boolean }) => boolean;
-    }).checkVisibility;
-    if (typeof checkVisibility === 'function') {
+    };
+    if (typeof checkable.checkVisibility === 'function') {
         try {
-            if (!checkVisibility.call(element, { checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true })) return false;
+            if (!checkable.checkVisibility.call(element, { checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true })) return false;
         } catch {
             void 0;
         }
