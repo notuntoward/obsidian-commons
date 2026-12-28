@@ -276,6 +276,11 @@ function roundedPath(points: Point[], radius: number): string {
 	return `${segments.join(" ")} Z`;
 }
 
+/** Rounded-corner path for one ordered boundary polygon, shared by search and PDF outlines. */
+export function roundedOutlinePath(points: readonly { x: number; y: number }[], radius = 4): string {
+	return roundedPath(points.map((point) => ({ x: point.x, y: point.y })), radius);
+}
+
 /**
  * One rounded polygon per box, so a wrapped range shows as segments.
  */

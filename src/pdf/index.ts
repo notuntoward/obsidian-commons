@@ -19,17 +19,33 @@ import { observeAreaEmbedSize } from '../links/embed-size';
 import { getPdfEmbedComponentFor, getPdfEmbedDocument, getPdfViewContainer, patchPdfEmbedFactory, rememberPdfEmbedComponent, suppressPdfAnnotationHighlight } from '../internals';
 import { resolveNativePdfView, type PdfEventBus, type ResolvedPdfView } from './native';
 import { hasPdfPlusBridge, resolvePdfPlusPreview, resolvePdfPlusView } from './pdf-plus-bridge';
-import { buildPdfRectSubpath, parsePdfSubpath } from './pdf-plus-format';
+import { buildPdfRectSubpath, parsePdfSubpath, pdfSubpathAnnotationIds } from './pdf-plus-format';
 import type { PdfViewPosition } from './pdf-plus-format';
+import {
+    annotationQuadsFromSection,
+    annotationDataToInk,
+    buildPdfInkOutline,
+    inflateDomRect,
+    isPdfMarkupSection,
+    pdfAnnotationKindForSection,
+    pdfTextLineBoxes,
+} from './annotations';
+import { findPdfInkGroup, type PdfInkAnnotation } from './ink-groups';
 
 export { isPdfView } from './native';
 export { isPdfPlusLoaded } from './pdf-plus-bridge';
 export { getPdfAnnotationText as readPdfAnnotationText } from '../internals';
 export { revealPdfOutlinePage, setPdfSidebarView } from '../internals';
 export type { ResolvedPdfView } from './native';
-export { parsePdfSubpath, PDF_PLUS_COMPAT_VERSION } from './pdf-plus-format';
-export { buildPdfNoteSubpath, buildPdfPageSubpath, buildPdfRectSubpath, buildPdfSelectionSubpath, buildPdfViewSubpath } from './pdf-plus-format';
+export { parsePdfSubpath, PDF_PLUS_COMPAT_VERSION, pdfSubpathAnnotationIds } from './pdf-plus-format';
+export { buildPdfAnnotationSubpath, buildPdfNoteSubpath, buildPdfPageSubpath, buildPdfRectSubpath, buildPdfSelectionSubpath, buildPdfViewSubpath } from './pdf-plus-format';
 export type { PdfSubpath, PdfTextSelection, PdfViewPosition } from './pdf-plus-format';
+export {
+    buildPdfInkOutline, isDeletablePdfAnnotationSubtype, pdfAnnotationKindForSection, pdfAnnotationSectionHit,
+    pdfInkOutlineForIds, pdfTextLineBoxes, queryPdfAnnotationSections, PDF_ANNOTATION_SUBTYPES,
+} from './annotations';
+export { groupPdfInk, isHighlighterInk } from './ink-groups';
+export type { PdfInkAnnotation } from './ink-groups';
 export { createPdfPreviewEnhancer, openPdfLink } from './preview-enhancer';
 export type { PdfPreviewEnhancer, PdfPreviewEnhancerOptions } from './preview-enhancer';
 export { registerPdfFeatureOwner, registerPdfSharedFeature } from './ownership';
@@ -322,6 +338,10 @@ export interface PdfPreviewTarget {
     readonly painted: Element | null;
     /** The rendered annotation section, when the target is an annotation. */
     readonly section: Element | null;
+    /** Every rendered section participating in a drawing link. */
+    readonly sections?: Element[];
+    /** Page-local outline path for drawings, replacing the per-line outline. */
+    readonly outlinePath?: string;
     /** Rendered font size in CSS pixels, or null when no readable text exists. */
     readonly fontPx: number | null;
     /** Which subpath kind produced the target. */
@@ -341,17 +361,14 @@ function rectsOf(elements: Iterable<Element>): DOMRect[] {
     return rects.sort((a, b) => a.top - b.top || a.left - b.left);
 }
 
-function annotationQuads(section: HTMLElement, bounds: DOMRect): DOMRect[] {
-    const win = section.ownerDocument.defaultView;
-    if (!win) return [];
-    return Array.from(section.querySelectorAll('.quadrilateralsContainer rect'))
-        .flatMap((rect) => {
-            if (rect.parentElement?.getAttribute('clipPathUnits') !== 'objectBoundingBox') return [];
-            const [x, y, width, height] = ['x', 'y', 'width', 'height'].map((key) => Number(rect.getAttribute(key)));
-            if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) return [];
-            return [new win.DOMRect(bounds.left + x * bounds.width, bounds.top + y * bounds.height,
-                width * bounds.width, height * bounds.height)];
-        }).sort((a, b) => a.top - b.top || a.left - b.left);
+function boxToDomRect(box: { left: number; top: number; right: number; bottom: number }, doc: Document): DOMRect {
+    const win = doc.defaultView;
+    if (win?.DOMRect) return new win.DOMRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
+    return {
+        left: box.left, top: box.top, right: box.right, bottom: box.bottom,
+        width: box.right - box.left, height: box.bottom - box.top, x: box.left, y: box.top,
+        toJSON: () => ({}),
+    } as DOMRect;
 }
 
 function intersects(a: DOMRect, b: DOMRect): boolean {
@@ -483,27 +500,70 @@ export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string, o
     if (!pageView || !pageDiv) return null;
     const spans = textSpans(pageView);
 
-    if (parsed.annotation) {
-        const section = Array.from(pageDiv.querySelectorAll<HTMLElement>('section[data-annotation-id]'))
-            .find((item) => item.dataset.annotationId === parsed.annotation);
+    const annotationIds = pdfSubpathAnnotationIds(parsed);
+    if (annotationIds.length) {
+        const rendered = Array.from(pageDiv.querySelectorAll<HTMLElement>('section[data-annotation-id]'))
+            .filter((item) => annotationIds.includes(item.dataset.annotationId ?? ''));
+        const sections = annotationIds.flatMap((id) =>
+            rendered.filter((item) => item.dataset.annotationId === id)).filter((item, index, list) => list.indexOf(item) === index);
+        const section = sections[0];
         if (section) {
+            const kind = pdfAnnotationKindForSection(section);
+            if (parsed.strokes?.length || kind === 'drawing') {
+                const pageRect = pageDiv.getBoundingClientRect();
+                const outline = buildPdfInkOutline(sections, {
+                    origin: { left: pageRect.left, top: pageRect.top },
+                    lineBoxes: pdfTextLineBoxes(pageDiv),
+                    page: pageDiv,
+                });
+                if (outline?.boxes.length) {
+                    return {
+                        page,
+                        fragments: outline.boxes.map((box) => boxToDomRect(box, pageDiv.ownerDocument)),
+                        spans: [],
+                        painted: null,
+                        section,
+                        sections,
+                        outlinePath: outline.path,
+                        fontPx: null,
+                        kind: 'annotation',
+                    };
+                }
+            }
+            if (kind === 'textbox') {
+                const sectionRect = section.getBoundingClientRect();
+                if (sectionRect.width > 1 && sectionRect.height > 1) {
+                    return {
+                        page,
+                        fragments: [inflateDomRect(sectionRect, 4)],
+                        spans: [],
+                        painted: section,
+                        section,
+                        sections,
+                        fontPx: null,
+                        kind: 'annotation',
+                    };
+                }
+            }
             const sectionRect = section.getBoundingClientRect();
             if (sectionRect.width > 1 && sectionRect.height > 1) {
-                const quads = annotationQuads(section, sectionRect);
-                const shapes = Array.from(section.querySelectorAll<SVGElement>('path, polygon, rect'));
+                const quads = annotationQuadsFromSection(section, sectionRect);
+                const shapes = Array.from(section.querySelectorAll<SVGElement>('path, polygon, rect, polyline, line, ellipse, circle'));
                 const paintedRects = rectsOf(shapes);
                 const candidateRects = quads.length ? quads : paintedRects.length ? paintedRects : [sectionRect];
-                const targetSpans = section.matches('.squareAnnotation') ? [] : spans.filter((span) => {
+                const markup = isPdfMarkupSection(section);
+                const targetSpans = kind !== null && !markup ? [] : spans.filter((span) => {
                     const rect = span.getBoundingClientRect();
                     return rect.width > 1 && rect.height > 1 && candidateRects.some((painted) => intersects(rect, painted));
                 });
                 const spanRects = rectsOf(targetSpans);
                 return {
                     page,
-                    fragments: quads.length || section.matches('.highlightAnnotation') || !spanRects.length ? candidateRects : spanRects,
+                    fragments: quads.length || markup || !spanRects.length ? candidateRects : spanRects,
                     spans: targetSpans,
                     painted: spanRects.length ? null : section,
                     section,
+                    sections,
                     fontPx: fontPxOf(targetSpans),
                     kind: 'annotation',
                 };
@@ -760,7 +820,10 @@ export function flashPdfTarget(handle: PdfViewerHandle, subpath: string, onFinis
     if (!target || !page) return null;
     installPdfStyles(page.ownerDocument);
     const focus = createPreviewFocus(page);
-    focus.paint(target.fragments.map((rect) => previewLineOf(rect)), { scheme: 'light' });
+    focus.paint(target.fragments.map((rect) => previewLineOf(rect)), {
+        scheme: 'light',
+        ...(target.outlinePath ? { outlinePath: target.outlinePath } : {}),
+    });
     const element = focus.element;
     if (!element) return null;
     element.classList.add('commons-pdf-link-flash');
@@ -839,6 +902,7 @@ export function createPdfPreviewController(
         const candidates = Array.from(page.querySelectorAll<HTMLElement>('section[data-annotation-id], .pdf-plus-backlink'));
         const fragments = spotlightTarget.fragments;
         const section = spotlightTarget.section;
+        const targetSections = spotlightTarget.sections?.length ? spotlightTarget.sections : section ? [section] : [];
         if (spotlightTarget.kind === 'page' || spotlightTarget.kind === 'position') {
             // No single highlight is the target: keep every highlight at full strength.
             page.classList.remove(SPOTLIGHT_PAGE);
@@ -849,7 +913,7 @@ export function createPdfPreviewController(
         const spotlight = markPreviewHighlights(candidates, TARGET_ITEM, (element) =>
             spotlightTarget.kind === 'selection'
                 ? false
-                : section ? element === section : fragments.some((rect) => intersectsPage(element.getBoundingClientRect(), rect)));
+                : targetSections.length ? targetSections.includes(element) : fragments.some((rect) => intersectsPage(element.getBoundingClientRect(), rect)));
         for (const candidate of candidates) {
             const isTarget = candidate.classList.contains(TARGET_ITEM);
             candidate.style.opacity = isTarget ? '1' : '0.28';
@@ -891,6 +955,12 @@ export function createPdfPreviewController(
             landingMarker = null;
         }
         const lines = linesOf(target.fragments, target.section ? null : target.spans[0]);
+        if (target.outlinePath) {
+            if (!page) return;
+            focus ??= createPreviewFocus(page);
+            focus.paint(lines, { scheme: 'light', outlinePath: target.outlinePath });
+            return;
+        }
         if (target.spans.length) {
             if (!page) return;
             focus ??= createPreviewFocus(page);
@@ -1143,6 +1213,41 @@ export function resolvePdfViewerForView(view: unknown): ResolvedPdfView | null {
     if (native) return native;
     const containerEl = getPdfViewContainer(view);
     return containerEl ? resolvePdfPlusView(view, containerEl) : null;
+}
+
+interface PdfPageAnnotationsDocument {
+    getPage?: (page: number) => Promise<{ getAnnotations?: () => Promise<unknown[]> }>;
+}
+
+const inkAnnotationPages = new WeakMap<object, Map<number, Promise<PdfInkAnnotation[]>>>();
+
+function inkAnnotationsForPage(doc: PdfPageAnnotationsDocument, page: number): Promise<PdfInkAnnotation[]> {
+    let pages = inkAnnotationPages.get(doc);
+    if (!pages) {
+        pages = new Map();
+        inkAnnotationPages.set(doc, pages);
+    }
+    const cached = pages.get(page);
+    if (cached) return cached;
+    const promise = (async () => {
+        if (!doc.getPage) return [];
+        const pageProxy = await doc.getPage(page);
+        const raw = await pageProxy.getAnnotations?.() ?? [];
+        return raw.map(annotationDataToInk).filter((annotation): annotation is PdfInkAnnotation => annotation !== null);
+    })();
+    pages.set(page, promise);
+    promise.catch(() => pages?.delete(page));
+    return promise;
+}
+
+/** Resolves the geometric ink group containing an annotation ID using the live PDF.js page data. */
+export async function resolvePdfInkGroup(view: unknown, page: number, id: string): Promise<string[] | null> {
+    const resolved = resolvePdfViewerForView(view);
+    const doc = resolved?.pdfDocument as PdfPageAnnotationsDocument | undefined;
+    if (!doc || typeof doc.getPage !== 'function') return null;
+    const annotations = await inkAnnotationsForPage(doc, page);
+    const group = findPdfInkGroup(annotations, id);
+    return group ? group.map((annotation) => annotation.id) : null;
 }
 
 export function scrollToPdfStart(view: ResolvedPdfView): boolean {

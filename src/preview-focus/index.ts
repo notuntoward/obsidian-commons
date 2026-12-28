@@ -183,6 +183,8 @@ export function widestPreviewLine(lines: readonly PreviewLine[]): number {
 export interface PreviewFocusOptions {
     /** Draw the outline polygon around the target. */
     outline?: boolean;
+    /** Precomputed origin-relative outline path, such as a drawing border. */
+    outlinePath?: string;
     /**
      * Light or dark backdrop behind the target. Defaults to probing the
      * ancestors of `target`/`host` for an opaque background. Pass `'light'`
@@ -269,7 +271,7 @@ export function createPreviewFocus(host: HTMLElement): PreviewFocus {
                 lineBottom: line.lineBottom - origin.top + shift,
             }));
             const scheme = options.scheme ?? outlineSchemeFor(host.ownerDocument, options.target ?? host);
-            const d = options.outline === false ? '' : previewOutlinePath(local);
+            const d = options.outline === false ? '' : options.outlinePath ?? previewOutlinePath(local);
             if (!d) {
                 overlay?.clear();
                 return;

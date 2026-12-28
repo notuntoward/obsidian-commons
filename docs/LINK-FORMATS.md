@@ -22,6 +22,9 @@ it unchanged. This is not a resolver, URL rewriter, or validator of vault paths.
 For example, `#page=2&annotation=40R1&note=40R1` keeps the ordinary PDF annotation
 destination. Navigation requests the note only when `note` matches `annotation`.
 Readers that do not implement notes can still follow the annotation link.
+Ink drawings use `buildPdfAnnotationSubpath` with explicit stroke references,
+for example `#page=10&annotation=1952R&strokes=1952R,1956R`; `annotation` is
+the first stroke and readers resolve only the listed members.
 PDF area embeds can include both `rect` and `annotation`: the rectangle enables
 a PDF++-compatible crop, and the annotation identifies the editable Square.
 Display sizing uses Obsidian's native width alias, for example

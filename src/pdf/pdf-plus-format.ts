@@ -4,6 +4,8 @@ export interface PdfSubpath {
     page?: number;
     selection?: [number, number, number, number];
     annotation?: string;
+    /** Explicit ink stroke annotation IDs for a drawing link. */
+    strokes?: string[];
     note?: string;
     rect?: [number, number, number, number];
     offset?: { left: number; top: number; zoom?: number };
@@ -44,10 +46,32 @@ export function buildPdfPageSubpath(page: number): string | null {
     return `#page=${page}`;
 }
 
+const PDF_ANNOTATION_ID = /^\d+R(?:\d+)?$/;
+
 export function buildPdfNoteSubpath(page: number, annotation: string): string | null {
-    if (!Number.isInteger(page) || page < 1 || !/^\d+R(?:\d+)?$/.test(annotation)) return null;
+    if (!Number.isInteger(page) || page < 1 || !PDF_ANNOTATION_ID.test(annotation)) return null;
     const encoded = encodeURIComponent(annotation);
     return `#page=${page}&annotation=${encoded}&note=${encoded}`;
+}
+
+/** Build a PDF annotation destination; drawing links list every explicit ink stroke. */
+export function buildPdfAnnotationSubpath(page: number, annotation: string, strokes?: readonly string[]): string | null {
+    if (!Number.isInteger(page) || page < 1 || !PDF_ANNOTATION_ID.test(annotation)) return null;
+    const ids: string[] = [];
+    for (const id of [annotation, ...(strokes ?? [])]) {
+        if (!PDF_ANNOTATION_ID.test(id)) return null;
+        if (!ids.includes(id)) ids.push(id);
+    }
+    const suffix = strokes?.length ? `&strokes=${ids.join(',')}` : '';
+    return `#page=${page}&annotation=${encodeURIComponent(annotation)}${suffix}`;
+}
+
+/** The annotation IDs a PDF annotation/drawing subpath addresses, in link order. */
+export function pdfSubpathAnnotationIds(subpath: Pick<PdfSubpath, 'annotation' | 'strokes'>): string[] {
+    const ids: string[] = [];
+    if (subpath.annotation) ids.push(subpath.annotation);
+    for (const id of subpath.strokes ?? []) if (!ids.includes(id)) ids.push(id);
+    return ids;
 }
 
 export function buildPdfViewSubpath(position: Omit<PdfViewPosition, 'zoom'> & { zoom?: number }): string | null {
@@ -87,6 +111,12 @@ export function parsePdfSubpath(subpath: string): PdfSubpath {
     if (selection) result.selection = selection as [number, number, number, number];
     const annotation = params.get('annotation');
     if (annotation) result.annotation = annotation;
+    const strokes = params.get('strokes')?.split(',') ?? [];
+    const validStrokes: string[] = [];
+    for (const id of strokes) {
+        if (PDF_ANNOTATION_ID.test(id) && !validStrokes.includes(id)) validStrokes.push(id);
+    }
+    if (validStrokes.length) result.strokes = validStrokes;
     const note = params.get('note');
     if (note && note === annotation) result.note = note;
     const rect = numericTuple(params.get('rect'), [4]);

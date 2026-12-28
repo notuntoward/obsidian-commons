@@ -559,7 +559,9 @@ describe('PDF direct editing', () => {
         const original = await pdf.save({ useObjectStreams: false });
         const id = `${ref.objectNumber}R`;
         await expect(editPdfAnnotationContents(original, id, 'changed')).rejects.toThrow('appearance');
-        await expect(deletePdfAnnotation(original, id)).rejects.toThrow('appearance');
+        const deleted = await deletePdfAnnotation(original, id);
+        const reopened = await PDFDocument.load(deleted, { updateMetadata: false });
+        expect(reopened.getPage(0).node.Annots()?.size() ?? 0).toBe(0);
     });
 
     it('refuses to edit or delete unsupported annotation types', async () => {

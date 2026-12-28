@@ -1,8 +1,9 @@
 import {
     EncryptedPDFError, PDFArray, PDFBool, PDFContentStream, PDFContext, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber,
-    PDFObjectParser, PDFParser, PDFRawStream, PDFRef, PDFString, PDFXRefStreamParser, decodePDFRawStream,
-    fill, rectangle, setFillingRgbColor, setGraphicsState, setLineWidth, setStrokingRgbColor, stroke,
+    PDFObjectParser, PDFOperator, PDFParser, PDFRawStream, PDFRef, PDFString, PDFXRefStreamParser, StandardFonts, decodePDFRawStream,
+    degrees, drawText, fill, rectangle, rgb, setFillingRgbColor, setGraphicsState, setLineWidth, setStrokingRgbColor, stroke,
 } from '@cantoo/pdf-lib';
+import { PDF_DELETABLE_ANNOTATION_SUBTYPES } from './annotations';
 
 export type PdfAnnotationRect = [number, number, number, number];
 export type PdfAnnotationPoint = [number, number];
@@ -68,6 +69,15 @@ export interface PdfNoteRecord {
     /** The standard Popup annotation, which viewers render separately and HTML++ hides. */
     popupId?: string;
 }
+
+export interface PdfFreeTextInfo {
+    id: string;
+    contents: string;
+    rect: PdfAnnotationRect;
+    fontSize: number;
+    color: [number, number, number];
+}
+
 
 const NOTE_ICON_HALF_SIZE = 8;
 
@@ -806,21 +816,32 @@ export async function deletePdfNote(bytes: Uint8Array, id: string): Promise<Uint
     return pdf.save({ useObjectStreams: false, updateFieldAppearances: false });
 }
 
-function findAnnotationRef(pdf: PDFDocument, id: string): { page: ReturnType<PDFDocument['getPage']>; ref: PDFRef; annotation: PDFDict } | null {
+interface FindAnnotationOptions {
+    subtypes?: readonly string[];
+    allowForeignAppearance?: boolean;
+    unsupportedMessage?: string;
+}
+
+function findAnnotationRef(
+    pdf: PDFDocument,
+    id: string,
+    options: FindAnnotationOptions = {},
+): { page: ReturnType<PDFDocument['getPage']>; ref: PDFRef; annotation: PDFDict } | null {
     const match = /^(\d+)R(\d+)?$/.exec(id);
     if (!match) return null;
     const objectNumber = Number(match[1]);
     const generationNumber = match[2] ? Number(match[2]) : 0;
+    const allowed = options.subtypes ?? ['Highlight', 'Square', 'Text'];
     for (let index = 0; index < pdf.getPageCount(); index++) {
         const page = pdf.getPage(index);
         for (const ref of page.node.Annots()?.asArray() ?? []) {
             if (ref instanceof PDFRef && ref.objectNumber === objectNumber && ref.generationNumber === generationNumber) {
                 const annotation = pdf.context.lookup(ref, PDFDict);
-                const subtype = annotation.get(PDFName.of('Subtype'));
-                if (subtype !== PDFName.of('Highlight') && subtype !== PDFName.of('Square') && subtype !== PDFName.of('Text')) {
-                    throw new Error('Editing this PDF annotation type is not supported.');
+                const subtypeName = annotation.get(PDFName.of('Subtype'))?.toString().replace(/^\//, '') ?? '';
+                if (!allowed.includes(subtypeName)) {
+                    throw new Error(options.unsupportedMessage ?? 'Editing this PDF annotation type is not supported.');
                 }
-                if (annotation.has(PDFName.of('AP')) &&
+                if (!options.allowForeignAppearance && annotation.has(PDFName.of('AP')) &&
                     annotation.get(PDFName.of('HTMLPlusPlusAppearance')) !== PDFName.of('v1')) {
                     throw new Error('Annotations with appearance streams cannot be modified safely.');
                 }
@@ -905,11 +926,225 @@ export async function recolorPdfHighlight(
     return pdf.save({ useObjectStreams: false, updateFieldAppearances: false });
 }
 
-export async function deletePdfAnnotation(bytes: Uint8Array, id: string): Promise<Uint8Array> {
-    const pdf = await loadIncremental(bytes);
-    const found = findAnnotationRef(pdf, id);
+function decodeAnnotationText(annotation: PDFDict, key: string): string | undefined {
+    const value = annotation.lookupMaybe(PDFName.of(key), PDFString, PDFHexString);
+    return value ? value.decodeText() : undefined;
+}
+
+function parsePdfColorFromAppearance(da: string | undefined, ds: string | undefined): [number, number, number] {
+    const hex = ds?.match(/#([0-9a-f]{6}|[0-9a-f]{3})\b/i)?.[1];
+    if (hex) {
+        const normalized = hex.length === 3 ? hex.split('').map((part) => part + part).join('') : hex;
+        return [0, 2, 4].map((index) => Number.parseInt(normalized.slice(index, index + 2), 16) / 255) as [number, number, number];
+    }
+    const rgbValues = da?.match(/([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+rg\b/);
+    if (rgbValues) {
+        const values = rgbValues.slice(1, 4).map(Number) as [number, number, number];
+        if (values.every((value) => Number.isFinite(value))) return values.map((value) => Math.min(1, Math.max(0, value))) as [number, number, number];
+    }
+    const gray = da?.match(/([\d.]+)\s+g\b/);
+    if (gray) {
+        const value = Number(gray[1]);
+        if (Number.isFinite(value)) {
+            const clamped = Math.min(1, Math.max(0, value));
+            return [clamped, clamped, clamped];
+        }
+    }
+    return [0, 0, 0];
+}
+
+function parseFreeTextStyle(annotation: PDFDict): { fontSize: number; color: [number, number, number] } {
+    const da = decodeAnnotationText(annotation, 'DA');
+    const ds = decodeAnnotationText(annotation, 'DS');
+    const dsSize = ds?.match(/font-size\s*:\s*([\d.]+)\s*pt/i)?.[1];
+    const daSize = da?.match(/\/[^\s]+\s+([\d.]+)\s+Tf\b/)?.[1];
+    const parsedSize = Number(dsSize ?? daSize);
+    const fontSize = Number.isFinite(parsedSize) && parsedSize > 0 ? Math.min(512, parsedSize) : 10;
+    return { fontSize, color: parsePdfColorFromAppearance(da, ds) };
+}
+
+function annotationRect(annotation: PDFDict, label: string): PdfAnnotationRect {
+    const array = annotation.lookupMaybe(PDFName.of('Rect'), PDFArray);
+    if (!array || array.size() !== 4) throw new Error(`The ${label} has invalid bounds.`);
+    const values = Array.from({ length: 4 }, (_, index) => array.lookup(index, PDFNumber).asNumber());
+    if (!values.every(Number.isFinite)) throw new Error(`The ${label} has invalid bounds.`);
+    return [Math.min(values[0], values[2]), Math.min(values[1], values[3]),
+        Math.max(values[0], values[2]), Math.max(values[1], values[3])];
+}
+
+function freeTextInfo(annotation: PDFDict, id: string): PdfFreeTextInfo {
+    const contents = decodeAnnotationText(annotation, 'Contents') ?? '';
+    const rect = annotationRect(annotation, 'text box');
+    return { id, contents, rect, ...parseFreeTextStyle(annotation) };
+}
+
+function colorToHex(color: readonly number[]): string {
+    return `#${color.map((part) => Math.round(Math.min(1, Math.max(0, part)) * 255)
+        .toString(16).padStart(2, '0')).join('')}`;
+}
+
+function formatPdfNumber(value: number): string {
+    return Number(value.toFixed(4)).toString();
+}
+
+function updateFreeTextDefaultStyle(annotation: PDFDict, fontSize: number, color: readonly number[]): void {
+    annotation.set(PDFName.of('DA'), text(
+        `${formatPdfNumber(color[0])} ${formatPdfNumber(color[1])} ${formatPdfNumber(color[2])} rg /Helvetica ${formatPdfNumber(fontSize)} Tf`,
+    ));
+    const existing = decodeAnnotationText(annotation, 'DS') ?? '';
+    const base = existing || 'color:#000000; font-family:Helvetica; font-size:10pt; font-style:normal; font-weight:normal; text-decoration:none; text-align:left; text-valign:top;';
+    const updated = base
+        .replace(/color\s*:\s*[^;]+/i, `color:${colorToHex(color)}`)
+        .replace(/font-family\s*:\s*[^;]+/i, 'font-family:Helvetica')
+        .replace(/font-size\s*:\s*[^;]+/i, `font-size:${formatPdfNumber(fontSize)}pt`);
+    annotation.set(PDFName.of('DS'), text(updated));
+}
+
+function wrapFreeText(font: { widthOfTextAtSize(text: string, size: number): number }, contents: string, size: number, maxWidth: number): string[] {
+    const lines: string[] = [];
+    for (const paragraph of contents.replace(/\r\n?/g, '\n').split('\n')) {
+        if (!paragraph.trim()) {
+            lines.push('');
+            continue;
+        }
+        let current = '';
+        for (const word of paragraph.trim().split(/\s+/)) {
+            const candidate = current ? `${current} ${word}` : word;
+            if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
+                current = candidate;
+                continue;
+            }
+            if (current) lines.push(current);
+            current = '';
+            let piece = '';
+            for (const character of Array.from(word)) {
+                const next = piece + character;
+                if (piece && font.widthOfTextAtSize(next, size) > maxWidth) {
+                    lines.push(piece);
+                    piece = character;
+                } else {
+                    piece = next;
+                }
+            }
+            current = piece;
+        }
+        if (current) lines.push(current);
+    }
+    return lines.length ? lines : [''];
+}
+
+export async function readPdfFreeTextInfo(bytes: Uint8Array, id: string): Promise<PdfFreeTextInfo> {
+    const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+    const found = findAnnotationRef(pdf, id, { subtypes: ['FreeText'], allowForeignAppearance: true });
     if (!found) throw new Error(`PDF annotation ${id} no longer exists.`);
-    removeNotePopup(pdf, found.annotation);
-    found.page.node.removeAnnot(found.ref);
+    return freeTextInfo(found.annotation, id);
+}
+
+/** Replaces a text box's text, regenerating its appearance at the existing width and growing downward. */
+export async function editPdfFreeText(bytes: Uint8Array, id: string, contents: string): Promise<Uint8Array> {
+    const pdf = await loadIncremental(bytes);
+    const found = findAnnotationRef(pdf, id, { subtypes: ['FreeText'], allowForeignAppearance: true });
+    if (!found) throw new Error(`PDF annotation ${id} no longer exists.`);
+    const { annotation } = found;
+    const style = parseFreeTextStyle(annotation);
+    const rect = annotationRect(annotation, 'text box');
+    const width = rect[2] - rect[0];
+    const top = rect[3];
+    const originalHeight = rect[3] - rect[1];
+    if (!(width > 0) || !(originalHeight > 0)) throw new Error('The text box has invalid bounds.');
+    const normalized = contents.replace(/\r\n?/g, '\n');
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const charset = new Set(font.getCharacterSet());
+    for (const character of Array.from(normalized)) {
+        if (character === '\n' || character === '\r' || character === '\t') continue;
+        const codepoint = character.codePointAt(0);
+        if (codepoint === undefined || !charset.has(codepoint)) {
+            throw new Error(`Helvetica cannot encode "${character}"; the text box was not changed.`);
+        }
+    }
+    const padding = 1;
+    const lines = wrapFreeText(font, normalized, style.fontSize, Math.max(1, width - padding * 2));
+    const lineHeight = font.heightAtSize(style.fontSize) * 1.18;
+    const ascent = font.heightAtSize(style.fontSize, { descender: false });
+    const fullHeight = font.heightAtSize(style.fontSize);
+    const neededHeight = padding * 2 + Math.max(0, lines.length - 1) * lineHeight + fullHeight;
+    const newHeight = Math.max(originalHeight, Math.ceil(neededHeight * 100) / 100);
+    const newRect: PdfAnnotationRect = [rect[0], top - newHeight, rect[2], top];
+    const operators: PDFOperator[] = [];
+    lines.forEach((line, index) => {
+        const y = newHeight - padding - ascent - index * lineHeight;
+        operators.push(...drawText(font.encodeText(line), {
+            color: rgb(style.color[0], style.color[1], style.color[2]),
+            font: 'Helvetica',
+            size: style.fontSize,
+            rotate: degrees(0),
+            xSkew: degrees(0),
+            ySkew: degrees(0),
+            x: padding,
+            y,
+        }));
+    });
+    const appearance = pdf.context.formXObject(operators, {
+        BBox: [0, 0, width, newHeight],
+        Resources: { Font: { Helvetica: font.ref } },
+    });
+    const appearanceRef = pdf.context.register(appearance);
+    const existingAppearances = annotation.lookupMaybe(PDFName.of('AP'), PDFDict);
+    if (existingAppearances) existingAppearances.set(PDFName.of('N'), appearanceRef);
+    else annotation.set(PDFName.of('AP'), pdf.context.obj({ N: appearanceRef }));
+    annotation.set(PDFName.of('Contents'), text(normalized));
+    annotation.delete(PDFName.of('RC'));
+    annotation.set(PDFName.of('Rect'), pdf.context.obj(newRect));
+    updateFreeTextDefaultStyle(annotation, style.fontSize, style.color);
+    return pdf.save({ useObjectStreams: false, updateFieldAppearances: false });
+}
+
+function cleanupDeletedAnnotationGroups(
+    pdf: PDFDocument,
+    deletedRefs: ReadonlySet<string>,
+    deletedNames: ReadonlySet<string>,
+): void {
+    for (let pageIndex = 0; pageIndex < pdf.getPageCount(); pageIndex++) {
+        const page = pdf.getPage(pageIndex);
+        for (const ref of page.node.Annots()?.asArray() ?? []) {
+            if (!(ref instanceof PDFRef) || deletedRefs.has(`${ref.objectNumber}:${ref.generationNumber}`)) continue;
+            const annotation = pdf.context.lookupMaybe(ref, PDFDict);
+            if (!annotation) continue;
+            const replyTarget = annotation.get(PDFName.of('IRT'));
+            if (replyTarget instanceof PDFRef && deletedRefs.has(`${replyTarget.objectNumber}:${replyTarget.generationNumber}`)) {
+                annotation.delete(PDFName.of('IRT'));
+                annotation.delete(PDFName.of('RT'));
+            }
+            const nesting = annotation.get(PDFName.of('GroupNesting'));
+            if (nesting instanceof PDFArray) {
+                const kept = nesting.asArray().filter((entry, index) =>
+                    index === 0 || !deletedNames.has(entry instanceof PDFName ? entry.decodeText().replace(/^\//, '') : entry.toString()));
+                if (kept.length <= 2) annotation.delete(PDFName.of('GroupNesting'));
+                else annotation.set(PDFName.of('GroupNesting'), pdf.context.obj(kept));
+            }
+        }
+    }
+}
+
+export async function deletePdfAnnotation(bytes: Uint8Array, idOrIds: string | readonly string[]): Promise<Uint8Array> {
+    const ids = [...new Set(typeof idOrIds === 'string' ? [idOrIds] : idOrIds)];
+    const pdf = await loadIncremental(bytes);
+    const found = ids.map((id) => {
+        const match = findAnnotationRef(pdf, id, {
+            subtypes: PDF_DELETABLE_ANNOTATION_SUBTYPES,
+            allowForeignAppearance: true,
+            unsupportedMessage: 'Deleting this PDF annotation type is not supported.',
+        });
+        if (!match) throw new Error(`PDF annotation ${id} no longer exists.`);
+        return match;
+    });
+    const deletedRefs = new Set(found.map(({ ref }) => `${ref.objectNumber}:${ref.generationNumber}`));
+    const deletedNames = new Set(found.map(({ annotation }) => decodeAnnotationText(annotation, 'NM'))
+        .filter((name): name is string => !!name));
+    for (const match of found) {
+        removeNotePopup(pdf, match.annotation);
+        match.page.node.removeAnnot(match.ref);
+    }
+    cleanupDeletedAnnotationGroups(pdf, deletedRefs, deletedNames);
     return pdf.save({ useObjectStreams: false, updateFieldAppearances: false });
 }
