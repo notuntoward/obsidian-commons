@@ -45,6 +45,7 @@ export {
     pdfInkOutlineForIds, pdfTextLineBoxes, queryPdfAnnotationSections, PDF_ANNOTATION_SUBTYPES,
 } from './annotations';
 export { groupPdfInk, isHighlighterInk } from './ink-groups';
+export { inkColorNameForColor, inkStrokeFromPdfAnnotation } from './ink-data';
 export type { PdfInkAnnotation } from './ink-groups';
 export { createPdfPreviewEnhancer, openPdfLink } from './preview-enhancer';
 export type { PdfPreviewEnhancer, PdfPreviewEnhancerOptions } from './preview-enhancer';

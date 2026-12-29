@@ -40,6 +40,8 @@ layout width. Invalid, duplicate or unrecognized parameters are rejected.
 HTML uses the same display-width alias. Its fragment `width` remains the
 capture-layout width and MUST NOT be changed when resizing the Markdown crop.
 Resizing changes the note only, not PDF annotations or saved HTML/SingleFile metadata.
+HTML ink links use `#ink=ink-abc-1` through the same annotation parser and
+builder, identifying one saved inline SVG stroke by its `data-hpp-ink-id`.
 
 `tests/link-format-stewardship.test.ts` requires the current catalog IDs, runs
 each example using its declared kind, and scans commons `src/**/*.ts`

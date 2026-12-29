@@ -57,6 +57,15 @@ describe('annotation links', () => {
         expect(() => buildAnnotationSubpath({ ...area, rect: { ...area.rect, right: -9 } })).toThrow(TypeError);
     });
 
+    it('round-trips saved HTML ink stroke ids and rejects mixed or unsafe fragments', () => {
+        expect(buildAnnotationSubpath({ type: 'ink', id: 'ink-abc-1' })).toBe('#ink=ink-abc-1');
+        expect(parseAnnotationSubpath('#ink=ink-abc-1')).toEqual({ type: 'ink', id: 'ink-abc-1' });
+        for (const bad of ['#ink=', '#ink=a&ink=b', '#ink=a&hl=1', '#ink=a%20b']) {
+            expect(parseAnnotationSubpath(bad), bad).toBeNull();
+        }
+        expect(() => buildAnnotationSubpath({ type: 'ink', id: 'a&b' })).toThrow(TypeError);
+    });
+
     it('renders only declared template variables and rejects unknown names', () => {
         expect(renderLinkTemplate('> {{text}}\n> {{link}}', { text: 'quoted', link: '[[page.html]]' }))
             .toBe('> quoted\n> [[page.html]]');

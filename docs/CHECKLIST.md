@@ -6,6 +6,8 @@ decisions, incomplete work and verification gates.
 
 ## Completed foundations
 
+- [x] Re-verify HTML++ PDF physical-screen pan/pinch and erase-time flashes: the user accepted the follow-up fixes. Deep-page anchoring, bounded bitmap/raster work, autosave, painted erase feedback, restart durability and standard highlights pass 13 isolated app tests. Commons passes 1140 tests, HTML++ passes 473 unit tests and all 212 browser tests, and all 12 required consumers pass their configured builds. See [`HANDOFF.md`](HANDOFF.md).
+
 - [ ] Verify links, marks, preview borders/flashes and text editing for PDF ink drawings, text boxes and other annotation types in Main: commons explicit `strokes=` links, geometric pen grouping (page 10 equation 28 / note 23 / sketch 13), stroke-only hit testing, one top-right linked mark per drawing, and HTML++ drawing/text-box toolbars with stroke picking, inline FreeText editing and group deletion are implemented. Targeted tests, typechecks, changed-source lint and consumer bundles pass; reload HTML++/Steady Links and confirm the real page-10 link creation, preview/flash appearance, and FreeText edit in Main. Full commons/consumer gates and Main verification remain. See [`HANDOFF.md`](HANDOFF.md).
 
 - [ ] Verify the unified preview interface in Main: Ctrl+hover now opens the same session chrome and keyboard behavior as cursor-hold for HTML↔Markdown and PDF↔Markdown (shared header/hint, Mod+Enter pin, Escape/Ctrl+G dismiss, keyboard scroll/open, zoom keys including Markdown reference previews), with focusable HTML/PDF linked highlights driving reverse peeks. Steady Links was rebuilt from the same commons so the active Main reading preview suppresses Obsidian's live-preview Mod+Enter hotkey and pins; reload Steady Links to verify. Full commons/consumer gates and Main verification remain. See [`HANDOFF.md`](HANDOFF.md).
@@ -275,6 +277,7 @@ decisions, incomplete work and verification gates.
 
 ## Release gate
 
+- [x] Add shared pen ink (`commons/ink`, PDF `/Ink` writer/reader and HTML inline SVG) with parity tests; see `HANDOFF.md` for the implementation and remaining real-device checks.
 - [ ] Decide whether `obsidian-commons` becomes public or consumer CI gets
   explicit read access.
 - [ ] Tag the approved commons source.

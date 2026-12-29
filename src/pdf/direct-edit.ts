@@ -1,9 +1,14 @@
 import {
     EncryptedPDFError, PDFArray, PDFBool, PDFContentStream, PDFContext, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber,
-    PDFObjectParser, PDFOperator, PDFParser, PDFRawStream, PDFRef, PDFString, PDFXRefStreamParser, StandardFonts, decodePDFRawStream,
-    degrees, drawText, fill, rectangle, rgb, setFillingRgbColor, setGraphicsState, setLineWidth, setStrokingRgbColor, stroke,
+    PDFObjectParser, PDFOperator, PDFParser, PDFRawStream, PDFRef, PDFString, PDFXRefStreamParser, StandardFonts, closePath,
+    decodePDFRawStream, degrees, drawText, fill, lineTo, moveTo, rectangle, rgb, setFillingRgbColor, setGraphicsState,
+    setLineWidth, setStrokingRgbColor, stroke,
 } from '@cantoo/pdf-lib';
 import { PDF_DELETABLE_ANNOTATION_SUBTYPES } from './annotations';
+import {
+    cleanInkLines, inkPen, inkStrokeBounds, outlineInkStroke,
+    type InkColorName, type InkPoint, type InkRgb, type InkStroke,
+} from '../ink';
 
 export type PdfAnnotationRect = [number, number, number, number];
 export type PdfAnnotationPoint = [number, number];
@@ -1147,4 +1152,410 @@ export async function deletePdfAnnotation(bytes: Uint8Array, idOrIds: string | r
     }
     cleanupDeletedAnnotationGroups(pdf, deletedRefs, deletedNames);
     return pdf.save({ useObjectStreams: false, updateFieldAppearances: false });
+}
+
+export interface PdfInkAddStroke {
+    /** Caller key used to map the created annotation id in the result. */
+    key: string;
+    page: number;
+    lines: InkPoint[][];
+    color: [number, number, number];
+    width: number;
+    opacity?: number;
+    colorName?: InkColorName;
+}
+
+export type PdfInkOp =
+    | { kind: 'add'; strokes: PdfInkAddStroke[] }
+    | { kind: 'move'; ids: string[]; dx: number; dy: number }
+    | { kind: 'recolor'; ids: string[]; color: [number, number, number]; colorName?: InkColorName; width?: number }
+    | { kind: 'delete'; ids: string[] }
+    | { kind: 'restore'; items: { id: string; page?: number }[] };
+
+export interface PdfInkBatchResult {
+    bytes: Uint8Array;
+    ids: Record<string, string>;
+}
+
+export interface PdfInkStrokeRecord {
+    id: string;
+    page: number;
+    stroke: InkStroke;
+    opacity: number;
+    owned: boolean;
+}
+
+const INK_PRIVATE_KEY = 'HTMLPlusPlusInk';
+
+function inkNumber(value: number, digits = 3): number {
+    const scale = 10 ** digits;
+    return Math.round(value * scale) / scale;
+}
+
+function inkDigest(
+    lines: readonly InkPoint[][], color: readonly number[], width: number, opacity: number,
+): string {
+    const canonical = JSON.stringify({
+        lines: lines.map((line) => line.map((point) => [inkNumber(point.x), inkNumber(point.y)])),
+        color: color.map((component) => inkNumber(component, 4)),
+        width: inkNumber(width),
+        opacity: inkNumber(opacity),
+    });
+    let hash = 0x811c9dc5;
+    for (let index = 0; index < canonical.length; index++) {
+        hash ^= canonical.charCodeAt(index);
+        hash = Math.imul(hash, 0x01000193);
+    }
+    return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+function withStoredPressure(
+    lines: InkPoint[][], pressures: readonly number[][] | null,
+): InkPoint[][] {
+    if (!pressures) return lines;
+    return lines.map((line, lineIndex) => {
+        const pressureLine = pressures[lineIndex];
+        if (!pressureLine || pressureLine.length !== line.length) return line;
+        return line.map((point, pointIndex) => {
+            const value = pressureLine[pointIndex];
+            if (!Number.isFinite(value)) return point;
+            return { ...point, pressure: Math.min(1, Math.max(0, value / 255)) };
+        });
+    });
+}
+
+function readInkPrivate(
+    annotation: PDFDict, lines: readonly InkPoint[][], color: readonly number[], width: number, opacity: number,
+): number[][] | null {
+    const raw = decodeAnnotationText(annotation, INK_PRIVATE_KEY);
+    if (!raw) return null;
+    try {
+        const parsed = JSON.parse(raw) as { v?: unknown; d?: unknown; p?: unknown };
+        if (parsed.v !== 1 || parsed.d !== inkDigest(lines, color, width, opacity) || !Array.isArray(parsed.p)) return null;
+        const pressures = parsed.p;
+        if (!pressures.every((line) => Array.isArray(line) && line.every((value) => typeof value === 'number'))) return null;
+        if (pressures.length !== lines.length || pressures.some((line, index) => line.length !== lines[index].length)) return null;
+        return pressures;
+    } catch {
+        return null;
+    }
+}
+
+function writeInkPrivate(
+    pdf: PDFDocument, annotation: PDFDict, lines: readonly InkPoint[][], color: readonly number[],
+    width: number, opacity: number, pressures: readonly number[][] | null,
+): void {
+    const payload = JSON.stringify({
+        v: 1,
+        d: inkDigest(lines, color, width, opacity),
+        p: pressures ?? lines.map((line) => line.map((point) => {
+            const value = typeof point.pressure === 'number' && Number.isFinite(point.pressure)
+                ? Math.min(1, Math.max(0, point.pressure)) : 1;
+            return Math.round(value * 255);
+        })),
+    });
+    annotation.set(PDFName.of(INK_PRIVATE_KEY), text(payload));
+}
+
+function readInkWidth(annotation: PDFDict): number {
+    const border = annotation.lookupMaybe(PDFName.of('BS'), PDFDict);
+    const borderWidth = border?.lookupMaybe(PDFName.of('W'), PDFNumber)?.asNumber();
+    if (typeof borderWidth === 'number' && Number.isFinite(borderWidth) && borderWidth > 0) return borderWidth;
+    const legacy = annotation.lookupMaybe(PDFName.of('Border'), PDFArray);
+    if (legacy && legacy.size() >= 3) {
+        const number = legacy.lookup(2, PDFNumber).asNumber();
+        if (Number.isFinite(number) && number > 0) return number;
+    }
+    return 1;
+}
+
+function readInkOpacity(annotation: PDFDict): number {
+    const value = annotation.lookupMaybe(PDFName.of('CA'), PDFNumber)?.asNumber();
+    return typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
+}
+
+function readInkColor(annotation: PDFDict): InkRgb {
+    const raw = annotation.lookupMaybe(PDFName.of('C'), PDFArray);
+    if (!raw) return [0, 0, 0];
+    const components: number[] = [];
+    for (let index = 0; index < raw.size(); index++) {
+        const value = raw.lookup(index, PDFNumber)?.asNumber();
+        if (typeof value !== 'number' || !Number.isFinite(value)) return [0, 0, 0];
+        components.push(Math.min(1, Math.max(0, value)));
+    }
+    if (components.length === 1) return [components[0], components[0], components[0]];
+    if (components.length === 3) return [components[0], components[1], components[2]];
+    if (components.length === 4) {
+        const [c, m, y, k] = components;
+        return [(1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k)];
+    }
+    return [0, 0, 0];
+}
+
+function readInkLines(annotation: PDFDict): InkPoint[][] {
+    const raw = annotation.lookupMaybe(PDFName.of('InkList'), PDFArray);
+    if (!raw) return [];
+    const lines: InkPoint[][] = [];
+    for (let lineIndex = 0; lineIndex < raw.size(); lineIndex++) {
+        const entry = raw.lookupMaybe(lineIndex, PDFArray);
+        if (!entry) continue;
+        const numbers: number[] = [];
+        for (let index = 0; index < entry.size(); index++) {
+            const value = entry.lookup(index, PDFNumber)?.asNumber();
+            if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+            numbers.push(value);
+        }
+        const line: InkPoint[] = [];
+        for (let index = 0; index + 1 < numbers.length; index += 2) line.push({ x: numbers[index], y: numbers[index + 1] });
+        if (line.length) lines.push(line);
+    }
+    return lines;
+}
+
+function writeInkLines(context: PDFContext, lines: readonly InkPoint[][]): PDFArray {
+    return context.obj(lines.map((line) => line.flatMap((point) => [point.x, point.y])));
+}
+
+function inkObjectBounds(lines: readonly InkPoint[][], width: number): PdfAnnotationRect {
+    const bounds = inkStrokeBounds({ lines, width });
+    if (!bounds || !bounds.every(Number.isFinite)) throw new Error('The ink stroke has invalid coordinates.');
+    const pad = Math.max(0.5, width * 0.1);
+    const left = bounds[0] - pad;
+    const bottom = bounds[1] - pad;
+    const right = bounds[2] + pad;
+    const top = bounds[3] + pad;
+    return [left, bottom, Math.max(right, left + 0.5), Math.max(top, bottom + 0.5)];
+}
+
+function inkAppearance(
+    context: PDFContext, lines: readonly InkPoint[][], width: number,
+    color: readonly [number, number, number], opacity: number, rect: PdfAnnotationRect,
+): PDFContentStream {
+    const [left, bottom, right, top] = rect;
+    const widthPt = right - left;
+    const heightPt = top - bottom;
+    if (![left, bottom, right, top, width, opacity].every(Number.isFinite) || widthPt <= 0 || heightPt <= 0) {
+        throw new Error('The ink appearance has invalid bounds.');
+    }
+    const polygons = outlineInkStroke({ lines, width });
+    const operators: PDFOperator[] = [];
+    const translucent = opacity < 1;
+    if (translucent) operators.push(setGraphicsState(PDFName.of('InkAlpha')));
+    operators.push(setFillingRgbColor(color[0], color[1], color[2]));
+    for (const polygon of polygons) {
+        const points = polygon.points;
+        if (!points.length) continue;
+        operators.push(moveTo(points[0].x - left, points[0].y - bottom));
+        for (let index = 1; index < points.length; index++) {
+            operators.push(lineTo(points[index].x - left, points[index].y - bottom));
+        }
+        operators.push(closePath());
+    }
+    if (polygons.length) operators.push(fill());
+    return context.formXObject(operators, {
+        BBox: [0, 0, widthPt, heightPt],
+        Resources: translucent ? { ExtGState: { InkAlpha: { ca: opacity } } } : {},
+    });
+}
+
+function colorNameForInk(color: InkRgb): InkColorName | undefined {
+    for (const pen of ['black', 'blue', 'red', 'green'] as const) {
+        const rgb = inkPen(pen).rgb;
+        if (rgb.every((value, index) => Math.abs(value - color[index]) < 0.01)) return pen;
+    }
+    return undefined;
+}
+
+/** Adds, moves, recolors, deletes or restores standard PDF /Ink annotations in one incremental revision. */
+export async function applyPdfInkOps(
+    bytes: Uint8Array, ops: readonly PdfInkOp[],
+): Promise<PdfInkBatchResult> {
+    const pdf = await loadIncremental(bytes);
+    const context = pdf.context;
+    const ids: Record<string, string> = {};
+    for (const op of ops) {
+        if (op.kind === 'add') {
+            for (const input of op.strokes) {
+                const page = assertPage(pdf, input.page).page;
+                const lines = cleanInkLines(input.lines);
+                if (!lines.length) throw new Error('An ink stroke needs at least one point.');
+                if (!(input.width > 0) || !Number.isFinite(input.width)) throw new Error('The ink stroke width is invalid.');
+                const color = input.color.map((value) => Math.min(1, Math.max(0, value))) as [number, number, number];
+                if (color.length !== 3 || !color.every(Number.isFinite)) throw new Error('The ink stroke color is invalid.');
+                const opacity = Math.min(1, Math.max(0, input.opacity ?? 1));
+                const rect = inkObjectBounds(lines, input.width);
+                const appearance = inkAppearance(context, lines, input.width, color, opacity, rect);
+                const annotation = context.obj({
+                    Type: PDFName.of('Annot'),
+                    Subtype: PDFName.of('Ink'),
+                    Rect: context.obj(rect),
+                    InkList: writeInkLines(context, lines),
+                    C: context.obj(color),
+                    CA: context.obj(opacity),
+                    F: context.obj(4),
+                    BS: context.obj({ W: input.width, S: PDFName.of('S') }),
+                    P: page.ref,
+                    AP: { N: context.register(appearance) },
+                    HTMLPlusPlusAppearance: PDFName.of('v1'),
+                });
+                const ref = context.register(annotation);
+                const id = annotationRefId(ref);
+                annotation.set(PDFName.of('NM'), text(id));
+                writeInkPrivate(pdf, annotation, lines, color, input.width, opacity, null);
+                page.node.addAnnot(ref);
+                ids[input.key] = id;
+            }
+            continue;
+        }
+        if (op.kind === 'delete') {
+            const unique = [...new Set(op.ids)];
+            const found = unique.map((id) => {
+                const match = findAnnotationRef(pdf, id, {
+                    subtypes: ['Ink'], allowForeignAppearance: true,
+                    unsupportedMessage: 'Only ink annotations can be erased as ink.',
+                });
+                if (!match) throw new Error(`PDF ink annotation ${id} no longer exists.`);
+                return match;
+            });
+            const deletedRefs = new Set(found.map(({ ref }) => `${ref.objectNumber}:${ref.generationNumber}`));
+            const deletedNames = new Set(found.map(({ annotation }) => decodeAnnotationText(annotation, 'NM'))
+                .filter((name): name is string => !!name));
+            for (const match of found) {
+                removeNotePopup(pdf, match.annotation);
+                match.page.node.removeAnnot(match.ref);
+            }
+            cleanupDeletedAnnotationGroups(pdf, deletedRefs, deletedNames);
+            continue;
+        }
+        if (op.kind === 'restore') {
+            for (const item of op.items) {
+                const match = /^(\d+)R(\d+)?$/.exec(item.id);
+                if (!match) throw new Error(`PDF ink annotation ${item.id} cannot be restored.`);
+                const ref = PDFRef.of(Number(match[1]), match[2] ? Number(match[2]) : 0);
+                const annotation = pdf.context.lookupMaybe(ref, PDFDict);
+                if (!annotation || annotation.get(PDFName.of('Subtype')) !== PDFName.of('Ink')) {
+                    throw new Error(`PDF ink annotation ${item.id} is unavailable for restore.`);
+                }
+                let page = item.page ? assertPage(pdf, item.page).page : undefined;
+                if (!page) {
+                    const pageRef = annotation.get(PDFName.of('P'));
+                    if (pageRef instanceof PDFRef) {
+                        for (let index = 0; index < pdf.getPageCount(); index++) {
+                            const candidate = pdf.getPage(index);
+                            if (candidate.ref === pageRef || (candidate.ref.objectNumber === pageRef.objectNumber &&
+                                candidate.ref.generationNumber === pageRef.generationNumber)) {
+                                page = candidate;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (!page) throw new Error(`PDF ink annotation ${item.id} has no page to restore to.`);
+                const annots = page.node.Annots()?.asArray() ?? [];
+                const present = annots.some((entry) => entry instanceof PDFRef && entry.objectNumber === ref.objectNumber &&
+                    entry.generationNumber === ref.generationNumber);
+                if (!present) page.node.addAnnot(ref);
+            }
+            continue;
+        }
+        const unique = [...new Set(op.ids)];
+        const matches = unique.map((id) => {
+            const match = findAnnotationRef(pdf, id, {
+                subtypes: ['Ink'], allowForeignAppearance: true,
+                unsupportedMessage: 'Only ink annotations can be edited as ink.',
+            });
+            if (!match) throw new Error(`PDF ink annotation ${id} no longer exists.`);
+            return match;
+        });
+        if (op.kind === 'move') {
+            if (!Number.isFinite(op.dx) || !Number.isFinite(op.dy)) throw new Error('The ink move is invalid.');
+            for (const { annotation } of matches) {
+                const lines = readInkLines(annotation);
+                if (!lines.length) throw new Error('The PDF ink annotation has no InkList points.');
+                const color = readInkColor(annotation);
+                const width = readInkWidth(annotation);
+                const opacity = readInkOpacity(annotation);
+                const pressures = readInkPrivate(annotation, lines, color, width, opacity);
+                const moved = lines.map((line) => line.map((point) => ({ ...point, x: point.x + op.dx, y: point.y + op.dy })));
+                annotation.set(PDFName.of('InkList'), writeInkLines(context, moved));
+                const rect = annotation.lookupMaybe(PDFName.of('Rect'), PDFArray);
+                if (rect && rect.size() === 4) {
+                    const values = Array.from({ length: 4 }, (_, index) => rect.lookup(index, PDFNumber).asNumber());
+                    if (values.every(Number.isFinite)) {
+                        annotation.set(PDFName.of('Rect'), context.obj([
+                            values[0] + op.dx, values[1] + op.dy, values[2] + op.dx, values[3] + op.dy,
+                        ]));
+                    }
+                }
+                if (pressures) writeInkPrivate(pdf, annotation, moved, color, width, opacity, pressures);
+                else annotation.delete(PDFName.of(INK_PRIVATE_KEY));
+            }
+            continue;
+        }
+        if (op.kind === 'recolor') {
+            const color = op.color.map((value) => Math.min(1, Math.max(0, value))) as [number, number, number];
+            if (color.length !== 3 || !color.every(Number.isFinite)) throw new Error('The ink color is invalid.');
+            for (const { annotation } of matches) {
+                const lines = readInkLines(annotation);
+                if (!lines.length) throw new Error('The PDF ink annotation has no InkList points.');
+                const oldColor = readInkColor(annotation);
+                const oldWidth = readInkWidth(annotation);
+                const opacity = readInkOpacity(annotation);
+                const width = op.width !== undefined && Number.isFinite(op.width) && op.width > 0 ? op.width : oldWidth;
+                const pressures = readInkPrivate(annotation, lines, oldColor, oldWidth, opacity);
+                const styledLines = withStoredPressure(lines, pressures);
+                const rect = annotation.lookupMaybe(PDFName.of('Rect'), PDFArray);
+                const values = rect && rect.size() === 4
+                    ? Array.from({ length: 4 }, (_, index) => rect.lookup(index, PDFNumber).asNumber()) : null;
+                const bounds = inkObjectBounds(lines, width);
+                const targetRect = values && values.every(Number.isFinite)
+                    ? [values[0], values[1], values[2], values[3]] as PdfAnnotationRect : bounds;
+                const appearance = inkAppearance(context, styledLines, width, color, opacity, targetRect);
+                const appearances = annotation.lookupMaybe(PDFName.of('AP'), PDFDict);
+                if (appearances) appearances.set(PDFName.of('N'), context.register(appearance));
+                else annotation.set(PDFName.of('AP'), context.obj({ N: context.register(appearance) }));
+                annotation.set(PDFName.of('C'), context.obj(color));
+                if (op.width !== undefined) annotation.set(PDFName.of('BS'), context.obj({ W: width, S: PDFName.of('S') }));
+                writeInkPrivate(pdf, annotation, lines, color, width, opacity, pressures);
+            }
+            continue;
+        }
+        throw new Error('Unsupported PDF ink operation.');
+    }
+    return { bytes: await pdf.save({ useObjectStreams: false, updateFieldAppearances: false }), ids };
+}
+
+/** Reads stored /Ink annotations, preserving pressure when HTML++ wrote and has not been externally modified. */
+export async function readPdfInkRecords(bytes: Uint8Array): Promise<PdfInkStrokeRecord[]> {
+    const pdf = await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: false, preserveXFA: true });
+    const records: PdfInkStrokeRecord[] = [];
+    for (let index = 0; index < pdf.getPageCount(); index++) {
+        const page = pdf.getPage(index);
+        for (const ref of page.node.Annots()?.asArray() ?? []) {
+            if (!(ref instanceof PDFRef)) continue;
+            const annotation = pdf.context.lookupMaybe(ref, PDFDict);
+            if (!annotation || annotation.get(PDFName.of('Subtype')) !== PDFName.of('Ink')) continue;
+            const lines = readInkLines(annotation);
+            if (!lines.length) continue;
+            const color = readInkColor(annotation);
+            const width = readInkWidth(annotation);
+            const opacity = readInkOpacity(annotation);
+            const pressures = readInkPrivate(annotation, lines, color, width, opacity);
+            const styled = withStoredPressure(lines, pressures);
+            const colorName = colorNameForInk(color);
+            const referenceId = annotationRefId(ref);
+            const linkId = decodeAnnotationText(annotation, 'NM');
+            records.push({
+                id: referenceId, page: index + 1, opacity,
+                owned: annotation.get(PDFName.of('HTMLPlusPlusAppearance')) === PDFName.of('v1'),
+                stroke: {
+                    id: referenceId, lines: styled, color, width,
+                    ...(opacity < 1 ? { opacity } : {}),
+                    ...(colorName ? { colorName } : {}), page: index + 1, saved: true,
+                    ...(linkId && linkId !== referenceId ? { linkId } : {}),
+                },
+            });
+        }
+    }
+    return records;
 }

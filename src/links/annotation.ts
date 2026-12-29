@@ -19,6 +19,8 @@ export type AnnotationSubpath =
     | { type: 'quote'; quote: TextQuoteSelector; color?: string; nth?: number }
     /** A SingleFile note by its native `data-note-id`, independent of any highlight it is attached to. */
     | { type: 'note'; id: string }
+    /** Saved inline HTML ink SVG by its `data-hpp-ink-id`. */
+    | { type: 'ink'; id: string }
     | AreaAnnotationSubpath;
 
 function exactlyOne(params: URLSearchParams, key: string): string | null {
@@ -59,6 +61,12 @@ export function parseAnnotationSubpath(subpath: string): AnnotationSubpath | nul
         if (noteId === null || !NOTE_ID.test(noteId)) return null;
         for (const key of params.keys()) if (key !== 'note') return null;
         return { type: 'note', id: noteId };
+    }
+    if (params.has('ink')) {
+        const inkId = exactlyOne(params, 'ink');
+        if (inkId === null || !AREA_ID.test(inkId)) return null;
+        for (const key of params.keys()) if (key !== 'ink') return null;
+        return { type: 'ink', id: inkId };
     }
     const highlightId = exactlyOne(params, 'hl');
     const exact = exactlyOne(params, 'q');
@@ -102,6 +110,9 @@ export function buildAnnotationSubpath(annotation: AnnotationSubpath): string {
     } else if (annotation.type === 'note') {
         if (!NOTE_ID.test(annotation.id)) throw new TypeError('Note ids must be numeric SingleFile note ids.');
         params.set('note', annotation.id);
+    } else if (annotation.type === 'ink') {
+        if (!AREA_ID.test(annotation.id)) throw new TypeError('Ink ids must be safe snapshot element ids.');
+        params.set('ink', annotation.id);
     } else if (annotation.type === 'area') {
         if (!validArea(annotation)) throw new TypeError('Area annotations require a valid ID, anchor, bounds and layout width.');
         params.set('area', annotation.id);

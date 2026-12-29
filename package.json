@@ -34,7 +34,8 @@
 		"./testing": "./src/testing/index.ts",
 		"./testing/obsidian-mock": "./src/testing/obsidian-mock.ts",
 		"./package.json": "./package.json",
-		"./outline": "./src/outline/index.ts"
+		"./outline": "./src/outline/index.ts",
+		"./ink": "./src/ink/index.ts"
 	},
 	"typesVersions": {
 		"*": {
@@ -91,6 +92,9 @@
 			],
 			"outline": [
 				"src/outline/index.ts"
+			],
+			"ink": [
+				"src/ink/index.ts"
 			],
 			"preview-focus": [
 				"src/preview-focus/index.ts"
