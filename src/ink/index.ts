@@ -1,4 +1,4 @@
-export type InkColorName = 'black' | 'blue' | 'red' | 'green';
+export type InkColorName = 'black' | 'blue' | 'red' | 'green' | 'purple';
 export type InkRgb = [number, number, number];
 
 export interface InkPoint {
@@ -17,10 +17,10 @@ export interface InkStroke {
     width: number;
     /** Stroke opacity 0..1; omitted means fully opaque. */
     opacity?: number;
+    /** Optional blend mode for translucent marker ink. */
+    blendMode?: 'multiply';
     colorName?: InkColorName;
     page?: number;
-    /** Annotation id used by PDF.js DOM sections and links when it differs from the writer id. */
-    linkId?: string;
     /** Whether the stroke is persisted in the backing document. */
     saved?: boolean;
 }
@@ -44,6 +44,7 @@ export const INK_PENS: readonly InkPenDefinition[] = [
     { name: 'blue', label: 'Blue', hex: '#1f5fd1', rgb: [31 / 255, 95 / 255, 209 / 255] },
     { name: 'red', label: 'Red', hex: '#cf2e2e', rgb: [207 / 255, 46 / 255, 46 / 255] },
     { name: 'green', label: 'Green', hex: '#1f8a4c', rgb: [31 / 255, 138 / 255, 76 / 255] },
+    { name: 'purple', label: 'Purple', hex: '#8043aa', rgb: [128 / 255, 67 / 255, 170 / 255] },
 ];
 
 export const INK_WIDTHS: readonly number[] = [0.75, 1.25, 2, 3];
@@ -464,7 +465,7 @@ export interface InkStyle {
     width: number;
 }
 
-export type InkTool = 'select' | 'pen' | 'eraser' | 'lasso';
+export type InkTool = 'select' | 'pen' | 'marker' | 'eraser' | 'lasso';
 
 export interface InkEditorHistoryStep {
     edit: InkEdit;
@@ -522,8 +523,11 @@ export class InkEditor {
     readonly history: InkEditorHistoryStep[] = [];
     readonly future: InkEditorHistoryStep[] = [];
     private tool: InkTool = 'select';
+    private fingerDrawing = false;
     private colorName: InkColorName = 'black';
     private width = DEFAULT_INK_WIDTH;
+    private markerColor: InkRgb | null = null;
+    private markerWidth = 12;
     private widths = new Map<InkColorName, number>();
     private activeStroke: InkStroke | null = null;
     private gestureIds = new Set<string>();
@@ -540,6 +544,8 @@ export class InkEditor {
     }
 
     getTool(): InkTool { return this.tool; }
+    getFingerDrawing(): boolean { return this.fingerDrawing; }
+    setFingerDrawing(enabled: boolean): void { this.fingerDrawing = enabled; }
     getColorName(): InkColorName { return this.colorName; }
     getColor(): InkRgb { return [...inkPen(this.colorName).rgb] as InkRgb; }
     getWidth(): number { return this.width; }
@@ -562,6 +568,16 @@ export class InkEditor {
         const stored = width ?? this.widths.get(colorName) ?? DEFAULT_INK_WIDTH;
         this.width = stored;
         this.tool = 'pen';
+    }
+
+    setMarker(color: InkRgb, width: number): void {
+        if (color.some((component) => !Number.isFinite(component) || component < 0 || component > 1)
+            || !Number.isFinite(width) || width <= 0) {
+            throw new RangeError('Invalid marker color or width.');
+        }
+        this.markerColor = [...color];
+        this.markerWidth = width;
+        this.setTool('marker');
     }
 
     setWidth(width: number): void {
@@ -588,12 +604,16 @@ export class InkEditor {
     }
 
     beginStroke(point: InkPoint, page?: number): boolean {
-        if (this.tool !== 'pen') return false;
+        if (this.tool !== 'pen' && this.tool !== 'marker') return false;
         const clean = cleanInkPoint(point);
         if (!clean) return false;
         this.activeStroke = {
-            id: this.nextId(), lines: [[clean]], color: this.getColor(), width: this.width,
-            colorName: this.colorName, ...(page !== undefined ? { page } : {}), saved: false,
+            id: this.nextId(), lines: [[clean]],
+            color: this.tool === 'marker' && this.markerColor ? [...this.markerColor] : this.getColor(),
+            width: this.tool === 'marker' ? this.markerWidth : this.width,
+            ...(this.tool === 'marker' ? { opacity: 0.35, blendMode: 'multiply' as const } : {}),
+            ...(!this.markerColor || this.tool !== 'marker' ? { colorName: this.colorName } : {}),
+            ...(page !== undefined ? { page } : {}), saved: false,
         };
         return true;
     }

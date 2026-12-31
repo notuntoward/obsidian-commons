@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, decodePDFRawStream } from '@cantoo/pdf-lib';
-import { applyPdfInkOps, readPdfInkRecords } from '../src/pdf/direct-edit';
-import { inkPen, inkStrokePathData, outlineInkStroke, type InkPoint } from '../src/ink';
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFString, decodePDFRawStream } from '@cantoo/pdf-lib';
+import { applyPdfInkOps, editPdfAnnotationContents, readPdfInkRecords } from '../src/pdf/direct-edit';
+import { InkEditor, inkPen, inkStrokePathData, outlineInkStroke, type InkPoint } from '../src/ink';
 
 async function fixture(): Promise<Uint8Array> {
     const pdf = await PDFDocument.create();
@@ -64,6 +64,111 @@ async function addStroke(bytes: Uint8Array, key = 'first'): Promise<{ bytes: Uin
 }
 
 describe('PDF ink annotations', () => {
+    it('reopens purple pen ink with its named color', async () => {
+        const editor = new InkEditor();
+        editor.setPen('purple', 2.5);
+        editor.beginStroke(pressureLine[0], 1);
+        editor.appendPoint(pressureLine[1]);
+        const stroke = editor.finishStroke()!;
+        const result = await applyPdfInkOps(await fixture(), [{
+            kind: 'add',
+            strokes: [{ ...stroke, key: stroke.id, page: 1 }],
+        }]);
+        const [record] = await readPdfInkRecords(result.bytes);
+        expect(record.stroke.colorName).toBe('purple');
+    });
+
+    it('reopens a configured marker with its color, width and translucent appearance', async () => {
+        const editor = new InkEditor();
+        editor.setMarker([1, 0.9, 0.35], 18);
+        editor.beginStroke(pressureLine[0], 1);
+        editor.appendPoint(pressureLine[1]);
+        editor.appendPoint(pressureLine[2]);
+        const stroke = editor.finishStroke()!;
+        const result = await applyPdfInkOps(await fixture(), [{
+            kind: 'add',
+            strokes: [{ ...stroke, key: stroke.id, page: 1 }],
+        }]);
+        const [record] = await readPdfInkRecords(result.bytes);
+        expect(record.stroke.width).toBe(18);
+        expect(record.stroke.opacity).toBeCloseTo(0.35);
+        expect(record.stroke.color).toEqual([
+            expect.closeTo(1), expect.closeTo(0.9), expect.closeTo(0.35),
+        ]);
+        const { content } = await appearance(result.bytes, result.ids[stroke.id]);
+        expect(content).toContain('/InkAlpha gs');
+    });
+
+    it('persists multiply blending for marker ink through reopening and recoloring', async () => {
+        const editor = new InkEditor();
+        editor.setMarker([1, 0.9, 0.35], 18);
+        editor.beginStroke(pressureLine[0], 1);
+        editor.appendPoint(pressureLine[1]);
+        const stroke = editor.finishStroke()!;
+        const result = await applyPdfInkOps(await fixture(), [{
+            kind: 'add',
+            strokes: [{ ...stroke, key: stroke.id, page: 1 }],
+        }]);
+        const id = result.ids[stroke.id];
+        const check = async (bytes: Uint8Array): Promise<void> => {
+            const [record] = await readPdfInkRecords(bytes);
+            expect(record.stroke).toMatchObject({ blendMode: 'multiply' });
+            const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+            const annotation = pdf.context.lookup(pdf.getPage(0).node.Annots()!.asArray()[0], PDFDict);
+            const stream = annotation.lookup(PDFName.of('AP'), PDFDict).lookup(PDFName.of('N'));
+            if (!(stream instanceof PDFRawStream)) throw new Error('missing appearance stream');
+            const state = stream.dict.lookup(PDFName.of('Resources'), PDFDict)
+                .lookup(PDFName.of('ExtGState'), PDFDict).lookup(PDFName.of('InkAlpha'), PDFDict);
+            expect(state.get(PDFName.of('BM'))?.toString()).toBe('/Multiply');
+        };
+        await check(result.bytes);
+        const recolored = await applyPdfInkOps(result.bytes, [{
+            kind: 'recolor', ids: [id], color: [0.5, 0.7, 1],
+        }]);
+        await check(recolored.bytes);
+    });
+
+    it('reopens foreign ink that has no appearance stream', async () => {
+        const added = await addStroke(await fixture());
+        const pdf = await PDFDocument.load(added.bytes, { updateMetadata: false });
+        const annotation = pdf.context.lookup(pdf.getPage(0).node.Annots()!.asArray()[0], PDFDict);
+        annotation.delete(PDFName.of('AP'));
+        annotation.delete(PDFName.of('HTMLPlusPlusAppearance'));
+        const bytes = await pdf.save({ useObjectStreams: false });
+        const [record] = await readPdfInkRecords(bytes);
+        expect(record.stroke).toMatchObject({ colorName: 'blue', width: 2 });
+        expect(record.stroke.blendMode).toBeUndefined();
+    });
+
+    it('saves and reopens an ink comment without changing owned or foreign appearance', async () => {
+        for (const foreign of [false, true]) {
+            const added = await addStroke(await fixture());
+            let bytes = added.bytes;
+            if (foreign) {
+                const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+                const ref = pdf.getPage(0).node.Annots()!.asArray()[0];
+                pdf.context.lookup(ref, PDFDict).delete(PDFName.of('HTMLPlusPlusAppearance'));
+                bytes = await pdf.save({ useObjectStreams: false });
+            }
+            const before = await appearance(bytes, added.id);
+            const saved = await editPdfAnnotationContents(bytes, added.id, 'Whole drawing note');
+            const reopened = await PDFDocument.load(saved, { updateMetadata: false });
+            const ref = reopened.getPage(0).node.Annots()!.asArray()[0];
+            const annotation = reopened.context.lookup(ref, PDFDict);
+            const contents = annotation.get(PDFName.of('Contents'));
+            expect(contents instanceof PDFString || contents instanceof PDFHexString).toBe(true);
+            expect(contents instanceof PDFString || contents instanceof PDFHexString ? contents.decodeText() : null)
+                .toBe('Whole drawing note');
+            expect(await appearance(saved, added.id)).toEqual(before);
+            expect((await readPdfInkRecords(saved))[0].id).toBe(added.id);
+            const cleared = await editPdfAnnotationContents(saved, added.id, '');
+            const clearedPdf = await PDFDocument.load(cleared, { updateMetadata: false });
+            expect(clearedPdf.context.lookup(clearedPdf.getPage(0).node.Annots()!.asArray()[0], PDFDict)
+                .has(PDFName.of('Contents'))).toBe(false);
+            expect(await appearance(cleared, added.id)).toEqual(before);
+        }
+    });
+
     it('writes a standard Incremental /Ink annotation with InkList, AP, color and print flag', async () => {
         const original = await fixture();
         const { bytes, id } = await addStroke(original);

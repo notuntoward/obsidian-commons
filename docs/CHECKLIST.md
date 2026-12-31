@@ -6,6 +6,10 @@ decisions, incomplete work and verification gates.
 
 ## Completed foundations
 
+- [ ] Confirm the shared HTML/PDF preset toolbar, pen-button lasso and highlight paint in the user's actual views and on physical hardware, then run the held commons and required-consumer gates. Paired disposable tests cover visible controls, painted and persisted ink widths, and synthetic descender paint; see [`HANDOFF.md`](HANDOFF.md).
+
+- [ ] Accept the shared HTML/PDF touch workflow on physical hardware, including unified live/reopened ink actions, attached drawing notes, exact drawing links and the responsive preset toolbar, then request the final commons/required-consumer gate. Marker/finger state, PDF tap routing and Ink Contents preservation have failing-first regressions; HTML++ shares gesture/tool/action implementations and paired disposable coverage. Physical palm rejection, OS text-selection handles and pop-out interaction remain manual. See [`HANDOFF.md`](HANDOFF.md).
+
 - [x] Re-verify HTML++ PDF physical-screen pan/pinch and erase-time flashes: the user accepted the follow-up fixes. Deep-page anchoring, bounded bitmap/raster work, autosave, painted erase feedback, restart durability and standard highlights pass 13 isolated app tests. Commons passes 1140 tests, HTML++ passes 473 unit tests and all 212 browser tests, and all 12 required consumers pass their configured builds. See [`HANDOFF.md`](HANDOFF.md).
 
 - [ ] Verify links, marks, preview borders/flashes and text editing for PDF ink drawings, text boxes and other annotation types in Main: commons explicit `strokes=` links, geometric pen grouping (page 10 equation 28 / note 23 / sketch 13), stroke-only hit testing, one top-right linked mark per drawing, and HTML++ drawing/text-box toolbars with stroke picking, inline FreeText editing and group deletion are implemented. Targeted tests, typechecks, changed-source lint and consumer bundles pass; reload HTML++/Steady Links and confirm the real page-10 link creation, preview/flash appearance, and FreeText edit in Main. Full commons/consumer gates and Main verification remain. See [`HANDOFF.md`](HANDOFF.md).

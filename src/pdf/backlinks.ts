@@ -2,6 +2,7 @@ import type { App, LinkCache, TFile, WorkspaceLeaf } from 'obsidian';
 import { setTimeoutIn } from '../windows';
 import {
     collectLinkOccurrences,
+    HIGHLIGHT_TAP_EVENT,
     createLinkedMark,
     installModifierHoverActivation,
     linkedMarkCss,
@@ -204,6 +205,7 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
     const dirtyPages = new Map<HTMLElement, Set<HTMLElement>>();
     const activations = new Map<HTMLElement, (event: MouseEvent) => void>();
     const highlightActions = new Map<HTMLElement, (event: MouseEvent) => void>();
+    const touchActions = new Map<HTMLElement, EventListener>();
     const hovers = new Map<HTMLElement, (event: PointerEvent) => void>();
     const modifierHovers = new Map<HTMLElement, () => void>();
     const focusers = new Map<HTMLElement, (event: PointerEvent) => void>();
@@ -291,12 +293,12 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
         container.addEventListener('dblclick', activate, true);
         activations.set(container, activate);
         if (options.onHighlightActions) {
-            const actions = (event: MouseEvent): void => {
+            const actions = (event: MouseEvent, touch = false): boolean | undefined => {
                 const element = event.target;
                 if (!(element instanceof container.ownerDocument.defaultView!.Element) ||
                     element.closest('button, a, .popupWrapper')) return;
                 const shiftDrawing = event.shiftKey && !!element.closest('section.inkAnnotation[data-annotation-id]');
-                if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || (event.shiftKey && !shiftDrawing)) return;
+                if ((!touch && event.defaultPrevented) || event.altKey || event.ctrlKey || event.metaKey || (event.shiftKey && !shiftDrawing)) return;
                 if (event.type === 'click' && (event.button !== 0 || event.detail > 1 ||
                     !container.ownerDocument.getSelection()?.isCollapsed)) return;
                 const natives = pdfNativeHighlightsAtPoint(element, event.clientX, event.clientY);
@@ -319,8 +321,15 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
                 if (target && options.onHighlightActions?.(leaf, target, event)) {
                     event.preventDefault();
                     event.stopImmediatePropagation();
+                    return true;
                 }
             };
+            const tap: EventListener = (event) => {
+                const pointer = (event as CustomEvent<PointerEvent>).detail;
+                if (pointer && actions(pointer, true)) event.preventDefault();
+            };
+            container.addEventListener(HIGHLIGHT_TAP_EVENT, tap, true);
+            touchActions.set(container, tap);
             container.addEventListener('click', actions, true);
             container.addEventListener('contextmenu', actions, true);
             highlightActions.set(container, actions);
@@ -631,6 +640,8 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
             container.removeEventListener('contextmenu', actions, true);
         }
         highlightActions.clear();
+        for (const [container, tap] of touchActions) container.removeEventListener(HIGHLIGHT_TAP_EVENT, tap, true);
+        touchActions.clear();
         for (const [container, hover] of hovers) {
             container.removeEventListener('pointermove', hover);
             container.removeEventListener('pointerleave', hover);

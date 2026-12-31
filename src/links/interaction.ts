@@ -1,4 +1,5 @@
 export type LinkedHighlightGesture = 'click' | 'double-click' | 'context-menu';
+export const HIGHLIGHT_TAP_EVENT = 'commons-highlight-tap';
 export type LinkedHighlightTool = 'select' | 'highlight' | 'placement' | 'cleanup';
 export type LinkedHighlightAction = 'actions' | 'open-note' | 'menu' | 'create-highlight' | 'none';
 

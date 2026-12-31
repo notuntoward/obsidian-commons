@@ -66,6 +66,19 @@ describe('annotation links', () => {
         expect(() => buildAnnotationSubpath({ type: 'ink', id: 'a&b' })).toThrow(TypeError);
     });
 
+    it('preserves the explicit HTML drawing members rather than linking only its first stroke', () => {
+        const drawing = { type: 'ink' as const, id: 'ink-a', strokes: ['ink-a', 'ink-b'] };
+        expect(parseAnnotationSubpath(buildAnnotationSubpath(drawing))).toEqual(drawing);
+        for (const bad of [
+            '#ink=ink-a&strokes=ink-b',
+            '#ink=ink-a&strokes=ink-a,ink-a',
+            '#ink=ink-a&strokes=ink-a,',
+            '#ink=ink-a&strokes=ink-a,unsafe%20id',
+            '#ink=ink-a&strokes=ink-a&strokes=ink-b',
+        ]) expect(parseAnnotationSubpath(bad), bad).toBeNull();
+        expect(() => buildAnnotationSubpath({ ...drawing, strokes: ['ink-b'] })).toThrow(TypeError);
+    });
+
     it('renders only declared template variables and rejects unknown names', () => {
         expect(renderLinkTemplate('> {{text}}\n> {{link}}', { text: 'quoted', link: '[[page.html]]' }))
             .toBe('> quoted\n> [[page.html]]');

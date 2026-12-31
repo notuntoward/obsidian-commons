@@ -1,7 +1,7 @@
 import { parseLinktext, type App, type TFile, type WorkspaceLeaf, type WorkspaceParent } from 'obsidian';
 import { getLeafFileKey } from '../internals';
 import { ownerWindow } from '../windows';
-import { findLeafForFile, getActiveLeafInFocusedWindow, openFileInLeaf } from './actions';
+import { findLeafForFile, focusLeafAndWindow, getActiveLeafInFocusedWindow, openFileInLeaf } from './actions';
 import { buildNavigationModel, getGroupForLeaf } from './model';
 
 type Matcher = (file: TFile, leaf: WorkspaceLeaf) => boolean;
@@ -49,7 +49,7 @@ function serviceFor(app: App): LinkReuseService {
                 const source = getActiveLeafInFocusedWindow(app);
                 const win = ownerWindow(source?.view.containerEl);
                 deferred = !!file && [...routers.values()].some(({ options }) => options.defer?.(file));
-                if (file && !openViewState) {
+                if (file) {
                     if (source && source.getViewState().type === 'markdown' &&
                         getLeafFileKey(source) === sourcePath && win) {
                         for (const router of routers.values()) {
@@ -98,11 +98,15 @@ function serviceFor(app: App): LinkReuseService {
                     if (!deferred) {
                         const leaf = findLeafForFile(app, file, win);
                         if (leaf && [...matchers.values()].some((test) => test(file, leaf))) {
-                            return openFileInLeaf(app, file, {
-                                preferredLeaf: leaf,
-                                preferredWindow: win,
-                                ...(parsed.subpath ? { eState: { subpath: parsed.subpath } } : {}),
-                            }).then(() => undefined);
+                            if (parsed.subpath && typeof leaf.setEphemeralState === 'function') {
+                                try {
+                                    leaf.setEphemeralState({ subpath: parsed.subpath });
+                                } catch {
+                                    // Fall through to activating the existing leaf.
+                                }
+                            }
+                            focusLeafAndWindow(app, leaf);
+                            return Promise.resolve();
                         }
                     }
                 }

@@ -204,12 +204,17 @@ export function installPdfSubpathNavigation(app: App): () => void {
                 if (resolved && (parsed.selection || parsed.rect || parsed.annotation)) {
                     if (parsed.rect) {
                         const viewer = resolved.pdfViewer as PdfViewerHandle['pdfViewer'];
+                        if (Number(viewer.currentPageNumber) !== (parsed.page ?? 1)) {
+                            viewer.currentPageNumber = parsed.page ?? 1;
+                            schedule(50);
+                            return;
+                        }
                         const pageView = viewer.getPageView?.((parsed.page ?? viewer.currentPageNumber ?? 1) - 1);
                         if (pageView?.renderingState !== undefined && pageView.renderingState !== PDF_PAGE_RENDER_FINISHED) {
                             retry('commons/pdf: linked rectangle page did not finish rendering');
                             return;
                         }
-                        scrollToPdfRect(resolved, subpath, { fit: true, align: 'center' });
+                        scrollToPdfRect(resolved, subpath, { fit: true, align: 'start' });
                         if (pageView?.renderingState !== undefined && pageView.renderingState !== PDF_PAGE_RENDER_FINISHED) {
                             retry('commons/pdf: linked rectangle zoom did not finish rendering');
                             return;

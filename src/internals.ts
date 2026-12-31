@@ -1003,6 +1003,36 @@ export async function getPdfOutlineDestination(view: unknown, element: HTMLEleme
     }
 }
 
+/**
+ * Mark one entry of the native PDF outline as current, without switching or rebuilding the sidebar.
+ * `occurrence` picks among entries that share a title, in document order.
+ */
+export function setPdfOutlineCurrent(view: unknown, title: string, occurrence: number): boolean {
+    try {
+        const child = pdfField(pdfField(view, 'viewer'), 'child') ?? pdfField(view, 'child');
+        const outline = pdfField(pdfField(child, 'pdfViewer'), 'pdfOutlineViewer');
+        const items = pdfField(outline, 'allItems');
+        if (!outline || typeof outline !== 'object' || !Array.isArray(items)) return false;
+        const label = (value: unknown): string => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+        const matches = items.filter((item: unknown) => label(pdfField(pdfField(item, 'item'), 'title')) === label(title));
+        const selected: unknown = matches[occurrence] ?? matches[0];
+        const activate = pdfField(selected, 'setActive');
+        if (typeof activate !== 'function') return false;
+        const old = pdfField(outline, 'highlighted');
+        const clear = pdfField(old, 'setActive');
+        if (old !== selected && typeof clear === 'function') Reflect.apply(clear, old, [false]);
+        Reflect.apply(activate, selected, [true]);
+        const reveal = pdfField(selected, 'reveal');
+        // Revealing scrolls the sidebar, so only do it when the current entry changes.
+        if (old !== selected && typeof reveal === 'function') Reflect.apply(reveal, selected, []);
+        Reflect.set(outline, 'highlighted', selected);
+        return true;
+    } catch (error) {
+        console.error('commons/pdf: marking the current outline entry failed', error);
+        return false;
+    }
+}
+
 export async function revealPdfOutlinePage(view: unknown): Promise<{ page: number; title: string } | null> {
     try {
         const child = pdfField(pdfField(view, 'viewer'), 'child') ?? pdfField(view, 'child');

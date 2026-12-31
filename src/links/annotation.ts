@@ -20,7 +20,7 @@ export type AnnotationSubpath =
     /** A SingleFile note by its native `data-note-id`, independent of any highlight it is attached to. */
     | { type: 'note'; id: string }
     /** Saved inline HTML ink SVG by its `data-hpp-ink-id`. */
-    | { type: 'ink'; id: string }
+    | { type: 'ink'; id: string; strokes?: string[] }
     | AreaAnnotationSubpath;
 
 function exactlyOne(params: URLSearchParams, key: string): string | null {
@@ -65,8 +65,12 @@ export function parseAnnotationSubpath(subpath: string): AnnotationSubpath | nul
     if (params.has('ink')) {
         const inkId = exactlyOne(params, 'ink');
         if (inkId === null || !AREA_ID.test(inkId)) return null;
-        for (const key of params.keys()) if (key !== 'ink') return null;
-        return { type: 'ink', id: inkId };
+        for (const key of params.keys()) if (!['ink', 'strokes'].includes(key)) return null;
+        if (!params.has('strokes')) return { type: 'ink', id: inkId };
+        const strokes = exactlyOne(params, 'strokes')?.split(',');
+        if (!strokes || strokes[0] !== inkId || strokes.some((id) => !AREA_ID.test(id)) ||
+            new Set(strokes).size !== strokes.length) return null;
+        return { type: 'ink', id: inkId, strokes };
     }
     const highlightId = exactlyOne(params, 'hl');
     const exact = exactlyOne(params, 'q');
@@ -113,6 +117,13 @@ export function buildAnnotationSubpath(annotation: AnnotationSubpath): string {
     } else if (annotation.type === 'ink') {
         if (!AREA_ID.test(annotation.id)) throw new TypeError('Ink ids must be safe snapshot element ids.');
         params.set('ink', annotation.id);
+        if (annotation.strokes) {
+            if (annotation.strokes[0] !== annotation.id || annotation.strokes.some((id) => !AREA_ID.test(id)) ||
+                new Set(annotation.strokes).size !== annotation.strokes.length) {
+                throw new TypeError('An ink drawing requires unique safe stroke ids starting with its primary id.');
+            }
+            params.set('strokes', annotation.strokes.join(','));
+        }
     } else if (annotation.type === 'area') {
         if (!validArea(annotation)) throw new TypeError('Area annotations require a valid ID, anchor, bounds and layout width.');
         params.set('area', annotation.id);

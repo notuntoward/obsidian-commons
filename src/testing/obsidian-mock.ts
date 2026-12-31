@@ -59,6 +59,11 @@ if (typeof HTMLElement !== 'undefined') {
             }
         };
     }
+    if (!proto.show) {
+        proto.show = function (this: HTMLElement): void {
+            this.style.removeProperty('display');
+        };
+    }
     if (!proto.createDiv) {
         proto.createDiv = function (opts?: { cls?: string | string[]; text?: string }) {
             const div = document.createElement('div');

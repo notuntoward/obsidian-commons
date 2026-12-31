@@ -8,6 +8,38 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2026-12-31 - Native PDF outline current heading
+
+- Added `setPdfOutlineCurrent(view, title, occurrence)` (`commons/pdf`, private access in `internals.ts`) so HTML++ can mark the current heading in Obsidian's own PDF outline while scrolling; covered in `tests/pdf-outline.test.ts`. Full commons and consumer gates remain held for user verification.
+
+## 2026-12-30 - Shared annotation presets ready for device review
+
+- HTML++ now uses a compact shared seven-slot preset toolbar for HTML and PDF, with responsive overflow, consistent selected-state handling and a held pen-barrel lasso. New HTML ink converts preset point widths to CSS pixels while existing saved pixel geometry remains unchanged. Highlight backgrounds receive display-only descender padding; the reported page's actual font and cause remain unverified.
+- HTML++ production build passes 521 unit tests; its separate headless browser suite passes 232 tests, and 25 selected disposable Obsidian tests pass, including rendered HTML/PDF highlight and marker-width parity, persisted ink, preset controls and simulated pen-barrel input. The verified artifact is `C:\Users\scott\repos\obsidian-html-plus-plus\main.js` (SHA-256 `bcce72afb0ad3740371b821181bce31c7b473a4a6aae3846506238d6d91faf6a`).
+- Commons focused ink/PDF, guardrail and bundle tests passed 54 cases with typecheck and changed-source lint. The full commons and required-consumer gates remain held until user verification, per the task gate. The actual saved page, physical pen/touch hardware and focused pop-out still require user review; synthetic CDP input and fixture fonts do not prove them.
+
+## 2026-12-30 - Customizable annotation presets in progress
+
+- Commons ink now supports a purple pen and independently configured marker color, width and multiply blend while retaining the opaque pen state. PDF ink reopening uses the existing shared color matcher, preserving purple pen identity without changing its previous stricter tolerance; PDF appearances persist and restore marker blending through recoloring.
+- The new marker, PDF purple-name and PDF blend regressions were verified failing before the corresponding fixes. Focused ink/PDF, guardrail and bundle tests pass 54 cases; commons typecheck and changed-source lint pass. The HTML++ toolbar redesign and its validation are still in progress; the full commons and required-consumer gates remain held for user verification.
+
+## 2026-12-29 - Unified ink actions, notes and drawing links in HTML++
+
+- HTML++ now shares the ordinary annotation action renderer for live/reopened HTML/PDF ink, with pen colors, copy formats, attached notes, conditional distinct Markdown backlinks, stroke refinement, deletion and clear selection. Its two touch rows keep inking and history out of More; desktop retains individual pens.
+- Commons adds an explicit validated HTML drawing `strokes` list, preserving single-stroke links and registering the format. HTML++ resolves every listed member and uses the existing commons drawing grouper for both ink surfaces, avoiding another geometry policy.
+- `editPdfAnnotationContents` now accepts Ink and changes only Contents, retaining owned/foreign appearance streams. Failing-first persisted-comment/AP and HTML drawing-member tests pass with the existing format and guardrail tests: 26 targeted cases; commons typecheck and changed-source lint pass.
+- HTML++ uses native SingleFile note associations and standard PDF primary-stroke Contents. It owns the shared popup, per-surface storage adapters, tablet layout, and paired real-app acceptance tests. Full commons and other-consumer checks remain held for user verification; no dependency changes, release tag, commit or push.
+- Final HTML++ validation: production build passed 501 unit tests, subsequent check passed the final test-harness changes, full headless browser suite passed 228/228, and all 46 affected disposable ink/Area/preview/link cases passed without skips. The 26 commons cases, typecheck and changed-source lint above are reused for unchanged library inputs.
+- Verified HTML++ root `main.js`: build started `2026-12-30T01:55:23.255Z`, modified `2026-12-30T01:56:09.459Z`, SHA-256 `de7538e77db75b6b6b5bf8169f23d9c9d84a9a5910dc7380ae252e1be0787e68`. Both original checkouts remain on `commons-adoption`; physical tablet/pen and focused pop-out acceptance remain manual.
+
+## 2026-12-29 - Shared annotation touch actions and Marker model
+
+- HTML++'s approved touch workflow uses the same gesture controller, ink model, tool controls and highlight actions in HTML and PDF. Commons adds a broad translucent `marker` tool without changing the remembered opaque Pen, plus explicit per-editor finger-drawing state.
+- `HIGHLIGHT_TAP_EVENT` routes completed taps through PDF's existing annotation target/action handler, matching click behavior and retaining listener cleanup. HTML++ supplies the same tap event to its HTML action handler; it owns gesture recognition and compatibility-click suppression rather than duplicating PDF/HTML policies.
+- Failing-first Marker and PDF tap regressions, plus guardrails, passed 41 targeted tests; commons typecheck and changed-source lint passed. HTML++ passes 490 unit, 216 browser and 44 disposable app cases (27 preview/link plus 17 ink/gesture/durability/Area), including native CDP input in both formats, saved opacity and Region-to-pen transitions. Initial composite-build timeouts coincided with reported laptop power loss; unchanged check steps were reused and all units passed with the configured VM pool bounded to two workers/128 MB before bundling. Its handoff records the failed runner alternatives rather than claiming an uninterrupted composite pass.
+- Verified HTML++ artifact: `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`, SHA-256 `98924125ec9d03487625d33aa5254361797169ef0b98a3f93851fbfe164b49e2`; build start `2026-12-29T23:03:35.441Z`, modification `23:03:37.023Z`, Marker literal verified. No other consumer was rebuilt.
+- `inventory.mjs impact` requires Perplexity Saver, Watchword, File Palette, Incremental Search, Steady Links and HTML++; full commons and other-consumer checks remain held until user verification, as required by the stage gate. Only HTML++ is being rebuilt. No dependency changes, tag, commit, push or real-vault changes; legacy saved PDF annotation-ID mismatches remain deferred at the user's request.
+
 ## 2026-12-29 - Accepted ink fixes and completed browser/consumer gates
 
 - The user accepted the PDF gesture/erase follow-up and requested fixing the remaining browser failures, then committing and pushing all related changes. The pending shared ink model, PDF incremental ink operations and HTML ink link contract are included; local `file:` adoption remains intentional, with no release tag.

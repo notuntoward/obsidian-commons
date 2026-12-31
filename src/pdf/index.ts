@@ -35,7 +35,7 @@ import { findPdfInkGroup, type PdfInkAnnotation } from './ink-groups';
 export { isPdfView } from './native';
 export { isPdfPlusLoaded } from './pdf-plus-bridge';
 export { getPdfAnnotationText as readPdfAnnotationText } from '../internals';
-export { revealPdfOutlinePage, setPdfSidebarView } from '../internals';
+export { revealPdfOutlinePage, setPdfOutlineCurrent, setPdfSidebarView } from '../internals';
 export type { ResolvedPdfView } from './native';
 export { parsePdfSubpath, PDF_PLUS_COMPAT_VERSION, pdfSubpathAnnotationIds } from './pdf-plus-format';
 export { buildPdfAnnotationSubpath, buildPdfNoteSubpath, buildPdfPageSubpath, buildPdfRectSubpath, buildPdfSelectionSubpath, buildPdfViewSubpath } from './pdf-plus-format';
@@ -44,7 +44,7 @@ export {
     buildPdfInkOutline, isDeletablePdfAnnotationSubtype, pdfAnnotationKindForSection, pdfAnnotationSectionHit,
     pdfInkOutlineForIds, pdfTextLineBoxes, queryPdfAnnotationSections, PDF_ANNOTATION_SUBTYPES,
 } from './annotations';
-export { groupPdfInk, isHighlighterInk } from './ink-groups';
+export { coverInkBoxes, groupPdfInk, inkGroupOutlinePath, isHighlighterInk, unionBox } from './ink-groups';
 export { inkColorNameForColor, inkStrokeFromPdfAnnotation } from './ink-data';
 export type { PdfInkAnnotation } from './ink-groups';
 export { createPdfPreviewEnhancer, openPdfLink } from './preview-enhancer';
@@ -810,12 +810,14 @@ function linesOf(fragments: readonly DOMRect[], span?: HTMLElement | null): Prev
 export function flashPdfTarget(handle: PdfViewerHandle, subpath: string, onFinish: () => void): (() => void) | null {
     let target = findPdfPreviewTarget(handle, subpath);
     if ((target?.kind !== 'selection' && target?.kind !== 'rect' && target?.kind !== 'annotation') || !target.fragments.length) return null;
-    centerScrollRect(handle.scrollContainer, {
-        left: Math.min(...target.fragments.map((rect) => rect.left)),
-        top: Math.min(...target.fragments.map((rect) => rect.top)),
-        right: Math.max(...target.fragments.map((rect) => rect.right)),
-        bottom: Math.max(...target.fragments.map((rect) => rect.bottom)),
-    });
+    if (target.kind !== 'rect') {
+        centerScrollRect(handle.scrollContainer, {
+            left: Math.min(...target.fragments.map((rect) => rect.left)),
+            top: Math.min(...target.fragments.map((rect) => rect.top)),
+            right: Math.max(...target.fragments.map((rect) => rect.right)),
+            bottom: Math.max(...target.fragments.map((rect) => rect.bottom)),
+        });
+    }
     target = findPdfPreviewTarget(handle, subpath);
     const page = target?.pageEl ?? target?.spans[0]?.closest<HTMLElement>('.page') ?? target?.section?.closest<HTMLElement>('.page');
     if (!target || !page) return null;

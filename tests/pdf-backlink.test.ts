@@ -21,6 +21,12 @@ describe('PDF backlink discovery and highlights', () => {
             container.querySelector('span')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, clientX: 20, clientY: 70 }));
             expect(actions).toHaveBeenCalledOnce();
             expect(actions.mock.calls[0][1]).toMatchObject({ subpath: '#page=1&annotation=7R' });
+            const pointer = new PointerEvent('pointerup', { button: 0, clientX: 20, clientY: 70 });
+            square.dispatchEvent(pointer);
+            square.dispatchEvent(new CustomEvent('commons-highlight-tap', {
+                bubbles: true, cancelable: true, detail: pointer,
+            }));
+            expect(actions, 'completed touch taps must use the same PDF annotation actions').toHaveBeenCalledTimes(2);
         } finally {
             dispose();
             container.remove();

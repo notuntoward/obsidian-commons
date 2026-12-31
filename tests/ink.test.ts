@@ -30,6 +30,60 @@ const line: InkPoint[] = [
 ];
 
 describe('ink geometry', () => {
+    it('draws a configured marker without changing the remembered opaque pen', () => {
+        const editor = new InkEditor();
+        editor.setPen('purple', 2.5);
+        const markerColor: [number, number, number] = [1, 0.9, 0.35];
+        editor.setMarker(markerColor, 18);
+        markerColor[0] = 0;
+        expect(editor.beginStroke({ x: 10, y: 20 }, 1)).toBe(true);
+        editor.appendPoint({ x: 60, y: 20 });
+        const marker = editor.finishStroke()!;
+        expect(marker.color).toEqual([1, 0.9, 0.35]);
+        expect(marker.width).toBe(18);
+        expect(marker.opacity).toBeCloseTo(0.35);
+        expect(marker.blendMode).toBe('multiply');
+        expect(marker.colorName).toBeUndefined();
+        editor.setMarker([0.3, 0.6, 1], 8);
+        editor.beginStroke({ x: 15, y: 25 }, 1);
+        const secondMarker = editor.finishStroke()!;
+        expect(secondMarker.color).toEqual([0.3, 0.6, 1]);
+        expect(secondMarker.width).toBe(8);
+        expect(editor.strokes.get(marker.id)).toMatchObject({ color: [1, 0.9, 0.35], width: 18 });
+        editor.setTool('pen');
+        expect(editor.beginStroke({ x: 20, y: 30 }, 1)).toBe(true);
+        const pen = editor.finishStroke()!;
+        expect(pen.color).toEqual(inkPen('purple').rgb);
+        expect(pen.width).toBe(2.5);
+        expect(pen.opacity ?? 1).toBe(1);
+    });
+
+    it('rejects invalid marker styles without changing the active tool', () => {
+        const editor = new InkEditor();
+        editor.setPen('blue', 1.25);
+        expect(() => editor.setMarker([0, Number.NaN, 0], 12)).toThrow(RangeError);
+        expect(() => editor.setMarker([0, 0, 0], 0)).toThrow(RangeError);
+        expect(editor.getTool()).toBe('pen');
+        expect(editor.getColorName()).toBe('blue');
+    });
+
+    it('keeps marker strokes translucent and broad without changing the remembered pen', () => {
+        const editor = new InkEditor();
+        editor.setPen('blue', 2);
+        editor.setTool('marker');
+        expect(editor.beginStroke({ x: 10, y: 20 }, 1)).toBe(true);
+        editor.appendPoint({ x: 60, y: 20 });
+        const marker = editor.finishStroke()!;
+        expect(marker.opacity).toBeCloseTo(0.35);
+        expect(marker.width).toBeGreaterThanOrEqual(10);
+        expect(editor.getTool()).toBe('marker');
+        editor.setTool('pen');
+        editor.beginStroke({ x: 20, y: 30 }, 1);
+        const pen = editor.finishStroke()!;
+        expect(pen.width).toBe(2);
+        expect(pen.opacity ?? 1).toBe(1);
+    });
+
     it('uses the same outline for bounds, SVG path and painting', () => {
         const item = stroke([line]);
         const polygons = outlineInkStroke(item);

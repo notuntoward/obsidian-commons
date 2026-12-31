@@ -5,8 +5,9 @@ import {
     setLineWidth, setStrokingRgbColor, stroke,
 } from '@cantoo/pdf-lib';
 import { PDF_DELETABLE_ANNOTATION_SUBTYPES } from './annotations';
+import { inkColorNameForColor } from './ink-data';
 import {
-    cleanInkLines, inkPen, inkStrokeBounds, outlineInkStroke,
+    cleanInkLines, inkStrokeBounds, outlineInkStroke,
     type InkColorName, type InkPoint, type InkRgb, type InkStroke,
 } from '../ink';
 
@@ -823,7 +824,8 @@ export async function deletePdfNote(bytes: Uint8Array, id: string): Promise<Uint
 
 interface FindAnnotationOptions {
     subtypes?: readonly string[];
-    allowForeignAppearance?: boolean;
+    /** `true` for any subtype, or only the listed ones. */
+    allowForeignAppearance?: boolean | readonly string[];
     unsupportedMessage?: string;
 }
 
@@ -846,7 +848,8 @@ function findAnnotationRef(
                 if (!allowed.includes(subtypeName)) {
                     throw new Error(options.unsupportedMessage ?? 'Editing this PDF annotation type is not supported.');
                 }
-                if (!options.allowForeignAppearance && annotation.has(PDFName.of('AP')) &&
+                const foreign = options.allowForeignAppearance;
+                if (!(Array.isArray(foreign) ? foreign.includes(subtypeName) : foreign) && annotation.has(PDFName.of('AP')) &&
                     annotation.get(PDFName.of('HTMLPlusPlusAppearance')) !== PDFName.of('v1')) {
                     throw new Error('Annotations with appearance streams cannot be modified safely.');
                 }
@@ -863,7 +866,11 @@ export async function editPdfAnnotationContents(
     contents: string,
 ): Promise<Uint8Array> {
     const pdf = await loadIncremental(bytes);
-    const found = findAnnotationRef(pdf, id);
+    const found = findAnnotationRef(pdf, id, {
+        subtypes: ['Highlight', 'Square', 'Text', 'Ink'],
+        // Only the comment changes, so another app's drawing keeps its own appearance.
+        allowForeignAppearance: ['Ink'],
+    });
     if (!found) throw new Error(`PDF annotation ${id} no longer exists.`);
     if (contents) found.annotation.set(PDFName.of('Contents'), text(contents));
     else found.annotation.delete(PDFName.of('Contents'));
@@ -1162,6 +1169,7 @@ export interface PdfInkAddStroke {
     color: [number, number, number];
     width: number;
     opacity?: number;
+    blendMode?: InkStroke['blendMode'];
     colorName?: InkColorName;
 }
 
@@ -1330,6 +1338,7 @@ function inkObjectBounds(lines: readonly InkPoint[][], width: number): PdfAnnota
 function inkAppearance(
     context: PDFContext, lines: readonly InkPoint[][], width: number,
     color: readonly [number, number, number], opacity: number, rect: PdfAnnotationRect,
+    blendMode?: InkStroke['blendMode'],
 ): PDFContentStream {
     const [left, bottom, right, top] = rect;
     const widthPt = right - left;
@@ -1339,7 +1348,7 @@ function inkAppearance(
     }
     const polygons = outlineInkStroke({ lines, width });
     const operators: PDFOperator[] = [];
-    const translucent = opacity < 1;
+    const translucent = opacity < 1 || blendMode === 'multiply';
     if (translucent) operators.push(setGraphicsState(PDFName.of('InkAlpha')));
     operators.push(setFillingRgbColor(color[0], color[1], color[2]));
     for (const polygon of polygons) {
@@ -1354,16 +1363,23 @@ function inkAppearance(
     if (polygons.length) operators.push(fill());
     return context.formXObject(operators, {
         BBox: [0, 0, widthPt, heightPt],
-        Resources: translucent ? { ExtGState: { InkAlpha: { ca: opacity } } } : {},
+        Resources: translucent ? {
+            ExtGState: { InkAlpha: { ca: opacity, ...(blendMode === 'multiply' ? { BM: PDFName.of('Multiply') } : {}) } },
+        } : {},
     });
 }
 
-function colorNameForInk(color: InkRgb): InkColorName | undefined {
-    for (const pen of ['black', 'blue', 'red', 'green'] as const) {
-        const rgb = inkPen(pen).rgb;
-        if (rgb.every((value, index) => Math.abs(value - color[index]) < 0.01)) return pen;
-    }
-    return undefined;
+function readInkBlendMode(annotation: PDFDict): InkStroke['blendMode'] {
+    const appearances = annotation.lookup(PDFName.of('AP'));
+    if (!(appearances instanceof PDFDict)) return undefined;
+    const appearance = appearances.lookup(PDFName.of('N'));
+    if (!(appearance instanceof PDFRawStream)) return undefined;
+    const resources = appearance.dict.lookup(PDFName.of('Resources'));
+    if (!(resources instanceof PDFDict)) return undefined;
+    const graphics = resources.lookup(PDFName.of('ExtGState'));
+    if (!(graphics instanceof PDFDict)) return undefined;
+    const state = graphics.lookup(PDFName.of('InkAlpha'));
+    return state instanceof PDFDict && state.get(PDFName.of('BM')) === PDFName.of('Multiply') ? 'multiply' : undefined;
 }
 
 /** Adds, moves, recolors, deletes or restores standard PDF /Ink annotations in one incremental revision. */
@@ -1384,7 +1400,7 @@ export async function applyPdfInkOps(
                 if (color.length !== 3 || !color.every(Number.isFinite)) throw new Error('The ink stroke color is invalid.');
                 const opacity = Math.min(1, Math.max(0, input.opacity ?? 1));
                 const rect = inkObjectBounds(lines, input.width);
-                const appearance = inkAppearance(context, lines, input.width, color, opacity, rect);
+                const appearance = inkAppearance(context, lines, input.width, color, opacity, rect, input.blendMode);
                 const annotation = context.obj({
                     Type: PDFName.of('Annot'),
                     Subtype: PDFName.of('Ink'),
@@ -1510,7 +1526,7 @@ export async function applyPdfInkOps(
                 const bounds = inkObjectBounds(lines, width);
                 const targetRect = values && values.every(Number.isFinite)
                     ? [values[0], values[1], values[2], values[3]] as PdfAnnotationRect : bounds;
-                const appearance = inkAppearance(context, styledLines, width, color, opacity, targetRect);
+                const appearance = inkAppearance(context, styledLines, width, color, opacity, targetRect, readInkBlendMode(annotation));
                 const appearances = annotation.lookupMaybe(PDFName.of('AP'), PDFDict);
                 if (appearances) appearances.set(PDFName.of('N'), context.register(appearance));
                 else annotation.set(PDFName.of('AP'), context.obj({ N: context.register(appearance) }));
@@ -1542,17 +1558,17 @@ export async function readPdfInkRecords(bytes: Uint8Array): Promise<PdfInkStroke
             const opacity = readInkOpacity(annotation);
             const pressures = readInkPrivate(annotation, lines, color, width, opacity);
             const styled = withStoredPressure(lines, pressures);
-            const colorName = colorNameForInk(color);
+            const colorName = inkColorNameForColor(color, 0.01);
+            const blendMode = readInkBlendMode(annotation);
             const referenceId = annotationRefId(ref);
-            const linkId = decodeAnnotationText(annotation, 'NM');
             records.push({
                 id: referenceId, page: index + 1, opacity,
                 owned: annotation.get(PDFName.of('HTMLPlusPlusAppearance')) === PDFName.of('v1'),
                 stroke: {
                     id: referenceId, lines: styled, color, width,
                     ...(opacity < 1 ? { opacity } : {}),
+                    ...(blendMode ? { blendMode } : {}),
                     ...(colorName ? { colorName } : {}), page: index + 1, saved: true,
-                    ...(linkId && linkId !== referenceId ? { linkId } : {}),
                 },
             });
         }

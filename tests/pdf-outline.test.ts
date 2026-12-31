@@ -36,6 +36,19 @@ describe('PDF outline navigation links', () => {
         expect(sidebar.switchView).toHaveBeenCalledWith(2, true);
         expect(viewer.currentPageNumber).toBe(current);
     });
+    it('moves the native current entry among same-titled items and reveals only on change', () => {
+        const entry = (title: string) => ({ item: { title }, setActive: vi.fn(), reveal: vi.fn() });
+        const first = entry('Summary'), second = entry('Summary ');
+        const outline = { allItems: [first, second], highlighted: first };
+        const view = { viewer: { child: { pdfViewer: { pdfOutlineViewer: outline } } } };
+        expect(pdf.setPdfOutlineCurrent(view, 'Summary', 1)).toBe(true);
+        expect(first.setActive).toHaveBeenCalledWith(false);
+        expect(second.setActive).toHaveBeenCalledWith(true);
+        expect(outline.highlighted).toBe(second);
+        pdf.setPdfOutlineCurrent(view, 'Summary', 1);
+        expect(second.reveal).toHaveBeenCalledOnce();
+        expect(pdf.setPdfOutlineCurrent(view, 'Missing', 0)).toBe(false);
+    });
     it('resolves nested named and explicit destinations to one-based pages', async () => {
         const pageRef = {};
         const getDestination = vi.fn(async (name: string) =>

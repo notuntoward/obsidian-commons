@@ -42,6 +42,9 @@ capture-layout width and MUST NOT be changed when resizing the Markdown crop.
 Resizing changes the note only, not PDF annotations or saved HTML/SingleFile metadata.
 HTML ink links use `#ink=ink-abc-1` through the same annotation parser and
 builder, identifying one saved inline SVG stroke by its `data-hpp-ink-id`.
+An explicit drawing uses `#ink=ink-a&strokes=ink-a%2Cink-b`; its unique stroke
+list starts with the primary `ink` id, matching the PDF drawing contract.
+Single-stroke links remain compatible; readers must resolve every explicit member.
 
 `tests/link-format-stewardship.test.ts` requires the current catalog IDs, runs
 each example using its declared kind, and scans commons `src/**/*.ts`
