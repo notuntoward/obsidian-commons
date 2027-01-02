@@ -1,12 +1,17 @@
-import { loadPdfJs, MarkdownRenderChild, Notice } from 'obsidian';
+import { loadPdfJs, MarkdownRenderChild, Notice, setIcon } from 'obsidian';
 import type { App, EventRef, TFile } from 'obsidian';
+import { editorViewOf } from '../editor';
+import { findLinks } from '../links/syntax';
 import { getHighlightColor, HIGHLIGHT_PALETTE } from '../color';
-import { centerScrollRect, panPreviewHorizontally } from '../geometry';
+import { centerScrollRect, panPreviewHorizontally, USER_SCROLL_EVENT } from '../geometry';
 import {
     computePreviewScale,
+    PREVIEW_MAX_SCALE as MAX_SCALE,
+    PREVIEW_MIN_SCALE as MIN_SCALE,
     PREVIEW_CONTEXT_HIGHLIGHT_STRENGTH,
     markPreviewHighlights,
     createPreviewFocus,
+    flashPreviewFocus,
     previewLineOf,
     type PreviewFocus,
     type PreviewLine,
@@ -112,8 +117,6 @@ export function capturePdfTextSelection(selection: Selection | null): PdfTextSel
     return { page, range: [startIndex, startOffset, endIndex, endOffset], text };
 }
 
-const MIN_SCALE = 0.1;
-const MAX_SCALE = 10;
 const STYLE_ATTRIBUTE = 'data-commons-pdf-target';
 const SPOTLIGHT_PAGE = 'commons-preview-spotlight-page';
 const TARGET_ITEM = 'commons-preview-target-item';
@@ -487,7 +490,7 @@ function rectRegion(pageView: PageViewLike, rect: readonly [number, number, numb
 }
 
 /** Locate the linked selection, annotation or rectangle in a rendered preview page. */
-export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string, options?: { indexedSelectionOnly?: boolean }): PdfPreviewTarget | null {
+export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string, options?: { indexedSelectionOnly?: boolean; requireAllAnnotations?: boolean }): PdfPreviewTarget | null {
     const parsed = parsePdfSubpath(subpath);
     const page = parsed.page ?? handle.pdfViewer.currentPageNumber;
     if (!page) return null;
@@ -507,6 +510,8 @@ export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string, o
             .filter((item) => annotationIds.includes(item.dataset.annotationId ?? ''));
         const sections = annotationIds.flatMap((id) =>
             rendered.filter((item) => item.dataset.annotationId === id)).filter((item, index, list) => list.indexOf(item) === index);
+        if (options?.requireAllAnnotations &&
+            annotationIds.some((id) => !sections.some((item) => item.dataset.annotationId === id))) return null;
         const section = sections[0];
         if (section) {
             const kind = pdfAnnotationKindForSection(section);
@@ -518,15 +523,23 @@ export function findPdfPreviewTarget(handle: PdfViewerHandle, subpath: string, o
                     page: pageDiv,
                 });
                 if (outline?.boxes.length) {
+                    const fragments = outline.boxes.map((box) => boxToDomRect(box, pageDiv.ownerDocument));
+                    const text = spans.flatMap((span) => {
+                        const rect = span.getBoundingClientRect();
+                        return span.childElementCount === 0 && span.textContent?.trim() && rect.width > 1 && rect.height > 1
+                            ? [{ span, rect }] : [];
+                    });
+                    const overlapping = text.filter(({ rect }) => fragments.some((fragment) => intersects(rect, fragment)));
+                    const context = (overlapping.length ? overlapping : text).map(({ span }) => span);
                     return {
                         page,
-                        fragments: outline.boxes.map((box) => boxToDomRect(box, pageDiv.ownerDocument)),
-                        spans: [],
+                        fragments,
+                        spans: context,
                         painted: null,
                         section,
                         sections,
                         outlinePath: outline.path,
-                        fontPx: null,
+                        fontPx: fontPxOf(context),
                         kind: 'annotation',
                     };
                 }
@@ -680,6 +693,8 @@ export interface PdfPreviewControllerOptions {
     noteXHeightRatio?: number | null;
     /** Called after the controller first settles, for diagnostics. */
     onReady?: () => void;
+    /** Called if the linked annotation does not render within the initial target wait. */
+    onMissingAnnotation?: () => void;
 }
 
 export interface PdfPreviewController {
@@ -755,10 +770,6 @@ function installPdfStyles(doc: Document): void {
 .commons-pdf-preview-enhanced .pdf-sidebar-container,
 .commons-pdf-preview-pending .pdf-toolbar,
 .commons-pdf-preview-enhanced .pdf-toolbar { display: none !important; }
-.commons-pdf-link-flash .commons-target-outline {
-  fill: rgba(255, 208, 0, 0.35);
-  animation: none;
-}
 
 .commons-pdf-rect-canvas { display: block; }
 .internal-embed.pdf-embed.commons-pdf-rect-embed {
@@ -810,14 +821,12 @@ function linesOf(fragments: readonly DOMRect[], span?: HTMLElement | null): Prev
 export function flashPdfTarget(handle: PdfViewerHandle, subpath: string, onFinish: () => void): (() => void) | null {
     let target = findPdfPreviewTarget(handle, subpath);
     if ((target?.kind !== 'selection' && target?.kind !== 'rect' && target?.kind !== 'annotation') || !target.fragments.length) return null;
-    if (target.kind !== 'rect') {
-        centerScrollRect(handle.scrollContainer, {
-            left: Math.min(...target.fragments.map((rect) => rect.left)),
-            top: Math.min(...target.fragments.map((rect) => rect.top)),
-            right: Math.max(...target.fragments.map((rect) => rect.right)),
-            bottom: Math.max(...target.fragments.map((rect) => rect.bottom)),
-        });
-    }
+    centerScrollRect(handle.scrollContainer, {
+        left: Math.min(...target.fragments.map((rect) => rect.left)),
+        top: Math.min(...target.fragments.map((rect) => rect.top)),
+        right: Math.max(...target.fragments.map((rect) => rect.right)),
+        bottom: Math.max(...target.fragments.map((rect) => rect.bottom)),
+    });
     target = findPdfPreviewTarget(handle, subpath);
     const page = target?.pageEl ?? target?.spans[0]?.closest<HTMLElement>('.page') ?? target?.section?.closest<HTMLElement>('.page');
     if (!target || !page) return null;
@@ -827,26 +836,10 @@ export function flashPdfTarget(handle: PdfViewerHandle, subpath: string, onFinis
         scheme: 'light',
         ...(target.outlinePath ? { outlinePath: target.outlinePath } : {}),
     });
-    const element = focus.element;
-    if (!element) return null;
-    element.classList.add('commons-pdf-link-flash');
-    if (target.kind === 'rect') element.classList.add('commons-pdf-navigation-outline');
-    const animation = element.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.7 }, { opacity: 0, offset: 1 }], { duration: 2000, fill: 'forwards' });
-    let removed = false;
-    const cleanup = (): void => {
-        if (removed) return;
-        removed = true;
-        animation.cancel();
-        focus.remove();
-    };
-    const finish = (): void => {
-        if (removed) return;
-        cleanup();
-        onFinish();
-    };
-    animation.onfinish = finish;
-    animation.oncancel = finish;
-    return cleanup;
+    return flashPreviewFocus(focus, {
+        classes: target.kind === 'rect' ? ['commons-pdf-link-flash', 'commons-pdf-navigation-outline'] : ['commons-pdf-link-flash'],
+        onFinish,
+    });
 }
 
 export { flashPdfTarget as flashPdfSelection };
@@ -879,9 +872,11 @@ export function createPdfPreviewController(
     const markUserPosition = (): void => { userPositioned = true; };
     handle.scrollContainer.addEventListener('wheel', markUserPosition, { passive: true });
     handle.scrollContainer.addEventListener('pointerdown', markUserPosition);
+    handle.scrollContainer.addEventListener(USER_SCROLL_EVENT, markUserPosition);
     releases.push(() => {
         handle.scrollContainer.removeEventListener('wheel', markUserPosition);
         handle.scrollContainer.removeEventListener('pointerdown', markUserPosition);
+        handle.scrollContainer.removeEventListener(USER_SCROLL_EVENT, markUserPosition);
     });
 
     const scale = (): number => handle.pdfViewer.currentScale;
@@ -913,10 +908,11 @@ export function createPdfPreviewController(
             page.querySelectorAll<HTMLElement>('.commons-pdf-context-dim').forEach((element) => element.remove());
             return;
         }
+        // A native highlight under a linked selection is the target; only other annotations are context.
         const spotlight = markPreviewHighlights(candidates, TARGET_ITEM, (element) =>
-            spotlightTarget.kind === 'selection'
-                ? false
-                : targetSections.length ? targetSections.includes(element) : fragments.some((rect) => intersectsPage(element.getBoundingClientRect(), rect)));
+            spotlightTarget.kind !== 'selection' && targetSections.length
+                ? targetSections.includes(element)
+                : fragments.some((rect) => intersectsPage(element.getBoundingClientRect(), rect)));
         for (const candidate of candidates) {
             const isTarget = candidate.classList.contains(TARGET_ITEM);
             candidate.style.opacity = isTarget ? '1' : '0.28';
@@ -998,7 +994,10 @@ export function createPdfPreviewController(
         const current = findPdfPreviewTarget(handle, subpath) ?? target;
         const offset = parsePdfSubpath(subpath).offset;
         if (offset && current?.kind === 'position') {
-            scrollToPdfViewPosition(handle, { page: current.page, left: offset.left, top: offset.top, zoom: scale() });
+            if (scrollToPdfViewPosition(handle, { page: current.page, left: offset.left, top: offset.top, zoom: scale() })) {
+                // The saved point is where the wanted content begins.
+                handle.scrollContainer.scrollTop = Math.max(0, handle.scrollContainer.scrollTop - 8);
+            }
             return;
         }
         if (current && !current.fragments.length && current.pageEl) {
@@ -1100,11 +1099,13 @@ export function createPdfPreviewController(
             }
             let previous = '';
             let stable = 0;
+            const requiresAnnotation = pdfSubpathAnnotationIds(parsed).length > 0;
             for (let attempt = 0; attempt < 120; attempt++) {
                 await new Promise<void>((resolve) => win.setTimeout(resolve, 16));
                 if (destroyed) return;
-                target = findPdfPreviewTarget(handle, subpath);
+                target = findPdfPreviewTarget(handle, subpath, { requireAllAnnotations: true });
                 if (!target || !scroller.clientWidth) continue;
+                if (requiresAnnotation && target.kind !== 'annotation') continue;
                 if ((parsed.annotation || parsed.selection || parsed.rect) && target.kind === 'page' && attempt < 119) continue;
                 if (parsed.search && target.fragments.length === 0 && attempt < 39) continue;
                 const sample = [scale(), scroller.clientWidth, scroller.clientHeight, scroller.scrollTop,
@@ -1113,7 +1114,15 @@ export function createPdfPreviewController(
                 previous = sample;
                 if (stable >= (target.fontPx === null && target.section?.matches('.highlightAnnotation') ? 4 : 2)) break;
             }
-            if (!target) return;
+            if (!target || (requiresAnnotation && target.kind !== 'annotation')) {
+                if (requiresAnnotation) options.onMissingAnnotation?.();
+                return;
+            }
+            if (options.autoReadable && !userPositioned && target.outlinePath && target.fontPx === null) {
+                await waitForRender(target.page, true);
+                if (destroyed) return;
+                target = findPdfPreviewTarget(handle, subpath) ?? target;
+            }
             await fitReadableTarget();
             if (destroyed) return;
             target = findPdfPreviewTarget(handle, subpath) ?? target;
@@ -1147,7 +1156,8 @@ export function createPdfPreviewController(
             viewportWidth: scroller.clientWidth,
             fitWholeWidth: Boolean(target.section) || region,
             widthRatio: target.section || region ? 0.98 : undefined,
-            ...(target.section && pageWidth ? { minimumFactor: Math.min(1, scroller.clientWidth / pageWidth) } : {}),
+            ...(perceived !== null ? { minimumFactor: 0, maxGrow: MAX_SCALE / current }
+                : target.section && pageWidth ? { minimumFactor: Math.min(1, scroller.clientWidth / pageWidth) } : {}),
             ...((target.section && target.fontPx === null) || region
                 ? { viewportHeight: scroller.clientHeight, maxGrow: MAX_SCALE / current } : {}),
         });
@@ -1557,12 +1567,37 @@ class PdfRectEmbed extends MarkdownRenderChild {
                 onRendered: () => {
                     this.status.remove();
                     this.closeDocument();
+                    this.addEditButton();
                 },
                 onError: (error) => this.fail(generation, error),
             });
         } catch (error) {
             this.fail(generation, error);
         }
+    }
+
+    /** Replacing the native embed component also drops its Live Preview edit button; restore it. */
+    private addEditButton(): void {
+        const host = this.containerEl;
+        if (!host.closest('.cm-content') || host.querySelector('.edit-block-button')) return;
+        const doc = host.ownerDocument;
+        const actions = host.appendChild(doc.createElement('div'));
+        actions.className = 'embed-actions';
+        const button = actions.appendChild(doc.createElement('div'));
+        button.className = 'embed-action edit-block-button';
+        button.setAttribute('aria-label', 'Edit this block');
+        setIcon(button, 'code-2');
+        button.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const view = editorViewOf(host);
+            if (!view) return;
+            const from = view.posAtDOM(host);
+            const line = view.state.doc.lineAt(from);
+            const span = findLinks(line.text).find((found) => found.link.isEmbed && line.from + found.end > from);
+            view.dispatch({ selection: span ? { anchor: line.from + span.start, head: line.from + span.end } : { anchor: from } });
+            view.focus();
+        });
     }
 
     private fail(generation: number, error: unknown): void {

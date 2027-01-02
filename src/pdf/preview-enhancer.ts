@@ -1,4 +1,4 @@
-import type { App, TFile, WorkspaceLeaf } from 'obsidian';
+import { Notice, type App, type TFile, type WorkspaceLeaf } from 'obsidian';
 import { minReadablePreviewPx, noteXHeightRatio, type PreviewControls } from '../keyboard-peek';
 import { createPreviewPathHeader } from '../preview-focus';
 import { setTimeoutIn } from '../windows';
@@ -22,6 +22,7 @@ export interface PdfPreviewEnhancerOptions {
     unifiedChrome?: boolean;
     keyboard?: boolean;
     onReplaced?: () => void;
+    onMissingAnnotation?: () => void;
 }
 
 interface PreviewOwner {
@@ -53,6 +54,11 @@ export function createPdfPreviewEnhancer(options: PdfPreviewEnhancerOptions): Pd
             autoReadable: options.autoReadable(),
             minReadablePx: minReadablePreviewPx(root.ownerDocument, options.sourceEl),
             noteXHeightRatio: noteXHeightRatio(root.ownerDocument, options.sourceEl),
+            onMissingAnnotation: () => {
+                destroy();
+                options.onMissingAnnotation?.();
+                new Notice('Could not find the linked PDF annotation.');
+            },
         });
         if (controller) {
             cancelRetry?.();

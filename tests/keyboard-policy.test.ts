@@ -100,6 +100,45 @@ describe('registerHotkeyPolicy availability', () => {
     });
 });
 
+describe('registerHotkeyPolicy re-evaluation', () => {
+    it('restores the original order when a priority input changes without a full rebake', () => {
+        const manager = makeManager(initialBindings());
+        const rebuild = manager.bake;
+        // Obsidian only rebuilds the arrays when `baked` is false, and calls bake() on every keypress.
+        manager.bake = function () {
+            if (!this.baked) rebuild.call(this);
+        };
+        let zoomFirst = true;
+        const policy = registerHotkeyPolicy(makeApp(manager), {
+            priority: (binding) => (zoomFirst && zoomIds.has(binding.id) ? 0 : 1),
+        });
+        expect(bakedIds(manager)[0]).toBe('hpp:zoom-in-html-view');
+
+        zoomFirst = false;
+        manager.bake();
+        expect(bakedIds(manager)).toEqual(initialBindings().map((b) => b.id));
+        policy.unregister();
+    });
+
+    it('restores a suppressed binding on the next bake once the suppression ends', () => {
+        const manager = makeManager(initialBindings());
+        const rebuild = manager.bake;
+        manager.bake = function () {
+            if (!this.baked) rebuild.call(this);
+        };
+        let suppress = true;
+        const policy = registerHotkeyPolicy(makeApp(manager), {
+            suppress: (binding) => suppress && binding.id === 'other:do-thing',
+        });
+        expect(bakedIds(manager)).not.toContain('other:do-thing');
+
+        suppress = false;
+        manager.bake();
+        expect(bakedIds(manager)).toEqual(initialBindings().map((b) => b.id));
+        policy.unregister();
+    });
+});
+
 describe('registerHotkeyPolicy suppression', () => {
     it('suppresses only the exact command and exact binding requested', () => {
         const manager = makeManager(initialBindings());

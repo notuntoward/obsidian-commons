@@ -1,4 +1,13 @@
 import { Platform } from 'obsidian';
+import { isModEnterBinding, type HotkeyBinding } from '../keyboard';
+
+/**
+ * True for the open-in-new-tab Mod+Enter binding. A pending or open peek hides
+ * it, because Obsidian dispatches hotkeys before the peek's listener sees the chord.
+ */
+export function isPeekPinBinding(binding: HotkeyBinding): boolean {
+    return binding.id === 'editor:open-link-in-new-leaf' && isModEnterBinding(binding);
+}
 
 /** A scroll action applied to a pinned preview surface. */
 export type ScrollAction = 'line-up' | 'line-down' | 'page-up' | 'page-down' | 'top' | 'bottom';

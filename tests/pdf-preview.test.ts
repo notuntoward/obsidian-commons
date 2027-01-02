@@ -277,12 +277,15 @@ describe('PDF preview helpers', () => {
         }
     });
 
-    it('derives the readable size from the note text size', () => {
-        document.body.style.setProperty('--font-text-size', '20px');
-        expect(minReadablePreviewPx(document)).toBe(15);
-        document.body.style.setProperty('--font-text-size', '12px');
-        expect(minReadablePreviewPx(document)).toBe(11);
-        document.body.style.removeProperty('--font-text-size');
+    it('matches the full configured note text size', () => {
+        try {
+            document.body.style.setProperty('--font-text-size', '20px');
+            expect(minReadablePreviewPx(document)).toBe(20);
+            document.body.style.setProperty('--font-text-size', '12px');
+            expect(minReadablePreviewPx(document)).toBe(12);
+        } finally {
+            document.body.style.removeProperty('--font-text-size');
+        }
     });
 });
 

@@ -155,3 +155,36 @@ it('cleans an attached reading preview when its owner unloads', () => {
         root.remove();
     }
 });
+
+it('enhances the hovered link popover, not a caret peek popover still open on the same hover parent', async () => {
+    vi.useFakeTimers();
+    const app = new App();
+    const file = new TFile();
+    Object.assign(file, { path: 'example.pdf', extension: 'pdf' });
+    Reflect.set(app.metadataCache, 'getFirstLinkpathDest', () => file);
+    Reflect.set(app.workspace, 'getActiveViewOfType', () => null);
+    const target = document.createElement('a');
+    const caretRoot = document.createElement('div');
+    Reflect.set(caretRoot, Symbol.for('notuntoward.commons.pdfPreviewOwner.v1'), { keyboard: true, release: vi.fn() });
+    const hoveredRoot = document.createElement('div');
+    document.body.append(caretRoot, hoveredRoot);
+    const hoverParent: { hoverPopover: { hoverEl: HTMLElement } } = { hoverPopover: { hoverEl: caretRoot } };
+    const dispose = installReadingPdfPreview(app, {
+        readableZoom: () => true,
+        unifiedPreview: () => true,
+        onOpenError: vi.fn(),
+    });
+    try {
+        Reflect.apply(Reflect.get(app.workspace, 'emit'), app.workspace, [
+            'hover-link', { linktext: 'example.pdf#page=2&annotation=13R', targetEl: target, hoverParent },
+        ]);
+        hoverParent.hoverPopover = { hoverEl: hoveredRoot };
+        await vi.advanceTimersByTimeAsync(100);
+        expect(caretRoot.hasAttribute('data-commons-pdf-preview')).toBe(false);
+        expect(hoveredRoot.hasAttribute('data-commons-pdf-preview')).toBe(true);
+    } finally {
+        dispose();
+        caretRoot.remove();
+        hoveredRoot.remove();
+    }
+});

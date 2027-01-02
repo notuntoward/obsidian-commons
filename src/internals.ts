@@ -707,6 +707,14 @@ export function writeBakedBindings(manager: InternalHotkeyManager, bindings: Arr
     manager.bakedHotkeys = bindings.map((binding) => binding.hotkey);
 }
 
+/** Run `bake` and report whether it rebuilt the baked arrays from the user's settings. */
+export function bakeAndDetectRebuild(manager: InternalHotkeyManager, bake: InternalHotkeyManager['bake']): boolean {
+    const dirty = manager.baked === false;
+    const before = manager.bakedIds;
+    bake.call(manager);
+    return dirty || manager.bakedIds !== before;
+}
+
 /** Force Obsidian to rebuild the baked arrays from the user's settings, then run the (possibly wrapped) bake. */
 export function rebakeHotkeys(manager: InternalHotkeyManager): void {
     try {
@@ -1157,6 +1165,52 @@ export function preparePdfNavigationPage(view: unknown, page: number): Promise<v
     }
 }
 
+/**
+ * Run native navigation for a selection that is already on screen: Obsidian keeps its persistent
+ * highlight, but neither its page jump nor its own highlight scroll may move the view.
+ */
+export function selectPdfTextInPlace(view: unknown, native: () => unknown): void {
+    let restore: (() => void) | null = null;
+    let ran = false;
+    try {
+        const child = pdfField(pdfField(view, 'viewer'), 'child') ?? pdfField(view, 'child');
+        const wrapper = pdfField(child, 'pdfViewer');
+        const loaded = pdfField(pdfField(wrapper, 'pdfLoadingTask'), 'promise');
+        if (wrapper && typeof wrapper === 'object' && loaded && typeof pdfField(loaded, 'then') === 'function') {
+            const own = Object.getOwnPropertyDescriptor(wrapper, 'applySubpath');
+            if (Reflect.set(wrapper, 'applySubpath', () => undefined)) {
+                restore = () => {
+                    if (own) Object.defineProperty(wrapper, 'applySubpath', own);
+                    else Reflect.deleteProperty(wrapper, 'applySubpath');
+                };
+            }
+        }
+        ran = true;
+        native();
+        // Native navigation queued its page jump on this promise first, so restoring here comes after it.
+        if (restore) void (loaded as PromiseLike<unknown>).then(restore, restore);
+
+        const highlight = pdfField(child, 'subpathHighlight');
+        const draw = pdfField(child, 'highlightText');
+        if (pdfField(highlight, 'type') !== 'text' || typeof draw !== 'function') return;
+        const scroller = (pdfField(child, 'containerEl') as HTMLElement | undefined)?.querySelector<HTMLElement>('.pdf-viewer-container');
+        const top = scroller?.scrollTop ?? 0;
+        const left = scroller?.scrollLeft ?? 0;
+        try {
+            Reflect.apply(draw, child, [pdfField(highlight, 'page'), pdfField(highlight, 'range')]);
+        } finally {
+            if (scroller) {
+                scroller.scrollTop = top;
+                scroller.scrollLeft = left;
+            }
+        }
+    } catch (error) {
+        restore?.();
+        console.error('commons/pdf: selecting the linked text failed', error);
+        if (!ran) native();
+    }
+}
+
 /** Install navigation before a new PDF view receives its initial subpath. */
 export function patchPdfViewFactory(app: App, onCreate: (leaf: WorkspaceLeaf, view: unknown) => void): (() => void) | null {
     try {
@@ -1193,8 +1247,8 @@ export function patchPdfViewFactory(app: App, onCreate: (leaf: WorkspaceLeaf, vi
     }
 }
 
-/** Observe direct navigation; return true only when replacing native navigation. */
-export function patchPdfViewApplySubpath(view: unknown, handler: (subpath: string) => boolean | void): (() => void) | null {
+/** Observe direct navigation; return true only when replacing or deferring (via `native`) native navigation. */
+export function patchPdfViewApplySubpath(view: unknown, handler: (subpath: string, native: () => unknown) => boolean | void): (() => void) | null {
     try {
         const viewer = pdfField(view, 'viewer');
         const child = pdfField(viewer, 'child') ?? pdfField(view, 'child');
@@ -1218,10 +1272,20 @@ export function patchPdfViewApplySubpath(view: unknown, handler: (subpath: strin
         if (typeof original !== 'function') return null;
         const own = Object.getOwnPropertyDescriptor(child, 'applySubpath');
         let active = true;
+        // A reload of the open file (PDF++ keeps the link across one) is not a new navigation.
+        let reloaded: string | null = null;
+        const load = pdfField(child, 'loadFile');
+        const ownLoad = Object.getOwnPropertyDescriptor(child, 'loadFile');
+        const loadPatched = function (this: unknown, ...args: unknown[]): unknown {
+            reloaded = active && args[0] && pdfField(child, 'file') === args[0] && typeof args[1] === 'string' ? args[1] : null;
+            return Reflect.apply(load as (...values: unknown[]) => unknown, this, args);
+        };
         const patched = function (this: unknown, ...args: unknown[]): unknown {
-            if (active && typeof args[0] === 'string') {
+            const reload = args[0] === reloaded;
+            reloaded = null;
+            if (active && !reload && typeof args[0] === 'string') {
                 try {
-                    if (handler(args[0]) === true) return;
+                    if (handler(args[0], () => Reflect.apply(original, this, args) as unknown) === true) return;
                 } catch (error) {
                     console.error('commons/pdf: direct subpath handler failed', error);
                 }
@@ -1229,9 +1293,14 @@ export function patchPdfViewApplySubpath(view: unknown, handler: (subpath: strin
             return Reflect.apply(original, this, args);
         };
         if (!Reflect.set(child, 'applySubpath', patched)) return null;
+        const patchedLoad = typeof load === 'function' && Reflect.set(child, 'loadFile', loadPatched);
         return () => {
             active = false;
             try {
+                if (patchedLoad && Reflect.get(child, 'loadFile') === loadPatched) {
+                    if (ownLoad) Object.defineProperty(child, 'loadFile', ownLoad);
+                    else Reflect.deleteProperty(child, 'loadFile');
+                }
                 if (Reflect.get(child, 'applySubpath') !== patched) return;
                 if (own) Object.defineProperty(child, 'applySubpath', own);
                 else Reflect.deleteProperty(child, 'applySubpath');
@@ -1245,24 +1314,16 @@ export function patchPdfViewApplySubpath(view: unknown, handler: (subpath: strin
     }
 }
 
-const PDF_EMBED_COMPONENTS_KEY = Symbol.for('notuntoward.commons.pdfEmbedComponents.v1');
-
-function pdfEmbedComponents(doc: Document): WeakMap<HTMLElement, unknown> {
-    let components = Reflect.get(doc, PDF_EMBED_COMPONENTS_KEY) as WeakMap<HTMLElement, unknown> | undefined;
-    if (!components) {
-        components = new WeakMap();
-        if (!Reflect.set(doc, PDF_EMBED_COMPONENTS_KEY, components)) throw new Error('Cannot index PDF embeds');
-    }
-    return components;
-}
+// Stored on the element itself: Obsidian creates embeds detached in the main window and may move them into a
+// pop-out, so a per-document index (or an instanceof check against one window) would lose them.
+const PDF_EMBED_COMPONENT_KEY = Symbol.for('notuntoward.commons.pdfEmbedComponent.v2');
 
 /** Remember a PDF embed component created by Obsidian's embed factory. */
 export function rememberPdfEmbedComponent(component: unknown): void {
     try {
         const containerEl = (component as { containerEl?: HTMLElement } | null | undefined)?.containerEl;
-        const ownerWindow = containerEl?.ownerDocument.defaultView;
-        if (containerEl && ownerWindow && containerEl instanceof ownerWindow.HTMLElement) {
-            pdfEmbedComponents(containerEl.ownerDocument).set(containerEl, component);
+        if (containerEl?.nodeType === 1 && !Reflect.set(containerEl, PDF_EMBED_COMPONENT_KEY, component)) {
+            throw new Error('Cannot index PDF embeds');
         }
     } catch {
         // Best effort; a component without a container is simply not indexed.
@@ -1277,7 +1338,7 @@ export function getPdfEmbedComponentFor(root: HTMLElement): unknown {
     try {
         const own = root.matches('.pdf-embed, .internal-embed.pdf-embed') ? root : null;
         const el = own ?? root.querySelector<HTMLElement>('.pdf-embed, .internal-embed.pdf-embed');
-        return el ? pdfEmbedComponents(el.ownerDocument).get(el) : undefined;
+        return el ? Reflect.get(el, PDF_EMBED_COMPONENT_KEY) : undefined;
     } catch {
         return undefined;
     }

@@ -270,6 +270,46 @@ describe('PDF backlink discovery and highlights', () => {
         }
     });
 
+    it('keeps keyboard focus on a highlight when the page is repainted', () => {
+        const app = new MockApp();
+        const pdf = new MockTFile('sample.pdf', 'sample');
+        const source = new MockTFile('source.md', 'source');
+        app.vault.getMarkdownFiles = () => [source];
+        Reflect.set(app.metadataCache, 'getFileCache', () => ({
+            links: ['#page=1&rect=20,30,120,130', '#page=1&rect=150,30,250,130'].map((subpath, index) => ({
+                link: `sample.pdf${subpath}`, original: `[[sample.pdf${subpath}]]`, displayText: '',
+                position: { start: { line: index, col: 0, offset: index * 100 }, end: { line: index, col: 80, offset: index * 100 + 80 } },
+            })),
+        }));
+        Reflect.set(app.metadataCache, 'getFirstLinkpathDest', () => pdf);
+        const container = document.createElement('div');
+        container.innerHTML = '<div class="page" data-page-number="1"></div>';
+        const page = container.querySelector<HTMLElement>('.page')!;
+        page.getBoundingClientRect = () => new DOMRect(0, 0, 600, 800);
+        document.body.append(container);
+        const pageView = { div: page, viewport: { width: 600, height: 800, convertToViewportRectangle: (rect: number[]) => rect } };
+        const view = {
+            getViewType: () => 'pdf', file: pdf, containerEl: container,
+            viewer: { child: { pdfDocument: { numPages: 1 }, pdfViewer: { pdfViewer: {
+                currentScale: 1, currentPageNumber: 1, getPageView: () => pageView, eventBus: { on: vi.fn(), off: vi.fn() },
+            } } } },
+        };
+        Reflect.set(app.workspace, 'getLeavesOfType', () => [{ view }]);
+        const dispose = installPdfBacklinkHighlights(app as never);
+        try {
+            const focused = page.querySelectorAll<HTMLElement>('.commons-pdf-backlink-highlight')[1]!;
+            focused.focus();
+            expect(document.activeElement).toBe(focused);
+            app.workspace.trigger('layout-change');
+            const repainted = page.querySelectorAll<HTMLElement>('.commons-pdf-backlink-highlight')[1]!;
+            expect(repainted).not.toBe(focused);
+            expect(document.activeElement).toBe(repainted);
+        } finally {
+            dispose();
+            container.remove();
+        }
+    });
+
     it('caches backlink discovery across PDF render mutations', async () => {
         const app = new MockApp();
         const pdf = new MockTFile('sample.pdf', 'sample');

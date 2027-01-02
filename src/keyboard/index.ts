@@ -14,6 +14,7 @@
 import { Platform } from 'obsidian';
 import type { App } from 'obsidian';
 import {
+    bakeAndDetectRebuild,
     getHotkeyBake,
     getInternalHotkeyManager,
     readBakedBindings,
@@ -55,6 +56,8 @@ interface SharedRegistry {
     originalBake: (this: InternalHotkeyManager) => void;
     policies: Map<number, HotkeyPolicy>;
     nextId: number;
+    /** Bindings as Obsidian last rebuilt them, before any policy. */
+    source?: BakedEntry[];
 }
 
 type BakedEntry = { id: string; hotkey: unknown };
@@ -116,10 +119,13 @@ function policySuppresses(policy: HotkeyPolicy, binding: HotkeyBinding): boolean
 }
 
 function applyPolicies(manager: InternalHotkeyManager, state: SharedRegistry): void {
-    state.originalBake.call(manager);
+    // Obsidian calls bake() on every keypress but usually leaves the arrays alone.
+    // Apply policies to the rebuilt list, never to an earlier result, so
+    // reordering and suppression are undone when policy inputs change.
+    const rebuilt = bakeAndDetectRebuild(manager, state.originalBake);
+    if (rebuilt || !state.source) state.source = readBakedBindings(manager);
     const policies = [...state.policies.values()];
-    if (policies.length === 0) return;
-    const baked = readBakedBindings(manager);
+    const baked = state.source;
     const entries: NormalizedEntry[] = [];
     for (const entry of baked) {
         const normalized = normalizeHotkey(entry.id, entry.hotkey);

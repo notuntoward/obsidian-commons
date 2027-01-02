@@ -749,6 +749,15 @@ export class InkEditor {
         return [...this.selection];
     }
 
+    selectRectangle(start: Pick<InkPoint, 'x' | 'y'>, end: Pick<InkPoint, 'x' | 'y'>, page?: number): string[] {
+        return this.lassoSelect([
+            { x: Math.min(start.x, end.x), y: Math.min(start.y, end.y) },
+            { x: Math.max(start.x, end.x), y: Math.min(start.y, end.y) },
+            { x: Math.max(start.x, end.x), y: Math.max(start.y, end.y) },
+            { x: Math.min(start.x, end.x), y: Math.max(start.y, end.y) },
+        ], page);
+    }
+
     clearSelection(): void {
         this.selection.clear();
     }

@@ -199,6 +199,23 @@ describe('openNativeHoverPreview', () => {
         expect(hide).toHaveBeenCalled();
     });
 
+    it('pins a popover that appeared between polls', () => {
+        const { container } = editorDom();
+        const view = makeView('source', container);
+        const { app } = makeApp(view);
+        const targetEl = document.createElement('a');
+        document.body.appendChild(targetEl);
+        const session = openNativeHoverPreview({ app, view, win: window, linktext: 'x', targetEl });
+        vi.advanceTimersByTime(0);
+        const hoverEl = document.createElement('div');
+        document.body.appendChild(hoverEl);
+        view.hoverPopover = { hoverEl, setIsFocused: vi.fn(), hide: vi.fn() } as unknown as KeepAlivePopover;
+
+        expect(session.pin()).toBe(true);
+        expect(hoverEl.classList.contains('commons-peek-pinned')).toBe(true);
+        session.close();
+    });
+
     it('gives up polling after the attempt budget when no popover appears', () => {
         const { container } = editorDom();
         const view = makeView('source', container);

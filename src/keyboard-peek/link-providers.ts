@@ -108,7 +108,7 @@ function candidateInView(view: MarkdownView, resolve: MarkdownTargetResolver): P
     const line = view.editor.getLine(cursor.line);
     if (typeof line !== 'string') return null;
     const detected = detectMarkdownLink(line, cursor.ch);
-    if (!detected) return null;
+    if (!detected || cursor.ch === detected.end) return null;
     const target = resolve(detected, file.path);
     if (!isPreviewableFile(target)) return null;
     if (target.extension.toLowerCase() === 'pdf' && !detected.isWiki && detected.linktext.includes('(')) return null;
@@ -216,6 +216,7 @@ function createPeekProvider(
                     sourceLeaf,
                 });
             };
+            let session: KeyboardPeekSession | null = null;
             const pdf = isPdf
                 ? createPdfPreviewEnhancer({
                       path: candidate.target.path,
@@ -225,6 +226,7 @@ function createPeekProvider(
                       autoReadable: readableZoom,
                       unifiedChrome: unifiedPreview(),
                       keyboard: true,
+                      onMissingAnnotation: () => session?.close(),
                       open: () => openPdfLink(app, dest, candidate.subpath, win, { newLeaf: false }),
                       onOpenError: (error: unknown) => {
                           if (options.onOpenError) options.onOpenError(error);
@@ -232,7 +234,7 @@ function createPeekProvider(
                       },
                   })
                 : null;
-            return openNativeHoverPreview({
+            session = openNativeHoverPreview({
                 app,
                 view,
                 win,
@@ -255,6 +257,7 @@ function createPeekProvider(
                       }
                     : {}),
             });
+            return session;
         },
     };
 }

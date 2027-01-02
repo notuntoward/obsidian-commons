@@ -208,6 +208,20 @@ describe('shared ink editor', () => {
         expect(edits).toEqual(['move', 'recolor', 'recolor', 'move', 'move']);
     });
 
+    it('selects every stroke inside a mouse-drag rectangle on the requested page', () => {
+        const editor = new InkEditor();
+        editor.loadStrokes([
+            stroke([line], { id: 'pen', page: 1 }),
+            stroke([[{ x: 20, y: 30 }, { x: 80, y: 30 }]], {
+                id: 'marker', page: 1, color: [1, 0.9, 0.35], width: 18, opacity: 0.35, blendMode: 'multiply',
+            }),
+            stroke([[{ x: 20, y: 30 }, { x: 80, y: 30 }]], { id: 'other-page', page: 2 }),
+            stroke([[{ x: 120, y: 30 }, { x: 180, y: 30 }]], { id: 'outside', page: 1 }),
+        ]);
+        expect(editor.selectRectangle({ x: 0, y: 0 }, { x: 100, y: 50 }, 1)).toEqual(['pen', 'marker']);
+        expect(editor.selectRectangle({ x: 100, y: 50 }, { x: 0, y: 0 }, 1)).toEqual(['pen', 'marker']);
+    });
+
     it('rebinds temporary ids after persistence so undo still targets the saved annotation', () => {
         const editor = new InkEditor();
         editor.setPen('black');

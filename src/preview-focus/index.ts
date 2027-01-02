@@ -42,6 +42,8 @@ export interface PreviewFitOptions {
 
 export const PREVIEW_FIT_WIDTH_RATIO = 0.9;
 export const PREVIEW_MAX_GROW = 3;
+export const PREVIEW_MIN_SCALE = 0.1;
+export const PREVIEW_MAX_SCALE = 10;
 export const PREVIEW_CONTEXT_HIGHLIGHT_STRENGTH = 0.22;
 
 /**
@@ -299,6 +301,68 @@ export function createPreviewFocus(host: HTMLElement): PreviewFocus {
             overlay = null;
         },
     };
+}
+
+/** Class on every link-arrival flash, in PDF and HTML alike. */
+export const LINK_FLASH_CLASS = 'commons-link-flash';
+/** Arrival flash length; it holds for 70% and then fades. */
+export const LINK_FLASH_DURATION = 2000;
+const LINK_FLASH_STYLE_ATTRIBUTE = 'data-commons-link-flash';
+
+function installLinkFlashStyles(doc: Document): void {
+    if (doc.querySelector(`style[${LINK_FLASH_STYLE_ATTRIBUTE}]`)) return;
+    const style = doc.createElement('style');
+    style.setAttribute(LINK_FLASH_STYLE_ATTRIBUTE, '');
+    style.textContent = `
+.${LINK_FLASH_CLASS} .commons-target-outline {
+  fill: rgba(255, 208, 0, 0.35);
+  animation: none;
+}
+`;
+    (doc.head ?? doc.documentElement).appendChild(style);
+}
+
+export interface LinkFlashOptions {
+    /** Extra classes for the flash element, such as a consumer-specific marker. */
+    classes?: readonly string[];
+    /** Called once when the flash finishes or is cancelled; not called by the returned cleanup. */
+    onFinish?: () => void;
+}
+
+/**
+ * Turn a painted focus into the shared link-arrival flash: the outline is
+ * filled yellow, holds and then fades, and the focus is removed afterwards.
+ * Every annotation type in every format flashes through this one function.
+ * Returns a cleanup that removes the flash immediately, or null when the
+ * focus has nothing painted.
+ */
+export function flashPreviewFocus(focus: PreviewFocus, options: LinkFlashOptions = {}): (() => void) | null {
+    const element = focus.element;
+    if (!element || typeof element.animate !== 'function') {
+        focus.remove();
+        return null;
+    }
+    installLinkFlashStyles(element.ownerDocument);
+    element.classList.add(LINK_FLASH_CLASS, ...(options.classes ?? []));
+    const animation = element.animate(
+        [{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.7 }, { opacity: 0, offset: 1 }],
+        { duration: LINK_FLASH_DURATION, fill: 'forwards' },
+    );
+    let removed = false;
+    const cleanup = (): void => {
+        if (removed) return;
+        removed = true;
+        animation.cancel();
+        focus.remove();
+    };
+    const finish = (): void => {
+        if (removed) return;
+        cleanup();
+        options.onFinish?.();
+    };
+    animation.onfinish = finish;
+    animation.oncancel = finish;
+    return cleanup;
 }
 
 /** Scroll a preview viewport so the target's first line is centered. */

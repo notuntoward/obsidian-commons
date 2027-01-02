@@ -1,6 +1,6 @@
 import type { App, WorkspaceLeaf } from 'obsidian';
 import { ownerWindow, setTimeoutIn } from '../windows';
-import { patchLeafSetEphemeralState, patchPdfViewApplySubpath, patchPdfViewFactory, preparePdfNavigationPage } from '../internals';
+import { patchLeafSetEphemeralState, patchPdfViewApplySubpath, patchPdfViewFactory, preparePdfNavigationPage, selectPdfTextInPlace } from '../internals';
 import { focusLeafAndWindow, registerOpenLinkReuse } from '../workspace';
 import { isPdfView } from './native';
 import { parsePdfSubpath } from './pdf-plus-format';
@@ -26,7 +26,7 @@ export function installPdfSubpathNavigation(app: App): () => void {
     const preparedDestinations = new WeakMap<WorkspaceLeaf, { view: unknown; subpath: string }>();
     let disposed = false;
     const stopLinkReuse = registerOpenLinkReuse(app, (file) => file.extension.toLowerCase() === 'pdf');
-    const handle = (leaf: WorkspaceLeaf, subpath: string): void => {
+    const handle = (leaf: WorkspaceLeaf, subpath: string, select?: () => void): void => {
         pending.get(leaf)?.();
         if (disposed) return;
         const view = leaf.view;
@@ -53,6 +53,12 @@ export function installPdfSubpathNavigation(app: App): () => void {
         let offsetRequested = false;
         let targetPage: number | null = parsed.page ?? null;
         let pageReadyChecks = 0;
+        let pendingSelect = select;
+        const applySelection = (): void => {
+            const run = pendingSelect;
+            pendingSelect = undefined;
+            run?.();
+        };
         const cancel = (): void => {
             if (cancelled) return;
             cancelled = true;
@@ -72,6 +78,7 @@ export function installPdfSubpathNavigation(app: App): () => void {
         function retry(message: string): void {
             if (++attempts >= 120) {
                 console.error(message);
+                applySelection();
                 cancel();
                 return;
             }
@@ -186,6 +193,18 @@ export function installPdfSubpathNavigation(app: App): () => void {
                     }
                 }
                 if (resolved && parsed.search && resolved.eventBus?.dispatch) {
+                    // A find sent while the document is still opening is silently dropped.
+                    const pdfViewer = resolved.pdfViewer as PdfViewerHandle['pdfViewer'];
+                    const pageView = pdfViewer.getPageView?.(Number(pdfViewer.currentPageNumber) - 1);
+                    if (pageView?.renderingState !== undefined && pageView.renderingState !== PDF_PAGE_RENDER_FINISHED) {
+                        pageReadyChecks = 0;
+                        retry('commons/pdf: PDF did not render before searching');
+                        return;
+                    }
+                    if (++pageReadyChecks < PDF_PAGE_STABLE_CHECKS) {
+                        schedule(50);
+                        return;
+                    }
                     resolved.eventBus.dispatch('find', {
                         source: resolved.pdfViewer,
                         type: '',
@@ -204,17 +223,12 @@ export function installPdfSubpathNavigation(app: App): () => void {
                 if (resolved && (parsed.selection || parsed.rect || parsed.annotation)) {
                     if (parsed.rect) {
                         const viewer = resolved.pdfViewer as PdfViewerHandle['pdfViewer'];
-                        if (Number(viewer.currentPageNumber) !== (parsed.page ?? 1)) {
-                            viewer.currentPageNumber = parsed.page ?? 1;
-                            schedule(50);
-                            return;
-                        }
                         const pageView = viewer.getPageView?.((parsed.page ?? viewer.currentPageNumber ?? 1) - 1);
                         if (pageView?.renderingState !== undefined && pageView.renderingState !== PDF_PAGE_RENDER_FINISHED) {
                             retry('commons/pdf: linked rectangle page did not finish rendering');
                             return;
                         }
-                        scrollToPdfRect(resolved, subpath, { fit: true, align: 'start' });
+                        scrollToPdfRect(resolved, subpath, { fit: true, align: 'center' });
                         if (pageView?.renderingState !== undefined && pageView.renderingState !== PDF_PAGE_RENDER_FINISHED) {
                             retry('commons/pdf: linked rectangle zoom did not finish rendering');
                             return;
@@ -227,6 +241,8 @@ export function installPdfSubpathNavigation(app: App): () => void {
                     const target = findPdfPreviewTarget(handle, subpath);
                     if (target && (target.kind === 'selection' || target.kind === 'rect' || target.kind === 'annotation')) {
                         cancelFlash = flashPdfTarget(handle, subpath, cancel);
+                        // Same task as the centering, so no frame shows the view anywhere else.
+                        applySelection();
                         if (parsed.note && target.section) {
                             const Event = target.section.ownerDocument.defaultView?.Event;
                             if (Event) target.section.dispatchEvent(new Event(PDF_NOTE_OPEN_EVENT, { bubbles: true }));
@@ -254,7 +270,7 @@ export function installPdfSubpathNavigation(app: App): () => void {
         current?.dispose();
         viewerHooks.delete(leaf);
         if (!isPdfView(view)) return;
-        const dispose = patchPdfViewApplySubpath(view, (subpath) => {
+        const dispose = patchPdfViewApplySubpath(view, (subpath, native) => {
             if (leaf.view !== view) return;
             pending.get(leaf)?.();
             preparedDestinations.delete(leaf);
@@ -271,18 +287,23 @@ export function installPdfSubpathNavigation(app: App): () => void {
             if (preparation) {
                 const destination = { view, subpath };
                 preparedDestinations.set(leaf, destination);
+                const current = (): boolean => !disposed && leaf.view === view && preparedDestinations.get(leaf) === destination;
+                const arrive = (): void => {
+                    // Obsidian owns the persistent selected range, so selections still go through it once the target exists.
+                    handle(leaf, subpath, parsed.selection ? () => selectPdfTextInPlace(view, native) : undefined);
+                };
                 void preparation.then(() => {
-                    if (!disposed && leaf.view === view && preparedDestinations.get(leaf) === destination) handle(leaf, subpath);
+                    if (current()) arrive();
                 }).catch((error: unknown) => {
                     if (error && typeof error === 'object' && 'name' in error &&
                         error.name === 'RenderingCancelledException') {
-                        if (!disposed && leaf.view === view && preparedDestinations.get(leaf) === destination &&
-                            leaf.view.containerEl.isConnected && leaf.view.containerEl.getClientRects().length > 0) {
-                            handle(leaf, subpath);
+                        if (current() && leaf.view.containerEl.isConnected && leaf.view.containerEl.getClientRects().length > 0) {
+                            arrive();
                         }
                         return;
                     }
                     console.error('commons/pdf: rendering the destination page failed', error);
+                    if (parsed.selection && current()) native();
                 });
             } else handle(leaf, subpath);
             return preparation ? true : undefined;

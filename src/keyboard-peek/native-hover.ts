@@ -151,7 +151,11 @@ export function openNativeHoverPreview(options: NativeHoverPreviewOptions): Prev
         sourcePath,
     });
     const handle: HoverPopoverHandle = {
-        getElement: () => (popover && popover.hoverEl.isConnected ? popover.hoverEl : null),
+        // The popover can be visible before the next poll finds it; Mod+Enter must still pin it.
+        getElement: () => {
+            const current: KeepAlivePopover | null = popover ?? getPopover();
+            return current?.hoverEl.isConnected ? current.hoverEl : null;
+        },
         hide: () => {
             cancelPoll();
             const current: KeepAlivePopover | null = popover ?? getPopover();

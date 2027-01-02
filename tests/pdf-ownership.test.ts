@@ -93,4 +93,17 @@ describe('PDF feature ownership', () => {
         first.rememberPdfEmbedComponent(component);
         expect(second.getPdfEmbedComponentFor(containerEl)).toBe(component);
     });
+
+    it('finds an embed that was created detached and then moved into a pop-out document', async () => {
+        const { rememberPdfEmbedComponent, getPdfEmbedComponentFor } = await import('../src/internals');
+        const containerEl = document.createElement('div');
+        containerEl.className = 'pdf-embed';
+        const component = { containerEl };
+        rememberPdfEmbedComponent(component);
+        const popout = document.implementation.createHTMLDocument();
+        const popover = popout.createElement('div');
+        popout.body.append(popover);
+        popover.append(popout.adoptNode(containerEl));
+        expect(getPdfEmbedComponentFor(popover)).toBe(component);
+    });
 });

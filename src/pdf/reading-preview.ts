@@ -1,6 +1,5 @@
 import { MarkdownView, TFile, parseLinktext, type App, type Events, type HoverParent, type WorkspaceLeaf } from 'obsidian';
 import {
-    cancelPendingKeyboardPeek,
     createHoverPopoverSession,
     type KeepAlivePopover,
     type PreviewSession,
@@ -41,14 +40,14 @@ export function installReadingPdfPreview(app: App, options: ReadingPdfPreviewOpt
         if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'pdf') return;
         const win = event.targetEl.ownerDocument.defaultView;
         if (!win) return;
-        if (event.event?.isTrusted) cancelPendingKeyboardPeek(app, win);
         const view = app.workspace.getActiveViewOfType(MarkdownView);
         const preferredLeaf = view?.containerEl.contains(event.targetEl) ? view.leaf : undefined;
         let attempt = 0;
         const poll = (): void => {
             if (disposed) return;
             const popover = event.hoverParent?.hoverPopover;
-            if (!popover?.hoverEl?.isConnected) {
+            // A popover another preview still owns (for example a closing caret peek) is not this hover's; keep waiting.
+            if (!popover?.hoverEl?.isConnected || !attach(app, popover, file, parsed.subpath, event.targetEl!, preferredLeaf, options, active)) {
                 if (attempt++ < 25) {
                     const cancel = setTimeoutIn(win, () => {
                         pending.delete(cancel);
@@ -56,9 +55,7 @@ export function installReadingPdfPreview(app: App, options: ReadingPdfPreviewOpt
                     }, 100);
                     pending.add(cancel);
                 }
-                return;
             }
-            attach(app, popover, file, parsed.subpath, event.targetEl!, preferredLeaf, options, active);
         };
         poll();
     });
@@ -82,17 +79,17 @@ function attach(
     preferredLeaf: WorkspaceLeaf | undefined,
     options: ReadingPdfPreviewOptions,
     active: Set<(replace?: boolean) => void>,
-): void {
+): boolean {
     const root = popover.hoverEl;
     const key = `${file.path}#${subpath}`;
     const existing = attachments.get(root);
     if (existing?.key === key) {
         existing.enhancer.enhance(root);
-        return;
+        return true;
     }
     existing?.cleanup(true);
     const win = root.ownerDocument.defaultView;
-    if (!win) return;
+    if (!win) return false;
     const owner: Window = win;
     let session: PreviewSession | null = null;
     let cleaned = false;
@@ -115,8 +112,12 @@ function attach(
         open: () => openPdfLink(app, file, subpath, owner, { newLeaf: false, preferredLeaf }),
         onOpenError: options.onOpenError,
         onReplaced: wrapper,
+        onMissingAnnotation: wrapper,
     });
-    if (!enhancer.enhance(root)) return;
+    if (!enhancer.enhance(root)) {
+        enhancer.destroy();
+        return false;
+    }
     root.setAttribute('data-commons-pdf-preview', key);
 
     const handle = {
@@ -171,4 +172,5 @@ function attach(
 
     attachments.set(root, { key, enhancer, cleanup });
     active.add(wrapper);
+    return true;
 }

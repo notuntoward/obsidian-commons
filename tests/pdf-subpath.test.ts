@@ -272,6 +272,55 @@ describe('PDF subpath navigation', () => {
         }
     });
 
+    it('searches only after the opening document has rendered, so the request is not lost', async () => {
+        vi.useFakeTimers();
+        try {
+            let renderingState = 0;
+            const dispatch = vi.fn();
+            const container = document.createElement('div');
+            const pdfViewer = {
+                currentScale: 1,
+                currentPageNumber: 1,
+                pdfDocument: { numPages: 3 },
+                eventBus: { dispatch },
+                getPageView: () => ({ renderingState, div: document.createElement('div') }),
+            };
+            const child = { containerEl: container, pdfViewer: { pdfViewer }, applySubpath: vi.fn() };
+            const pdfView = { getViewType: () => 'pdf', file: { extension: 'pdf' }, containerEl: container, viewer: { child } };
+            class FakeLeaf {
+                constructor(readonly view: typeof pdfView) {}
+                setEphemeralState(state: unknown): unknown { return state; }
+            }
+            const leaf = new FakeLeaf(pdfView);
+            const app = {
+                workspace: {
+                    activeLeaf: leaf,
+                    openLinkText: vi.fn(),
+                    iterateAllLeaves: (callback: (candidate: FakeLeaf) => void) => callback(leaf),
+                    getLeavesOfType: () => [leaf],
+                    on: () => ({}),
+                    offref: vi.fn(),
+                    onLayoutReady: (callback: () => void) => callback(),
+                },
+            };
+            const dispose = installPdfSubpathNavigation(app as never);
+            try {
+                leaf.setEphemeralState({ subpath: '#search=hello' });
+                await vi.advanceTimersByTimeAsync(300);
+                expect(dispatch).not.toHaveBeenCalled();
+                renderingState = 3;
+                await vi.advanceTimersByTimeAsync(500);
+                expect(dispatch).toHaveBeenCalledTimes(1);
+                expect(dispatch).toHaveBeenCalledWith('find', expect.objectContaining({ query: 'hello' }));
+                expect(vi.getTimerCount()).toBe(0);
+            } finally {
+                dispose();
+            }
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('marks the top of the page when a plain page link is followed', async () => {
         vi.useFakeTimers();
         try {
@@ -409,11 +458,44 @@ describe('patchPdfViewApplySubpath', () => {
         const options = { highlight: true };
         expect(child.applySubpath('#page=2&selection=8,0,8,15', options)).toBe(child);
         expect(original).toHaveBeenCalledWith('#page=2&selection=8,0,8,15', options);
-        expect(handler).toHaveBeenCalledExactlyOnceWith('#page=2&selection=8,0,8,15');
+        expect(handler).toHaveBeenCalledExactlyOnceWith('#page=2&selection=8,0,8,15', expect.any(Function));
         dispose();
         expect(child.applySubpath).toBe(original);
         child.applySubpath('#page=3');
         expect(handler).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([false, true])('treats the link re-applied by a reload of the same file as not navigation (deferred: %s)', (deferred) => {
+        const original = vi.fn();
+        const file = { path: 'a.pdf' };
+        let apply = (): void => {};
+        // PDF++ reloads a modified PDF by loading the same file with the previous link.
+        const child = {
+            file: null as typeof file | null,
+            applySubpath: original,
+            loadFile(next: typeof file, subpath?: string): void {
+                this.file = null;
+                apply = () => { if (subpath) this.applySubpath(subpath); this.file = next; };
+                if (!deferred) apply();
+            },
+        };
+        const load = child.loadFile;
+        const handler = vi.fn();
+        const dispose = patchPdfViewApplySubpath({ viewer: { child } }, handler)!;
+        const open = (next: typeof file, subpath?: string): void => { child.loadFile(next, subpath); if (deferred) apply(); };
+        const link = '#page=2&annotation=8R';
+        open(file, link);
+        expect(handler).toHaveBeenCalledTimes(1);
+        open(file, link);
+        expect(original).toHaveBeenCalledTimes(2);
+        expect(handler).toHaveBeenCalledTimes(1);
+        child.applySubpath(link);
+        expect(handler).toHaveBeenCalledTimes(2);
+        open({ path: 'b.pdf' }, link);
+        expect(handler).toHaveBeenCalledTimes(3);
+        dispose();
+        expect(child.loadFile).toBe(load);
+        expect(child.applySubpath).toBe(original);
     });
 
     it('disables a retained wrapper without overwriting a later plugin patch', () => {
@@ -477,6 +559,66 @@ describe('cold PDF navigation', () => {
         await preparation;
         expect(drawnWidths).toEqual([scaleValue === 'page-width' ? 500 : 600]);
         expect(setScale).toHaveBeenCalledTimes(scaleValue === 'page-width' ? 1 : 0);
+    });
+
+    it('renders a linked selection page, then selects natively without a second page jump', async () => {
+        vi.useFakeTimers();
+        const container = document.createElement('div');
+        const scroller = container.appendChild(document.createElement('div'));
+        scroller.className = 'pdf-viewer-container';
+        const div = scroller.appendChild(document.createElement('div'));
+        div.className = 'page';
+        div.innerHTML = '<div class="textLayer"><span class="textLayerNode" data-idx="2">abcdefghijklmnopqrstuvwxyz</span></div>';
+        const proto = Range.prototype as unknown as { getClientRects?: () => unknown };
+        const rects = proto.getClientRects;
+        proto.getClientRects = () => [{ left: 10, top: 10, right: 60, bottom: 20, width: 50, height: 10 }];
+        const calls: string[] = [];
+        const page = {
+            div, renderingState: 0, viewport: { width: 600, height: 800 }, pdfPage: {}, setPdfPage: vi.fn(),
+            draw: vi.fn(() => { calls.push('draw'); page.renderingState = 3; }),
+        };
+        const task = { promise: Promise.resolve() };
+        const jump = vi.fn();
+        const wrapper = Object.assign(Object.create({ applySubpath: jump }) as { applySubpath(dest: string): void }, {
+            pdfLoadingTask: task, pdfDocument: { numPages: 3, getPage: vi.fn() }, pdfViewer: { pdfDocument: { numPages: 3 }, getPageView: () => page },
+        });
+        const child = {
+            containerEl: container,
+            pdfViewer: wrapper,
+            subpathHighlight: null as unknown,
+            highlightText: vi.fn(() => { calls.push('draw-highlight'); scroller.scrollTop = 500; }),
+            // Obsidian's shape: the page jump waits for the loading task, the highlight is stored at once.
+            applySubpath(_subpath: string): void {
+                calls.push('native');
+                void this.pdfViewer.pdfLoadingTask.promise.then(() => { this.pdfViewer.applySubpath('#page=2'); });
+                this.subpathHighlight = { type: 'text', page: 2, range: [[2, 0], [2, 20]] };
+            },
+        };
+        const view = { getViewType: () => 'pdf', file: { extension: 'pdf' }, containerEl: container, viewer: { child } };
+        const leaf = { view };
+        const app = {
+            workspace: {
+                activeLeaf: leaf, openLinkText: vi.fn(), setActiveLeaf: vi.fn(),
+                iterateAllLeaves: (callback: (candidate: typeof leaf) => void) => callback(leaf),
+                getLeavesOfType: () => [leaf], on: () => ({}), offref: vi.fn(),
+                onLayoutReady: (callback: () => void) => callback(),
+            },
+        };
+        const dispose = installPdfSubpathNavigation(app as never);
+        try {
+            child.applySubpath('#page=2&selection=2,0,2,20');
+            expect(calls).not.toContain('native');
+            await vi.advanceTimersByTimeAsync(500);
+            expect(calls).toEqual(['draw', 'native', 'draw-highlight']);
+            expect(child.highlightText).toHaveBeenCalledWith(2, [[2, 0], [2, 20]]);
+            expect(jump).not.toHaveBeenCalled();
+            expect(scroller.scrollTop).not.toBe(500);
+            expect(Object.prototype.hasOwnProperty.call(wrapper, 'applySubpath')).toBe(false);
+        } finally {
+            dispose();
+            proto.getClientRects = rects;
+            vi.useRealTimers();
+        }
     });
 
     it('does not draw a hidden PDF page before its viewport becomes positive', async () => {

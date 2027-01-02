@@ -475,6 +475,30 @@ describe('keyboard-peek', () => {
             expect(p.open).toHaveBeenCalledTimes(1);
         });
 
+        it('hides the open-in-new-tab Mod+Enter binding only while the hold is pending', () => {
+            const bound = { id: 'editor:open-link-in-new-leaf', hotkey: { modifiers: ['Mod'], key: 'Enter' } };
+            const manager = {
+                baked: false,
+                bakedIds: [] as string[],
+                bakedHotkeys: [] as unknown[],
+                bake() {
+                    if (this.baked) return;
+                    this.bakedIds = [bound.id];
+                    this.bakedHotkeys = [bound.hotkey];
+                    this.baked = true;
+                },
+            };
+            (app as unknown as { hotkeyManager: unknown }).hotkeyManager = manager;
+            track(registerKeyboardPeekProvider(app, makeProvider({ open: () => null }).provider));
+            keydown(document, 'Control');
+            // Obsidian dispatches hotkeys before the document listener sees the chord.
+            manager.bake();
+            expect(manager.bakedIds).toEqual([]);
+            keyup(document, 'Control');
+            manager.bake();
+            expect(manager.bakedIds).toEqual([bound.id]);
+        });
+
         it('cancels a pending hold when the workspace layout changes', () => {
             const p = makeProvider();
             track(registerKeyboardPeekProvider(app, p.provider));
@@ -662,6 +686,92 @@ describe('keyboard-peek', () => {
             keydown(document, 'Control');
             vi.advanceTimersByTime(DEFAULT_KEYBOARD_PEEK_DELAY_MS + 1);
             expect(again.open).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe('pointer hover owns Ctrl previews over the caret link', () => {
+        const hoverLink = (targetEl: HTMLElement, event: unknown, source = 'editor') =>
+            fw.app.workspace.trigger('hover-link', { event, source, targetEl, linktext: 'other.pdf', hoverParent: {} });
+        const trustedHover = { isTrusted: true, ctrlKey: true, metaKey: false };
+
+        function linkEl(): HTMLElement {
+            const el = document.createElement('span');
+            document.body.appendChild(el);
+            return el;
+        }
+
+        it('cancels a pending caret peek when the pointer hovers a different link', () => {
+            const p = makeProvider();
+            track(registerKeyboardPeekProvider(app, p.provider));
+            keydown(document, 'Control');
+            hoverLink(linkEl(), trustedHover);
+            holdPastDelay();
+            expect(p.open).not.toHaveBeenCalled();
+        });
+
+        it('closes an open unpinned caret peek when the pointer hovers a link, but keeps a pinned one', () => {
+            const p = makeProvider();
+            track(registerKeyboardPeekProvider(app, p.provider));
+            keydown(document, 'Control');
+            holdPastDelay();
+            expect(p.sessions).toHaveLength(1);
+            hoverLink(linkEl(), trustedHover);
+            expect(p.sessions[0].close).toHaveBeenCalledTimes(1);
+
+            keyup(document, 'Control');
+            keydown(document, 'Control');
+            holdPastDelay();
+            keydown(document, 'Enter', { ctrlKey: true });
+            expect(p.sessions[1].pin).toHaveBeenCalled();
+            hoverLink(linkEl(), trustedHover);
+            expect(p.sessions[1].close).not.toHaveBeenCalled();
+        });
+
+        it('does not start a caret peek when Ctrl is pressed while the pointer rests on a hovered link', () => {
+            const p = makeProvider();
+            track(registerKeyboardPeekProvider(app, p.provider));
+            const el = linkEl();
+            let hovered = true;
+            vi.spyOn(el, 'matches').mockImplementation((selector: string) => selector === ':hover' && hovered);
+            hoverLink(el, { isTrusted: true, ctrlKey: false, metaKey: false });
+            keydown(document, 'Control');
+            holdPastDelay();
+            expect(p.open).not.toHaveBeenCalled();
+
+            keyup(document, 'Control');
+            hovered = false;
+            keydown(document, 'Control');
+            holdPastDelay();
+            expect(p.open).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps the open caret peek when the pointer hovers the caret link itself', () => {
+            const p = makeProvider();
+            track(registerKeyboardPeekProvider(app, p.provider));
+            const el = linkEl();
+            el.textContent = 'sample.pdf';
+            const selection = document.getSelection();
+            selection?.collapse(el.firstChild, 3);
+            try {
+                keydown(document, 'Control');
+                holdPastDelay();
+                expect(p.sessions).toHaveLength(1);
+                hoverLink(el, trustedHover);
+                expect(p.sessions[0].close).not.toHaveBeenCalled();
+            } finally {
+                selection?.removeAllRanges();
+            }
+        });
+
+        it('ignores its own synthetic keyboard-peek hovers', () => {
+            const p = makeProvider();
+            track(registerKeyboardPeekProvider(app, p.provider));
+            keydown(document, 'Control');
+            hoverLink(linkEl(), { isTrusted: false, ctrlKey: true }, 'keyboard-peek');
+            holdPastDelay();
+            expect(p.sessions).toHaveLength(1);
+            hoverLink(linkEl(), { isTrusted: false, ctrlKey: true }, 'keyboard-peek');
+            expect(p.sessions[0].close).not.toHaveBeenCalled();
         });
     });
 

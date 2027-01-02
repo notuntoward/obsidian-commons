@@ -366,6 +366,22 @@ describe('hover-popover preview session', () => {
         expect(popover.hide).not.toHaveBeenCalled();
     });
 
+    it('pins a preview when the pending scroller cannot receive focus', () => {
+        const scroller = popover.root.querySelector('div')!;
+        const focus = vi.spyOn(scroller, 'focus').mockImplementation(() => undefined);
+        scroller.scrollTop = 590;
+        const s = open(popover.handle, { surface: () => scroller });
+        expect(s.pin()).toBe(true);
+        expect(document.activeElement, 'pending scroller needs a focusable fallback').toBe(popover.root);
+        focus.mockRestore();
+        expect(press(popover.root, 'PageUp', {}, 'PageUp').defaultPrevented).toBe(true);
+        expect(scroller.scrollTop).toBe(230);
+        press(popover.root, 'Escape', {}, 'Escape');
+        expect(s.closed).toBe(true);
+        expect(document.activeElement).toBe(origin);
+        expect(popover.root.hasAttribute('tabindex')).toBe(false);
+    });
+
     it('pins a short preview by focusing the popover root when nothing scrolls', () => {
         popover.root.innerHTML = '';
         const s = open();

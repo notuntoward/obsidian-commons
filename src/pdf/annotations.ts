@@ -383,6 +383,7 @@ export interface PdfInkOutlineOptions {
     lineBoxes?: readonly PdfBox[];
     page?: Element;
     radius?: number;
+    fillHoles?: boolean;
 }
 
 function subtractOrigin(box: PdfBox, origin: { left: number; top: number }): PdfBox {
@@ -393,7 +394,7 @@ function subtractOrigin(box: PdfBox, origin: { left: number; top: number }): Pdf
 export function buildPdfInkOutline(sections: readonly HTMLElement[], options: PdfInkOutlineOptions = {}): PdfInkOutlineResult | null {
     if (!sections.length) return null;
     const origin = options.origin ?? { left: 0, top: 0 };
-    const radius = options.radius ?? 4;
+    const { radius, fillHoles } = options;
     const rects = sections.map((section) => section.getBoundingClientRect());
     let boxes: PdfBox[];
     if (sections.length === 1) {
@@ -424,7 +425,7 @@ export function buildPdfInkOutline(sections: readonly HTMLElement[], options: Pd
     if (!boxes.length) return null;
     const bounds = boxes.reduce((union, box) => unionBox(union, box));
     const local = boxes.map((box) => subtractOrigin(box, origin));
-    const path = outlinePathFromBoxes(local, { radius }) || outlinePathFromBoxes(local, { radius, snap: 0 });
+    const path = outlinePathFromBoxes(local, { radius, fillHoles }) || outlinePathFromBoxes(local, { radius, fillHoles, snap: 0 });
     return { path, boxes, bounds };
 }
 

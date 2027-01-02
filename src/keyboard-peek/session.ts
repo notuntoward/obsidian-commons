@@ -1,12 +1,12 @@
 import { Platform, setIcon, type App, type EventRef } from 'obsidian';
 import {
-    isModEnterBinding,
     registerHotkeyPolicy,
     type HotkeyBinding,
     type HotkeyPolicyRegistration,
 } from '../keyboard';
 import {
     bindingUsesPeekChord,
+    isPeekPinBinding,
     panActionFor,
     scrollActionFor,
     zoomActionFor,
@@ -103,8 +103,6 @@ export interface PreviewSession extends KeyboardPeekSession {
     close(): void;
 }
 
-const PIN_COMMAND = 'editor:open-link-in-new-leaf';
-
 function safely(label: string, run: () => void): void {
     try {
         run();
@@ -156,7 +154,7 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
 
     function suppresses(binding: HotkeyBinding): boolean {
         if (closed) return false;
-        if (binding.id === PIN_COMMAND && isModEnterBinding(binding)) return true;
+        if (isPeekPinBinding(binding)) return true;
         return pinned && bindingUsesPeekChord(binding);
     }
 
@@ -311,6 +309,7 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
 
     function handleKey(target: PreviewSurface, event: KeyboardEvent): void {
         if (!pinned || closed) return;
+        const inSurface = target.contains(event.target) || event.target === pinnedRoot;
         const openAs = openChord(event);
         if (openAs !== null) {
             if (!openTarget) {
@@ -321,7 +320,7 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
                     shutdown(true);
                     return;
                 }
-                if (!target.contains(event.target)) return;
+                if (!inSurface) return;
                 event.preventDefault();
                 event.stopPropagation();
                 event.stopImmediatePropagation();
@@ -335,7 +334,7 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
                 shutdown(true);
                 return;
             }
-            if (!target.contains(event.target)) return;
+            if (!inSurface) return;
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
@@ -349,7 +348,7 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
                 shutdown(true);
                 return;
             }
-            if (!target.contains(event.target)) return;
+            if (!inSurface) return;
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
@@ -359,7 +358,7 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         }
         const action = scrollActionFor(event);
         if (!action) {
-            if ((event.ctrlKey || event.metaKey) && event.key.length === 1 && target.contains(event.target)) {
+            if ((event.ctrlKey || event.metaKey) && event.key.length === 1 && inSurface) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
             }
@@ -369,7 +368,7 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
             shutdown(true);
             return;
         }
-        if (!target.contains(event.target)) return;
+        if (!inSurface) return;
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
@@ -438,7 +437,7 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         const wasPinned = pinned;
         const ownerDoc = owner.document;
         const active = ownerDoc?.activeElement ?? null;
-        const focusWasOurs = !ownerDoc || !active || active === ownerDoc.body || (surface?.contains(active) ?? false);
+        const focusWasOurs = !ownerDoc || !active || active === ownerDoc.body || active === pinnedRoot || (surface?.contains(active) ?? false);
         const restoreTarget = restoreFocus && wasPinned && focusWasOurs && !owner.closed && isFocusable(origin) ? origin : null;
 
         closed = true;
@@ -489,9 +488,18 @@ export function createHoverPopoverSession(options: PreviewSessionOptions): Previ
         bind(found);
         try {
             undoFocus = found.claimFocus();
+            if (popoverEl && found.realm === owner && !found.hasFocus() && found.element !== popoverEl) {
+                // A pending render can hide the scroller. Keep it for scrolling, but focus the visible root.
+                const fallback = findScrollSurface(popoverEl, (root) => root);
+                const restoreSurface = undoFocus;
+                const restoreRoot = fallback?.claimFocus();
+                undoFocus = () => { restoreRoot?.(); restoreSurface(); };
+            }
         } catch (error) {
             console.error('commons/keyboard-peek: claiming focus failed', error);
             for (const release of releases.splice(0)) safely('listener release failed', release);
+            if (undoFocus) safely('focus undo failed', undoFocus);
+            undoFocus = null;
             surface = null;
             return false;
         }

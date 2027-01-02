@@ -20,6 +20,8 @@ export interface InkOutlineOptions {
     chunk?: number;
     radius?: number;
     snap?: number;
+    /** Omit interior boundaries when drawing a solid selection. */
+    fillHoles?: boolean;
 }
 
 function normalizedRect(rect: readonly number[]): [number, number, number, number] {
@@ -292,7 +294,7 @@ function snapValues(values: readonly number[], tolerance: number): Map<number, n
     return result;
 }
 
-function orderedRings(boxes: readonly PdfBox[], snap = 5): { x: number; y: number }[][] {
+function orderedRings(boxes: readonly PdfBox[], snap: number, fillHoles: boolean): { x: number; y: number }[][] {
     const snapX = snapValues(boxes.flatMap((box) => [box.left, box.right]), snap);
     const snapY = snapValues(boxes.flatMap((box) => [box.top, box.bottom]), snap);
     const normalized = boxes
@@ -301,14 +303,50 @@ function orderedRings(boxes: readonly PdfBox[], snap = 5): { x: number; y: numbe
             top: snapY.get(box.top)!, bottom: snapY.get(box.bottom)!,
         }))
         .filter((box) => box.right > box.left && box.bottom > box.top);
+    if (!normalized.length) return [];
     const xs = [...new Set(normalized.flatMap((box) => [box.left, box.right]))].sort((a, b) => a - b);
     const ys = [...new Set(normalized.flatMap((box) => [box.top, box.bottom]))].sort((a, b) => a - b);
     const width = xs.length - 1;
     const height = ys.length - 1;
+    const cells = new Uint8Array(width * height);
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            cells[y * width + x] = Number(normalized.some((box) =>
+                box.left <= xs[x] && box.right >= xs[x + 1] && box.top <= ys[y] && box.bottom >= ys[y + 1]));
+        }
+    }
+    const exterior = 2;
+    if (fillHoles) {
+        // Only empty cells reachable from the perimeter stay clear.
+        const pending: number[] = [];
+        const visit = (x: number, y: number): void => {
+            if (x < 0 || y < 0 || x >= width || y >= height) return;
+            const index = y * width + x;
+            if (cells[index] !== 0) return;
+            cells[index] = exterior;
+            pending.push(index);
+        };
+        for (let x = 0; x < width; x++) {
+            visit(x, 0);
+            visit(x, height - 1);
+        }
+        for (let y = 0; y < height; y++) {
+            visit(0, y);
+            visit(width - 1, y);
+        }
+        while (pending.length) {
+            const index = pending.pop()!;
+            const x = index % width;
+            const y = Math.floor(index / width);
+            visit(x - 1, y);
+            visit(x + 1, y);
+            visit(x, y - 1);
+            visit(x, y + 1);
+        }
+    }
     const filled = (x: number, y: number): boolean =>
         x >= 0 && y >= 0 && x < width && y < height &&
-        normalized.some((box) => box.left <= xs[x] && box.right >= xs[x + 1] &&
-            box.top <= ys[y] && box.bottom >= ys[y + 1]);
+        (fillHoles ? cells[y * width + x] !== exterior : cells[y * width + x] === 1);
     const edges = new Map<string, { x: number; y: number }[]>();
     const addEdge = (from: { x: number; y: number }, to: { x: number; y: number }): void => {
         const key = `${from.x},${from.y}`;
@@ -353,18 +391,19 @@ function orderedRings(boxes: readonly PdfBox[], snap = 5): { x: number; y: numbe
 }
 
 /**
- * Rectilinear boundary of a union of boxes, with holes preserved (opposite
- * winding) so the flash fill leaves enclosed loops unfilled. The path is in the
- * same coordinate space as the boxes.
+ * Rounded rectilinear boundary of a union of boxes, in their coordinate space.
+ * Interior contours use opposite winding unless a solid selection is requested.
  */
-export function outlinePathFromBoxes(boxes: readonly PdfBox[], options: Pick<InkOutlineOptions, 'radius' | 'snap'> = {}): string {
+export function outlinePathFromBoxes(
+    boxes: readonly PdfBox[],
+    options: Pick<InkOutlineOptions, 'radius' | 'snap' | 'fillHoles'> = {},
+): string {
     if (!boxes.length) return '';
-    const { radius = 4, snap = 5 } = options;
-    return orderedRings(boxes, snap).map((ring) => roundedOutlinePath(ring, radius)).join(' ');
+    const { radius = 4, snap = 5, fillHoles = false } = options;
+    return orderedRings(boxes, snap, fillHoles).map((ring) => roundedOutlinePath(ring, radius)).join(' ');
 }
 
 /** Full drawing outline path from PDF-space ink annotations. */
 export function inkGroupOutlinePath(annotations: readonly PdfInkAnnotation[], options: InkOutlineOptions = {}): string {
-    const { radius = 4, snap = 5 } = options;
-    return outlinePathFromBoxes(coverInkBoxes(annotations, options), { radius, snap });
+    return outlinePathFromBoxes(coverInkBoxes(annotations, options), options);
 }

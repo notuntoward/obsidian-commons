@@ -511,6 +511,12 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
         }
 
         // All geometry is read above; only write the DOM from here on.
+        // Repainting replaces the overlays, so hand keyboard focus to the focused one's replacement.
+        const active = container.ownerDocument.activeElement as HTMLElement | null;
+        const focused = active?.classList.contains('commons-pdf-backlink-highlight') && container.contains(active) ? active : null;
+        const sameMark = (): HTMLElement[] => Array.from(container.querySelectorAll<HTMLElement>('.commons-pdf-backlink-highlight'))
+            .filter((element) => element.dataset.source === focused?.dataset.source && element.dataset.subpath === focused?.dataset.subpath);
+        const focusedIndex = focused ? sameMark().indexOf(focused) : -1;
         removeStaleLayers();
         const focusableOccurrences = new Set<PdfBacklinkOccurrence>();
         for (const [page, paint] of paints) {
@@ -558,6 +564,7 @@ export function installPdfBacklinkHighlights(app: App, options: PdfBacklinkHighl
             }
             page.append(layer);
         }
+        if (focused && !focused.isConnected) sameMark()[focusedIndex]?.focus({ preventScroll: true });
     };
 
     const refreshAll = (): void => {

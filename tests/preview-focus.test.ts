@@ -3,6 +3,9 @@ import {
     computePreviewScale,
     createPreviewFocus,
     createPreviewPathHeader,
+    flashPreviewFocus,
+    LINK_FLASH_CLASS,
+    LINK_FLASH_DURATION,
     previewLineOf,
     previewOutlinePath,
     type PreviewLine,
@@ -135,6 +138,50 @@ describe('createPreviewFocus', () => {
         const applied = Number.parseFloat((layer?.style.getPropertyValue('zoom') || layer?.style.zoom || '').replace('%', ''));
         expect(applied).toBeCloseTo(100 / 1.5);
         zoomed.remove();
+    });
+});
+
+describe('flashPreviewFocus', () => {
+    function paintedFocus() {
+        const host = document.createElement('div');
+        document.body.appendChild(host);
+        host.getBoundingClientRect = () => rect(0, 0, 800, 600);
+        const focus = createPreviewFocus(host);
+        focus.paint(lines, { targetRect: rect(0, 0, 800, 600) });
+        const calls: { keyframes: Keyframe[]; options: KeyframeAnimationOptions; animation: { onfinish: (() => void) | null; oncancel: (() => void) | null; cancel: () => void } }[] = [];
+        (focus.element as unknown as { animate: unknown }).animate = (keyframes: Keyframe[], options: KeyframeAnimationOptions) => {
+            const animation = { onfinish: null as (() => void) | null, oncancel: null as (() => void) | null, cancel: () => animation.oncancel?.() };
+            calls.push({ keyframes, options, animation });
+            return animation;
+        };
+        return { host, focus, calls };
+    }
+
+    it('fills the outline yellow, holds, fades over the shared duration and removes itself', () => {
+        const { host, focus, calls } = paintedFocus();
+        let finished = 0;
+        const flashed = focus.element!;
+        expect(flashPreviewFocus(focus, { classes: ['consumer-flash'], onFinish: () => finished++ })).not.toBeNull();
+        expect(flashed.classList.contains(LINK_FLASH_CLASS)).toBe(true);
+        expect(flashed.classList.contains('consumer-flash')).toBe(true);
+        expect(document.querySelector('style[data-commons-link-flash]')?.textContent).toContain('rgba(255, 208, 0, 0.35)');
+        expect(calls[0].options).toMatchObject({ duration: LINK_FLASH_DURATION, fill: 'forwards' });
+        expect(calls[0].keyframes.map((frame) => [frame.opacity, frame.offset])).toEqual([[1, 0], [1, 0.7], [0, 1]]);
+        calls[0].animation.onfinish?.();
+        expect(flashed.isConnected).toBe(false);
+        expect(finished).toBe(1);
+        host.remove();
+    });
+
+    it('cleanup removes the flash without reporting a finish', () => {
+        const { host, focus, calls } = paintedFocus();
+        let finished = 0;
+        const flashed = focus.element!;
+        flashPreviewFocus(focus, { onFinish: () => finished++ })!();
+        expect(flashed.isConnected).toBe(false);
+        calls[0].animation.onfinish?.();
+        expect(finished).toBe(0);
+        host.remove();
     });
 });
 

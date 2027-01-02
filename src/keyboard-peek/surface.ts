@@ -1,4 +1,4 @@
-import { panPreviewHorizontally } from '../geometry';
+import { panPreviewHorizontally, USER_SCROLL_EVENT } from '../geometry';
 import type { PanAction, ScrollAction } from './keys';
 
 /** Pixels per line for line-up and line-down. */
@@ -61,6 +61,17 @@ function applyScroll(scroller: Scroller, action: ScrollAction): void {
         bottom: max,
     };
     el.scrollTop = Math.min(max, Math.max(0, target[action]));
+    announceUserScroll(el);
+}
+
+function announceUserScroll(el: Element): void {
+    const win = el.ownerDocument.defaultView;
+    if (win) el.dispatchEvent(new win.Event(USER_SCROLL_EVENT));
+}
+
+function panSurface(el: Element, direction: PanAction): void {
+    panPreviewHorizontally(el, direction);
+    announceUserScroll(el);
 }
 
 function isIframe(element: Element): element is HTMLIFrameElement {
@@ -93,7 +104,7 @@ function elementSurface(element: HTMLElement): PreviewSurface {
         },
         pan(direction) {
             const scroller = scrollerFor(surface);
-            if (scroller) panPreviewHorizontally(scroller.el, direction);
+            if (scroller) panSurface(scroller.el, direction);
         },
     };
     return surface;
@@ -121,7 +132,7 @@ function iframeSurface(frame: HTMLIFrameElement): PreviewSurface | null {
         },
         pan(direction) {
             const scroller = scrollerFor(surface);
-            if (scroller) panPreviewHorizontally(scroller.el, direction);
+            if (scroller) panSurface(scroller.el, direction);
         },
     };
     return surface;

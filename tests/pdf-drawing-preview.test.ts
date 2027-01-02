@@ -43,7 +43,12 @@ describe('PDF drawing preview', () => {
         }
     });
 
-    it('spotlights every stroke of a drawing link and paints its drawing outline', async () => {
+    it.each([
+        { textLeft: 100, fontPx: 8, expectedScale: 1.375 },
+        { textLeft: 250, fontPx: 12, expectedScale: 11 / 12 },
+        { textLeft: null, fontPx: null, expectedScale: 9.245283018867923 },
+        { textLeft: 100, fontPx: 8, expectedScale: null },
+    ])('fits complete drawings and does not outline a partial drawing (expected scale: $expectedScale)', async ({ textLeft, fontPx, expectedScale }) => {
         vi.useFakeTimers();
         const root = document.createElement('div');
         root.className = 'pdf-embed';
@@ -64,7 +69,22 @@ describe('PDF drawing preview', () => {
         other.className = 'highlightAnnotation';
         other.dataset.annotationId = '9R';
         setRect(other, 300, 100, 50, 15);
-        page.append(first, second, other);
+        page.append(first, other);
+        if (expectedScale !== null) page.appendChild(second);
+        if (textLeft !== null) {
+            const layer = page.appendChild(document.createElement('div'));
+            layer.className = 'textLayer';
+            const text = layer.appendChild(document.createElement('span'));
+            text.textContent = 'PDF text';
+            text.style.fontSize = `${fontPx}px`;
+            setRect(text, textLeft, 100, 55, 14);
+            if (textLeft === 100) {
+                const heading = layer.appendChild(document.createElement('span'));
+                heading.textContent = 'Heading elsewhere';
+                heading.style.fontSize = '24px';
+                setRect(heading, 100, 20, 200, 28);
+            }
+        }
         const viewer = {
             currentScale: 1, currentPageNumber: 1, pdfDocument: { numPages: 1 },
             getPageView: () => ({ div: page }),
@@ -74,16 +94,23 @@ describe('PDF drawing preview', () => {
             containerEl: root,
             viewer: { child: { pdfViewer: { pdfViewer: viewer }, pdfDocument: viewer.pdfDocument } },
         });
-        const controller = createPdfPreviewController(root, '#page=1&annotation=1R&strokes=1R,2R');
+        const onMissingAnnotation = vi.fn();
+        const controller = createPdfPreviewController(root, '#page=1&annotation=1R&strokes=1R,2R', { autoReadable: true, onMissingAnnotation });
         try {
             const started = controller!.start();
-            await vi.advanceTimersByTimeAsync(100);
+            await vi.advanceTimersByTimeAsync(2400);
             await started;
+            if (expectedScale === null) {
+                expect(root.querySelector('.commons-target-outline'), 'do not paint a partial drawing').toBeNull();
+                expect(onMissingAnnotation).toHaveBeenCalledOnce();
+                return;
+            }
             expect(controller!.target?.sections).toEqual([first, second]);
             expect(first.style.opacity).not.toBe('0.28');
             expect(second.style.opacity).not.toBe('0.28');
             expect(other.style.opacity).toBe('0.28');
             expect(root.querySelector('.commons-target-outline')?.getAttribute('d')).toBe(controller!.target?.outlinePath);
+            expect(viewer.currentScale, 'initial drawing preview zoom').toBeCloseTo(expectedScale);
         } finally {
             controller?.destroy();
             root.remove();

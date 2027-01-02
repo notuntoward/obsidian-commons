@@ -44,10 +44,12 @@ function fontSizeOf(style: CSSStyleDeclaration): number {
 
 function ratio(element: Element, sizePx: number): number | null {
     const win = element.ownerDocument.defaultView;
-    if (!win) return null;
+    if (!win || !(sizePx > 0)) return null;
     const style = win.getComputedStyle(element);
-    const x = xHeightPx(element.ownerDocument, specFrom(style, sizePx));
-    return x === null || !(sizePx > 0) ? null : x / sizePx;
+    // Canvas ink bounds are quantized at small sizes, especially on initially tiny PDF text.
+    const sampleSizePx = 256;
+    const x = xHeightPx(element.ownerDocument, specFrom(style, sampleSizePx));
+    return x === null ? null : x / sampleSizePx;
 }
 
 function median(values: readonly number[]): number | null {

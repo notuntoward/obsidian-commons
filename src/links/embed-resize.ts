@@ -100,7 +100,8 @@ class AreaWidthModal extends Modal {
     }
 }
 
-function installHandle(app: App, embed: HTMLElement, root: HTMLElement, save: SaveWidth): () => void {
+/** `bind` notes the edited link while the embed is attached; a rerender can replace it before the save. */
+function installHandle(app: App, embed: HTMLElement, root: HTMLElement, bind: () => SaveWidth): () => void {
     const doc = embed.ownerDocument;
     const win = doc.defaultView;
     if (!win) throw new Error('Area resize controls need an owner window.');
@@ -155,7 +156,7 @@ function installHandle(app: App, embed: HTMLElement, root: HTMLElement, save: Sa
         drag = null;
         embed.classList.remove('is-resizing');
     };
-    const persist = async (width: number | null): Promise<void> => {
+    const persist = (save: SaveWidth): SaveWidth => async width => {
         const stopFocus = doc.activeElement === handle ? preserveResizeFocus(root, embed, handle) : null;
         try {
             await save(width);
@@ -184,18 +185,18 @@ function installHandle(app: App, embed: HTMLElement, root: HTMLElement, save: Sa
         handle.releasePointerCapture(event.pointerId);
         drag = null;
         embed.classList.remove('is-resizing');
-        if (dirty) report(persist(Number(embed.getAttribute('width'))));
+        if (dirty) report(persist(bind())(Number(embed.getAttribute('width'))));
     };
     const keyDown = (event: KeyboardEvent): void => {
         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancel(); return; }
         if (event.key === 'Enter') {
             event.preventDefault(); event.stopPropagation();
-            new AreaWidthModal(app, actualWidth(), persist).open();
+            new AreaWidthModal(app, actualWidth(), persist(bind())).open();
         } else if (['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'Home'].includes(event.key)) {
             event.preventDefault(); event.stopPropagation();
             const direction = event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -1 : 1;
             preview(event.key === 'Home' ? null : Number(embed.getAttribute('width') || actualWidth()) + direction * (event.shiftKey ? 50 : 10));
-            report(persist(event.key === 'Home' ? null : Number(embed.getAttribute('width'))));
+            report(persist(bind())(event.key === 'Home' ? null : Number(embed.getAttribute('width'))));
         }
     };
     const keyUp = (event: KeyboardEvent): void => {
@@ -205,10 +206,11 @@ function installHandle(app: App, embed: HTMLElement, root: HTMLElement, save: Sa
     };
     const contextMenu = (event: MouseEvent): void => {
         event.preventDefault(); event.stopPropagation();
+        const save = persist(bind());
         const menu = new Menu();
-        menu.addItem(item => item.setTitle('Set area width...').setIcon('scaling').onClick(() => new AreaWidthModal(app, actualWidth(), persist).open()));
+        menu.addItem(item => item.setTitle('Set area width...').setIcon('scaling').onClick(() => new AreaWidthModal(app, actualWidth(), save).open()));
         for (const [label, width] of [['Small (200 px)', 200], ['Medium (400 px)', 400], ['Large (600 px)', 600], ['Fit available width', null]] as const) {
-            menu.addItem(item => item.setTitle(label).onClick(() => report(persist(width))));
+            menu.addItem(item => item.setTitle(label).onClick(() => report(save(width))));
         }
         menu.showAtMouseEvent(event);
     };
@@ -238,7 +240,7 @@ function installHandle(app: App, embed: HTMLElement, root: HTMLElement, save: Sa
     };
 }
 
-function watchCrops(app: App, root: HTMLElement, selector: string, save: (embed: HTMLElement, width: number | null) => Promise<void>): () => void {
+function watchCrops(app: App, root: HTMLElement, selector: string, binder: (embed: HTMLElement) => () => SaveWidth): () => void {
     const controls = new Map<HTMLElement, () => void>();
     const ready = (element: HTMLElement): boolean => !element.matches('.pdf-cropped-embed')
         || !!element.querySelector<HTMLImageElement>('img')?.naturalWidth;
@@ -246,11 +248,13 @@ function watchCrops(app: App, root: HTMLElement, selector: string, save: (embed:
         for (const [element, cleanup] of controls) {
             if (!root.contains(element) || !element.matches(selector) || !element.querySelector(HANDLE)) { cleanup(); controls.delete(element); }
         }
-        for (const element of Array.from(root.querySelectorAll<HTMLElement>(selector))) {
-            if (!ready(element)) continue;
-            if (!controls.has(element)) controls.set(element, installHandle(app, element, root, width => save(element, width)));
+        const found = Array.from(root.querySelectorAll<HTMLElement>(selector));
+        if (root.matches(selector)) found.push(root);
+        for (const element of found) {
+            // Obsidian can run a post processor again on a live section, so another watcher may own the embed.
+            if (!ready(element) || controls.has(element) || element.querySelector(`:scope > ${HANDLE}`)) continue;
+            controls.set(element, installHandle(app, element, root, binder(element)));
         }
-        if (root.matches(selector) && ready(root) && !controls.has(root)) controls.set(root, installHandle(app, root, root, width => save(root, width)));
     };
     const win = root.ownerDocument.defaultView;
     if (!win) throw new Error('Area resizing needs an owner window.');
@@ -259,6 +263,15 @@ function watchCrops(app: App, root: HTMLElement, selector: string, save: (embed:
     root.addEventListener('load', scan, true);
     scan();
     return () => { observer.disconnect(); root.removeEventListener('load', scan, true); for (const cleanup of controls.values()) cleanup(); controls.clear(); };
+}
+
+/** Resolve the target now, and again at save time unless the embed has been replaced. */
+function bindTarget<T>(embed: HTMLElement, resolve: () => T, write: (target: T, width: number | null) => Promise<void>): () => SaveWidth {
+    return () => {
+        let bound: T | undefined;
+        try { bound = resolve(); } catch { /* The save resolves again and reports why. */ }
+        return async width => write(!embed.isConnected && bound !== undefined ? bound : resolve(), width);
+    };
 }
 
 function editorTarget(view: EditorView, embed: HTMLElement): { from: number; to: number; source: string } {
@@ -274,16 +287,16 @@ export function registerAreaEmbedResizing(plugin: Plugin, additionalCrops = ''):
     plugin.registerEditorExtension(ViewPlugin.fromClass(class {
         private cleanup: () => void;
         constructor(view: EditorView) {
-            this.cleanup = watchCrops(plugin.app, view.dom, selector, async (embed, width) => {
-                const target = editorTarget(view, embed);
+            this.cleanup = watchCrops(plugin.app, view.dom, selector, embed => bindTarget(embed, () => editorTarget(view, embed), async (target, width) => {
+                if (view.state.sliceDoc(target.from, target.to) !== target.source) throw new Error('The area embed source changed. Reopen the note and try again.');
                 view.dispatch({ changes: { from: target.from, to: target.to, insert: setEmbedWidth(target.source, width) }, userEvent: 'input' });
-            });
+            }));
         }
         destroy(): void { this.cleanup(); }
     }));
     plugin.registerMarkdownPostProcessor((root, context) => {
         const child = new MarkdownRenderChild(root);
-        child.register(watchCrops(plugin.app, root, selector, async (embed, width) => {
+        const resolve = (embed: HTMLElement) => () => {
             const section = context.getSectionInfo(embed);
             const file = plugin.app.vault.getFileByPath(context.sourcePath);
             if (!section || !file) throw new Error('The Markdown source section is unavailable.');
@@ -292,22 +305,25 @@ export function registerAreaEmbedResizing(plugin: Plugin, additionalCrops = ''):
             if (root.matches('.internal-embed') && root.getAttribute('src') === src) same.unshift(root);
             const occurrence = same.indexOf(embed);
             if (occurrence < 0) throw new Error('The area embed is no longer in this section.');
+            return { file, src, occurrence, count: same.length, lineStart: section.lineStart, lineEnd: section.lineEnd };
+        };
+        child.register(watchCrops(plugin.app, root, selector, embed => bindTarget(embed, resolve(embed), async ({ file, src, occurrence, count, lineStart, lineEnd }, width) => {
             await plugin.app.vault.process(file, source => {
                 const lines = source.split('\n');
                 const candidates: { line: number; span: LinkSpan }[] = [];
-                for (let line = section.lineStart; line <= section.lineEnd; line++) {
+                for (let line = lineStart; line <= lineEnd; line++) {
                     for (const span of findLinks(lines[line] ?? '')) {
                         if (isArea(span) && parseLinkDestination(span.link).linktext === src) candidates.push({ line, span });
                     }
                 }
-                if (candidates.length !== same.length) throw new Error('The Markdown section changed. Reopen the note before resizing.');
+                if (candidates.length !== count) throw new Error('The Markdown section changed. Reopen the note before resizing.');
                 const target = candidates[occurrence];
                 if (!target) throw new Error('The area link is no longer available.');
                 const line = lines[target.line];
                 lines[target.line] = line.slice(0, target.span.start) + setEmbedWidth(line.slice(target.span.start, target.span.end), width) + line.slice(target.span.end);
                 return lines.join('\n');
             });
-        }));
+        })));
         context.addChild(child);
     });
     plugin.addCommand({

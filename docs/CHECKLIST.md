@@ -6,13 +6,26 @@ decisions, incomplete work and verification gates.
 
 ## Completed foundations
 
+- [ ] Verify in Main that an HTML or PDF text highlight previews at the source note's UI glyph height when the highlight fits. The disposable test checks each format against the UI, not just against the other format, with both PDF preview owners. Reload both rebuilt plugins; see [`HANDOFF.md`](HANDOFF.md).
+
+- [ ] Verify stationary Ctrl in Main: with the caret immediately after `]]`, blank space opens nothing and a pointer already over another HTML or PDF link previews only that link. Reload both rebuilt plugins. The disposable parity test passes with each PDF preview owner; see [`HANDOFF.md`](HANDOFF.md).
+
+- [ ] Confirm PDF drawing previews open at readable text scale and that incomplete saved stroke groups do not show a partial outline. The shared controller preserves the fit for pages without a text layer; see [`HANDOFF.md`](HANDOFF.md).
+
+- [ ] Confirm selected ink has a solid tint in HTML and PDF after reloading HTML++. Disposable pixel tests now cover enclosed fill and a clear exterior notch; see [`HANDOFF.md`](HANDOFF.md).
+
+- [ ] Review HTML/PDF mouse-drag multi-ink selection and deletion parity. The shared pointer and geometry regressions plus all 12 disposable Obsidian cases pass for mixed pen/marker strokes, pen lasso, Delete and Backspace; run the held full commons/consumer gates after user verification. See [`HANDOFF.md`](HANDOFF.md).
+
 - [ ] Confirm the shared HTML/PDF preset toolbar, pen-button lasso and highlight paint in the user's actual views and on physical hardware, then run the held commons and required-consumer gates. Paired disposable tests cover visible controls, painted and persisted ink widths, and synthetic descender paint; see [`HANDOFF.md`](HANDOFF.md).
 
 - [ ] Accept the shared HTML/PDF touch workflow on physical hardware, including unified live/reopened ink actions, attached drawing notes, exact drawing links and the responsive preset toolbar, then request the final commons/required-consumer gate. Marker/finger state, PDF tap routing and Ink Contents preservation have failing-first regressions; HTML++ shares gesture/tool/action implementations and paired disposable coverage. Physical palm rejection, OS text-selection handles and pop-out interaction remain manual. See [`HANDOFF.md`](HANDOFF.md).
 
 - [x] Re-verify HTML++ PDF physical-screen pan/pinch and erase-time flashes: the user accepted the follow-up fixes. Deep-page anchoring, bounded bitmap/raster work, autosave, painted erase feedback, restart durability and standard highlights pass 13 isolated app tests. Commons passes 1140 tests, HTML++ passes 473 unit tests and all 212 browser tests, and all 12 required consumers pass their configured builds. See [`HANDOFF.md`](HANDOFF.md).
 
+- [ ] Verify that HTML and PDF annotations reached from Markdown flash identically (yellow fill fading over 2 s, shared `flashPreviewFocus`). The 8-case arrival parity spec passes; reload HTML++ and Steady Links and confirm in Main. See [`HANDOFF.md`](HANDOFF.md).
 - [ ] Verify links, marks, preview borders/flashes and text editing for PDF ink drawings, text boxes and other annotation types in Main: commons explicit `strokes=` links, geometric pen grouping (page 10 equation 28 / note 23 / sketch 13), stroke-only hit testing, one top-right linked mark per drawing, and HTML++ drawing/text-box toolbars with stroke picking, inline FreeText editing and group deletion are implemented. Targeted tests, typechecks, changed-source lint and consumer bundles pass; reload HTML++/Steady Links and confirm the real page-10 link creation, preview/flash appearance, and FreeText edit in Main. Full commons/consumer gates and Main verification remain. See [`HANDOFF.md`](HANDOFF.md).
+
+- [ ] Verify in Main that Ctrl+mouse hover previews the hovered link, not the caret's link, in every Ctrl/hover order; that Ctrl over the caret's own link keeps one preview; and that a deleted ink annotation dismisses the preview. Reload HTML++ and Steady Links. Open: 6 pre-existing `pdf-stock-preview-matrix.spec.ts` failures. See [`HANDOFF.md`](HANDOFF.md).
 
 - [ ] Verify the unified preview interface in Main: Ctrl+hover now opens the same session chrome and keyboard behavior as cursor-hold for HTML↔Markdown and PDF↔Markdown (shared header/hint, Mod+Enter pin, Escape/Ctrl+G dismiss, keyboard scroll/open, zoom keys including Markdown reference previews), with focusable HTML/PDF linked highlights driving reverse peeks. Steady Links was rebuilt from the same commons so the active Main reading preview suppresses Obsidian's live-preview Mod+Enter hotkey and pins; reload Steady Links to verify. Full commons/consumer gates and Main verification remain. See [`HANDOFF.md`](HANDOFF.md).
 

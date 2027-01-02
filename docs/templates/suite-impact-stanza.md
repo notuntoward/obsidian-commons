@@ -12,6 +12,16 @@ pre-fix failure and assert the required persisted/visual/integration result,
 not just a marker, status message or the existence of output. Preparation
 errors and skipped visual checks are not successful capture or acceptance.
 
+Before editing a regression, trace the user's trigger to the existing owner.
+Check the platform API, shared helpers, relevant consumers, tests and recent
+history; record the implementation being reused or why it cannot be reused.
+For each reported behavior, record the test, known-bad revision, exact
+expected pre-fix failure, and post-fix result. A failure elsewhere, a timeout
+during setup, or a passing test that drives a different action does not count.
+Do not weaken expectations or update snapshots to get green. If a fixture
+conflicts with an intentional contract, cite the evidence and keep coverage
+for both behaviors. Report skipped, flaky, failed and unrun cases separately.
+
 Iterate with targeted checks and fast bundling; run required final gates once
 for the last affected inputs. When tests cannot prove the real outcome, request
 one bounded user re-check and inspect its new result read-only before declaring

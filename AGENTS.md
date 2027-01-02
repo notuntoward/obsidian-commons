@@ -35,11 +35,27 @@ file adds only what is specific to working inside this repository.
 
 ## Evidence-first testing
 
+For PDF changes and bug fixes with an HTML equivalent, run an automated parity
+test through the same user action in both views. Compare the rendered or
+persisted outcome and prove the regression fails before fixing it. For shared
+PDF previews, test HTML++ both alone and with Steady Links enabled, after
+verifying the runtime bundle of each owner. If there is no HTML equivalent,
+document why and test the PDF-specific outcome directly.
+
 Follow [the shared testing procedure](docs/testing.md) for debugging and real/test
 disagreements, including when personal global rules are unavailable. A green
 fixture does not prove the user outcome; use bounded evidence to create the
 right regression and verify the actual result. Docs-only changes do not run
 application builds, tests or consumer sweeps.
+
+Before editing for a regression, trace the actual user action to its existing
+owner, check the relevant consumer/shared tests and `git log -p` for the
+affected paths, and record what will be reused and why. For each reported
+behavior, identify the test and exact visible or persisted assertion; verify
+the specific pre-fix failure and post-fix pass. A failing pre-existing test is
+not stale merely because it predates the change: show the conflicting contract
+and preserve coverage for both behaviors before correcting its setup or
+assertion. Unrun or failing checks are not fixed; report them separately.
 
 ## Your job here
 

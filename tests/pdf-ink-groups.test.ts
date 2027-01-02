@@ -100,6 +100,22 @@ describe('PDF ink geometry', () => {
         expect(inkGroupOutlinePath([ink('1R', [0, 0, 10, 10])], { snap: 0 })).toContain('Z');
     });
 
+    it('fills enclosed gaps without outlining their islands or bridging separate selections', () => {
+        const outline = outlinePathFromBoxes([
+            { left: 0, top: 0, right: 40, bottom: 8 },
+            { left: 0, top: 32, right: 40, bottom: 40 },
+            { left: 0, top: 8, right: 8, bottom: 32 },
+            { left: 32, top: 8, right: 40, bottom: 32 },
+            { left: 16, top: 16, right: 24, bottom: 24 },
+            { left: 60, top: 0, right: 80, bottom: 20 },
+        ], { radius: 4, snap: 0, fillHoles: true });
+        const exterior = outlinePathFromBoxes([
+            { left: 0, top: 0, right: 40, bottom: 40 },
+            { left: 60, top: 0, right: 80, bottom: 20 },
+        ], { radius: 4, snap: 0 });
+        expect(outline, 'solid exterior contours only').toBe(exterior);
+    });
+
     it('moves horizontal box edges into printed line gaps without moving unrelated edges', () => {
         const padded = [{ left: 20, top: 9, right: 120, bottom: 31 }];
         const core = [{ left: 22, top: 11, right: 118, bottom: 29 }];

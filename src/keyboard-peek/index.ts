@@ -15,7 +15,9 @@
  * preview rendering; hover-popover DOM lives in a later stage.
  */
 import { Platform } from 'obsidian';
-import type { App, EventRef, Plugin } from 'obsidian';
+import type { App, EventRef, Events, Plugin } from 'obsidian';
+import { registerHotkeyPolicy } from '../keyboard';
+import { isPeekPinBinding } from './keys';
 import { setTimeoutIn, forEachWindow, type CancelTimer } from '../windows/windows';
 import type {
     KeyboardPeekContext,
@@ -51,7 +53,7 @@ interface PendingCandidate {
     window: Window;
     cancel: CancelTimer;
     /** Workspace layout subscription: a leaf opened during the hold cancels the peek. */
-    releaseLayout: () => void;
+    release: () => void;
 }
 
 interface ActiveSession {
@@ -74,6 +76,8 @@ interface SharedRegistry {
     /** Non-workspace windows (for example a snapshot iframe) that also drive peeks. */
     extraWindows: Set<Window>;
     extraAttachments: Map<Window, () => void>;
+    /** Link element of the latest real pointer hover; Ctrl over it previews that link, not the caret's. */
+    hovered?: HTMLElement | null;
 }
 
 function isSharedRegistry(value: unknown): value is SharedRegistry {
@@ -158,9 +162,9 @@ function stopPending(registry: SharedRegistry, pending: PendingCandidate): void 
     if (registry.pending === pending) registry.pending = null;
     pending.cancel();
     try {
-        pending.releaseLayout();
+        pending.release();
     } catch (error) {
-        console.error('commons/keyboard-peek: releasing layout subscription failed', error);
+        console.error('commons/keyboard-peek: releasing pending hold failed', error);
     }
 }
 
@@ -191,9 +195,9 @@ function triggerPeek(registry: SharedRegistry, app: App, win: Window, pending: P
     if (registry.pending !== pending) return;
     registry.pending = null;
     try {
-        pending.releaseLayout();
+        pending.release();
     } catch (error) {
-        console.error('commons/keyboard-peek: releasing layout subscription failed', error);
+        console.error('commons/keyboard-peek: releasing pending hold failed', error);
     }
     const context: KeyboardPeekContext = { app, window: win };
     const candidate = findCandidate(registry, context);
@@ -224,6 +228,55 @@ function reapActive(registry: SharedRegistry): void {
     if (registry.active?.session.closed) registry.active = null;
 }
 
+/** The host may not have emitted hover-link yet for a stationary editor pointer. */
+const HOVERED_EDITOR_LINK = '.cm-content :is(.cm-hmd-internal-link, a.internal-link):hover';
+
+function pointerOwnsPreview(registry: SharedRegistry, win: Window): boolean {
+    if (win.document.querySelector(HOVERED_EDITOR_LINK)) return true;
+    const el = registry.hovered;
+    if (!el) return false;
+    if (!el.isConnected) {
+        registry.hovered = null;
+        return false;
+    }
+    if (el.ownerDocument.defaultView !== win) return false;
+    try {
+        return el.matches(':hover');
+    } catch {
+        return false;
+    }
+}
+
+interface HoverLinkData {
+    event?: { isTrusted?: boolean } | null;
+    source?: string;
+    targetEl?: HTMLElement | null;
+}
+
+/**
+ * A real pointer hover (Ctrl+mouse) previews the hovered link, so it
+ * supersedes a caret peek that is waiting or open; a pinned peek stays.
+ */
+function onHoverLink(registry: SharedRegistry, data: unknown): void {
+    if (!data || typeof data !== 'object') return;
+    const { event, source, targetEl } = data as HoverLinkData;
+    if (source === 'keyboard-peek' || event?.isTrusted !== true) return;
+    registry.hovered = targetEl ?? null;
+    cancelPending(registry);
+    reapActive(registry);
+    if (registry.active && !registry.active.pinned && !caretInside(targetEl)) closeActive(registry);
+}
+
+/** The pointer is on the link the caret is in, so the open caret peek already previews it. */
+function caretInside(el: HTMLElement | null | undefined): boolean {
+    try {
+        const anchor = el?.ownerDocument.getSelection()?.anchorNode;
+        return !!anchor && !!el?.contains(anchor);
+    } catch {
+        return false;
+    }
+}
+
 function onKeyDown(registry: SharedRegistry, app: App, win: Window, timerWin: Window, event: KeyboardEvent): void {
     reapActive(registry);
     if (isModKey(event.key)) {
@@ -232,6 +285,7 @@ function onKeyDown(registry: SharedRegistry, app: App, win: Window, timerWin: Wi
             return;
         }
         if (registry.active || registry.pending) return;
+        if (pointerOwnsPreview(registry, win)) return;
         const context: KeyboardPeekContext = { app, window: win };
         const candidate = findCandidate(registry, context);
         if (!candidate) return;
@@ -242,17 +296,24 @@ function onKeyDown(registry: SharedRegistry, app: App, win: Window, timerWin: Wi
             target,
             window: win,
             cancel: () => undefined,
-            releaseLayout: () => undefined,
+            release: () => undefined,
         };
         pending.cancel = setTimeoutIn(timerWin, () => triggerPeek(registry, app, win, pending), candidate.entry.delayMs);
         try {
             const ref = app.workspace.on('layout-change', () => {
                 if (registry.pending === pending) cancelPending(registry);
             });
-            pending.releaseLayout = () => app.workspace.offref(ref);
+            pending.release = () => app.workspace.offref(ref);
         } catch (error) {
             console.error('commons/keyboard-peek: subscribing to layout-change failed', error);
         }
+        // A fast Mod+Enter must reach this listener instead of Obsidian's hotkey.
+        const policy = registerHotkeyPolicy(app, { suppress: isPeekPinBinding });
+        const releaseLayout = pending.release;
+        pending.release = () => {
+            policy.unregister();
+            releaseLayout();
+        };
         registry.pending = pending;
         return;
     }
@@ -407,10 +468,17 @@ function ensureListening(app: App, registry: SharedRegistry): void {
         if (disposed) return;
         return attachWindow(registry, app, win);
     });
+    try {
+        const events: Events = app.workspace;
+        refs.push(events.on('hover-link', (data: unknown) => onHoverLink(registry, data)));
+    } catch (error) {
+        console.error('commons/keyboard-peek: subscribing to hover-link failed', error);
+    }
     syncExtraWindows(app, registry);
     registry.host = {
         unload() {
             disposed = true;
+            registry.hovered = null;
             for (const callback of callbacks.splice(0)) {
                 try {
                     callback();

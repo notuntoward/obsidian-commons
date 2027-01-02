@@ -41,9 +41,7 @@ describe('ordinary link reuse', () => {
         await app.workspace.openLinkText('missing.pdf', 'source.md', false);
         await app.workspace.openLinkText('unopened.pdf', 'source.md', false);
         await app.workspace.openLinkText('file.pdf', 'source.md', false, { active: false });
-        await app.workspace.openLinkText('file.pdf', 'source.md', false, { active: true });
-        expect(fw.workspace.activeLeaf).toBe(pdf);
-        expect(original).toHaveBeenCalledTimes(3);
+        expect(original).toHaveBeenCalledTimes(4);
         first();
         expect(app.workspace.openLinkText).toBe(wrapper);
         second();

@@ -8,6 +8,57 @@ Detailed history through 2026-11-15 remains in:
 - `history/CHECKLIST-2026-11-15-and-earlier.md`
 - `history/NEXT-SESSION-2026-11-15-and-earlier.md`
 
+## 2027-01-02 - Match preview text to UI glyph height
+
+- Use the source note's full UI text size and match its lowercase glyph height in HTML and PDF. The shared x-height measurement samples a large glyph before normalizing to avoid pixel rounding on initially small PDF text. Fit limits and zoom controls remain, and a target already at the reference size needs no zoom.
+- The new saved-highlight test drives Ctrl+hover in disposable Obsidian and checks each preview against the UI within one CSS pixel. It failed with UI/HTML/PDF glyph heights of 8/7/6 px before matching the UI, with and without Steady Links. The rebuilt HTML++ (`aa69069e`) and Steady Links (`1a643463`) bundles passed all 35 required disposable preview cases; 37 focused commons tests passed. Main verification and the full commons/consumer gates are pending. HTML++ typecheck still reports the unrelated existing errors in `pdf-highlight-actions-parity.spec.ts`.
+
+## 2027-01-02 - Stationary Ctrl at the right edge of a link
+
+- In Main Live Preview the caret was after the closing `]]`, but the shared PDF peek provider still matched it at its 150 ms hold delay. The earlier hover regression put the caret inside a link and did not test the right edge with the pointer parked off-link.
+- The Markdown/PDF peek provider excludes the right edge without changing the inclusive link parser used by editing commands. The HTML++ peek provider applies the same exclusive end to cached links. The shared keyboard handler checks the current editor's hovered link even before a `hover-link` event has been recorded.
+- In disposable Obsidian the old bundles opened an unwanted PDF popover with the mouse off-link, with and without Steady Links. The rebuilt bundles pass both variants: no preview after the closing brackets off-link; over the other link, one properly outlined HTML/PDF preview with the intended content and no caret preview request. All 8 selected Obsidian tests pass on a two-worker run after one earlier PDF render timeout; 78 focused commons tests pass. Main and the full gates remain pending. HTML++ typecheck reported errors in the already-modified `pdf-highlight-actions-parity.spec.ts`, outside this change.
+- The separate Steady Links Edit Link → Enter flow was tested on a synthetic, single-line note in Live Preview with Keep links steady on. Enter stayed in the source and inserted a newline after `]]`; the intermittent navigation was not reproduced, and its handler was not changed.
+
+## HTML/PDF arrival flash parity
+
+- Problem: HTML annotations reached from Markdown showed only a faint outline, not the yellow-fill outline that PDF shows.
+- Fix: commons `flashPreviewFocus` (`commons/preview-focus`) is now the one arrival flash. It holds the yellow fill, then fades over `LINK_FLASH_DURATION` (2 s) and removes the focus. PDF `flashPdfTarget` uses it. HTML++ arrival uses it for highlights, quotes, ink and areas, with the same contour outline as previews (`snapshotTargetLines`/`paintSnapshotFocus`). Non-navigation HTML flashes are unchanged.
+- Evidence: the new HTML++ `tests/obsidian-app/arrival-flash-parity.spec.ts` failed in all 8 cases before the fix (flash count 0) and passes after it. The cases compare fill, outline, peak/hold/end opacity and duration for each annotation type in both formats. Commons preview-focus tests, the HTML++ unit tests and all 232 default browser tests pass. Full commons and consumer gates have not been run.
+
+## PDF hover versus caret follow-up
+
+- The disposable parity fixture now compares rendered text size for an HTML highlight and a PDF drawing via caret hold and both Ctrl+mouse input orders, with and without Steady Links.
+- The shared PDF preview controller no longer accepts an incomplete explicit stroke group. The controller regression produced an outline for the surviving stroke before the fix. The adapters dismiss the enhanced preview and report an unresolved annotation when the controller detects it. The disposable missing-ink fixture did not surface an enhanced preview or the notice, so it did not verify that adapter path.
+- Commons typecheck and 100 focused tests passed. Both consumer bundles were rebuilt and fingerprinted; all 29 cases in the three disposable preview specs passed on those bundles. Full commons and consumer validation was not run.
+- In the live app, the user also observed the caret link winning over a different hovered link in Live Preview. Fixed below in "Ctrl+hover previews the hovered link".
+
+## 2026-12-31 - Ctrl+hover previews the hovered link, not the caret's
+
+- Cause: a Mod keydown scheduled a caret-link peek regardless of the pointer. Only PDF reading-preview cancelled it, and only while it was still pending; an opened caret peek was never closed. Also, reading-preview attached once to whatever popover `hoverParent.hoverPopover` held at hover time, which could be the caret peek's keyboard-owned popover on the same editor hover parent. `enhance()` refused it, and the hovered link's own popover was never enhanced.
+- Fix: `commons/keyboard-peek` listens to trusted `hover-link` events (ignoring its own `keyboard-peek` source). It cancels a pending caret peek and closes an unpinned open one unless the caret is inside the hovered link, and it skips a new caret peek while the pointer rests on a hovered link. `installReadingPdfPreview` keeps polling when `attach` is refused.
+- Why the old tests passed: none hovered a *different* link while a caret peek was pending or open. The existing "under the caret" test hovers the caret's own link.
+- New regressions: 5 `keyboard-peek.test.ts` cases and 1 `pdf-reading-preview.test.ts` case, each verified to fail before the fix. The disposable HTML++ test "Ctrl+hover previews the hovered drawing link, not the caret's link" covers ctrl-then-hover, ctrl-held-then-hover and hover-then-ctrl, with and without Steady Links. On HEAD commons it failed in both variants (the caret peek won); it passes on the fix. 137 of 146 disposable hover/preview/peek tests passed (1 skipped); the 8 failures included 2 "under the caret" failures, fixed and re-passing. The remaining 6 `pdf-stock-preview-matrix.spec.ts` failures (selection-preview size and inline crop) fail identically with the hover fix reverted, so they pre-date it and remain open.
+
+## 2026-12-31 - Readable initial zoom for PDF drawings
+
+- Follow-up: Steady Links takes ownership of PDF previews when enabled, and its old bundle still maximized drawings. The new disposable HTML/PDF parity test measured 23.5px vs. 208.5px glyph bounds with the old Steady Links build; the HTML++-only case passed. Rebuilt `C:\Users\scott\repos\obsidian-steady-links\main.js` from the same commons source (SHA-256 `d4171537eba0481361735a00dc4028d4ea3fd97e67be9d873514d398cab42626`). Both unchanged parity cases and two preview ownership checks now pass. Real-session review requires reloading Steady Links, not just HTML++.
+- PDF drawing previews use the same readable-scale fitter as highlights, using text overlapping the drawing or the page's rendered text when the drawing is beside it. The controller allows the text layer to arrive before falling back to the existing fit for pages with no text. Outline geometry and spotlight behavior are unchanged.
+- The controller regression zoomed to 9.25x before the fix for both small and already-readable text; it now uses 1.375x and 1x in the same fixtures. The no-text control retains its original fit. 34 focused commons tests and 31 disposable Obsidian preview/toolbar cases passed against the rebuilt HTML++ artifact; the drawing-specific scale assertions are controller tests, not a real-page acceptance check.
+
+## 2026-12-31 - Solid ink selection contours
+
+- HTML++ opts into solid selection in the existing commons box-union outline. Only enclosed gaps are filled; the rounded exterior, open notches and gaps between disconnected drawings remain. PDF previews and flashes keep their default hole-preserving outlines.
+- On the old bundle (`79984496`), real mouse selection in the disposable app left all 49 sampled pixels white inside a synthetic ink loop in both HTML and PDF. The same checks pass on `42bc030c`: all 49 pixels are tinted and the outside corner remains clear. All 12 ink-selection cases, 27 preview cases, 5 focused headless browser cases and 34 commons tests passed; targeted typechecks and runtime-source lint passed. The disposable smoke test matched the checkout hash but failed its separate command-list assertion, which omits commands that predate this fix.
+- Verified HTML++ artifact: `C:\Users\scott\repos\obsidian-html-plus-plus\main.js`. Real-session review and full commons and consumer validation remain pending.
+
+## 2026-12-31 - HTML and PDF mouse-drag ink selection
+
+- `InkEditor.selectRectangle` normalizes drag direction and reuses shared lasso coverage/page filtering. The shared pointer controller promotes a blank-space mouse press to selection only after movement, preserving ordinary clicks; HTML and PDF render and apply the same rectangle selection.
+- The new pointer regression failed against the old controller because a blank-space mouse drag never reached `selectStart`; it now passes. The disposable mouse test uses a real diagonal marquee (an initially closed path was degenerate for a rectangle). The Obsidian parity matrix passes 12/12 across HTML/PDF, mouse drag/pen lasso, Delete/Backspace, mixed pen/marker strokes and persisted deletion. HTML++ build passes (523 unit tests), its broader browser suite passes 232/232, touch-tool tests pass 25/25, and commons ink tests pass 14/14.
+- The broader suite also caught and now covers event-ownership regressions: mouse marquee must not steal Space-pan pointer capture or intercept active text-highlight drags.
+- Full commons and consumer gates remain held for user verification. The physical-device experience remains unverified.
+
 ## 2026-12-31 - Native PDF outline current heading
 
 - Added `setPdfOutlineCurrent(view, title, occurrence)` (`commons/pdf`, private access in `internals.ts`) so HTML++ can mark the current heading in Obsidian's own PDF outline while scrolling; covered in `tests/pdf-outline.test.ts`. Full commons and consumer gates remain held for user verification.

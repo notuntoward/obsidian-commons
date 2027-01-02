@@ -78,6 +78,9 @@ export function centerScrollRect(
     return { dx, dy };
 }
 
+/** Dispatched on a preview scroller after the user scrolls it by keyboard, so auto-centering can stand down. */
+export const USER_SCROLL_EVENT = 'commons:user-scroll';
+
 /** Horizontal pan step; matches the vertical line step so Ctrl+F/B and Ctrl+N/P move the same distance. */
 export const PAN_STEP_PX = 40;
 
